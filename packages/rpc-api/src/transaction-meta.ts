@@ -41,6 +41,11 @@ export type TransactionMetaBase = Readonly<{
     /** The fee this transaction was charged, in {@link Lamports} */
     fee: Lamports;
     /**
+     * The number of bytes of all accounts loaded by this transaction, as measured during
+     * execution, when reported by the validator.
+     */
+    loadedAccountsDataSize?: number;
+    /**
      * String log messages or `null` if log message recording was not enabled during this
      * transaction
      */

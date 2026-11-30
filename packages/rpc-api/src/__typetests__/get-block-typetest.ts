@@ -514,6 +514,7 @@ void (async () => {
                 stackHeight?: number;
             }>[];
         }>[];
+        loadedAccountsDataSize?: number;
         logMessages: readonly string[] | null;
         postBalances: readonly Lamports[];
         postTokenBalances?: readonly TokenBalance[];
@@ -739,6 +740,7 @@ void (async () => {
                 stackHeight?: number;
             }>[];
         }>[];
+        loadedAccountsDataSize?: number;
         logMessages: readonly string[] | null;
         postBalances: readonly Lamports[];
         postTokenBalances?: readonly TokenBalance[];
@@ -933,6 +935,7 @@ void (async () => {
             index: number;
             instructions: readonly ExpectedTransactionInstructionForFullJsonParsed[];
         }>[];
+        loadedAccountsDataSize?: number;
         logMessages: readonly string[] | null;
         postBalances: readonly Lamports[];
         postTokenBalances?: readonly TokenBalance[];
@@ -1098,6 +1101,7 @@ void (async () => {
             index: number;
             instructions: readonly ExpectedTransactionInstructionForFullJson[];
         }>[];
+        loadedAccountsDataSize?: number;
         logMessages: readonly string[] | null;
         postBalances: readonly Lamports[];
         postTokenBalances?: readonly TokenBalance[];

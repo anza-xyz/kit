@@ -97,6 +97,7 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<
         memoizedKeypaths = {
             accountNotifications: jsonParsedAccountsConfigs.map(c => ['value', ...c]),
             blockNotifications: [
+                ['value', 'block', 'transactions', KEYPATH_WILDCARD, 'meta', 'loadedAccountsDataSize'],
                 ...tokenBalancesConfigs.flatMap(c => [
                     [
                         'value',

@@ -92,6 +92,26 @@ describe('the default response transformer for Solana RPC subscriptions', () => 
         );
         expect(notification.value.block.transactions[0].version).toBe(0);
     });
+    it('leaves block notification transaction `loadedAccountsDataSize` as a number', async () => {
+        expect.assertions(1);
+        const api = createSolanaRpcSubscriptionsApi_UNSTABLE();
+        const notification = await subscribeAndNotify(
+            api.blockNotifications('all', {
+                encoding: 'json',
+                maxSupportedTransactionVersion: 0,
+                transactionDetails: 'full',
+            }).execute,
+            'blockNotification',
+            {
+                value: {
+                    block: {
+                        transactions: [{ meta: { loadedAccountsDataSize: 65_536 } }],
+                    },
+                },
+            },
+        );
+        expect(notification.value.block.transactions[0].meta.loadedAccountsDataSize).toBe(65_536);
+    });
     it('leaves block notification token balance `decimals` and `uiAmount` as numbers', async () => {
         expect.assertions(1);
         const api = createSolanaRpcSubscriptionsApi_UNSTABLE();

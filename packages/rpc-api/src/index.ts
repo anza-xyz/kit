@@ -279,6 +279,7 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                 ['signature', 'signature', KEYPATH_WILDCARD],
             ],
             getBlock: [
+                ['transactions', KEYPATH_WILDCARD, 'meta', 'loadedAccountsDataSize'],
                 ...tokenBalancesConfigs.flatMap(c => [
                     ['transactions', KEYPATH_WILDCARD, 'meta', 'preTokenBalances', KEYPATH_WILDCARD, ...c],
                     ['transactions', KEYPATH_WILDCARD, 'meta', 'postTokenBalances', KEYPATH_WILDCARD, ...c],
@@ -340,6 +341,7 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                 ['value', 'uiAmount'],
             ],
             getTransaction: [
+                ['meta', 'loadedAccountsDataSize'],
                 ...tokenBalancesConfigs.flatMap(c => [
                     ['meta', 'preTokenBalances', KEYPATH_WILDCARD, ...c],
                     ['meta', 'postTokenBalances', KEYPATH_WILDCARD, ...c],
@@ -351,6 +353,7 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                 ['version'],
             ],
             getTransactionsForAddress: [
+                ['data', KEYPATH_WILDCARD, 'meta', 'loadedAccountsDataSize'],
                 ['data', KEYPATH_WILDCARD, 'transactionIndex'],
                 ...tokenBalancesConfigs.flatMap(c => [
                     ['data', KEYPATH_WILDCARD, 'meta', 'preTokenBalances', KEYPATH_WILDCARD, ...c],
