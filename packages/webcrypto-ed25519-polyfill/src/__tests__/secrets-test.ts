@@ -95,6 +95,14 @@ describe('exportKeyPolyfill', () => {
             const { publicKey } = generateKeyPolyfill(/* extractable */ false, ['sign', 'verify']);
             await expect(exportKeyPolyfill('raw', publicKey)).resolves.toEqualArrayBuffer(MOCK_PUBLIC_KEY_BYTES.buffer);
         });
+        it('returns a copy of the public key bytes that cannot be used to modify the key', async () => {
+            expect.assertions(2);
+            jest.spyOn(globalThis.crypto, 'getRandomValues').mockReturnValue(MOCK_SECRET_KEY_BYTES);
+            const { publicKey } = generateKeyPolyfill(/* extractable */ false, ['sign', 'verify']);
+            new Uint8Array(await exportKeyPolyfill('raw', publicKey)).fill(0);
+            await expect(exportKeyPolyfill('raw', publicKey)).resolves.toEqualArrayBuffer(MOCK_PUBLIC_KEY_BYTES.buffer);
+            await expect(verifyPolyfill(publicKey, MOCK_DATA_SIGNATURE, MOCK_DATA)).resolves.toBe(true);
+        });
     });
     describe('when format is `pkcs8`', () => {
         it('throws when the key supplied is non-extractable', async () => {
@@ -293,6 +301,29 @@ describe('importKeyPolyfill', () => {
             const publicKeyBytes = await exportKeyPolyfill('raw', keyPair.publicKey);
             expect(() => importKeyPolyfill('raw', publicKeyBytes, false, ['verify'])).not.toThrow();
         });
+        it('does not expose the bytes surrounding a public key imported from a subarray', async () => {
+            expect.assertions(1);
+            // A 64-byte Solana key pair, whose first 32 bytes are the secret key.
+            const keyPairBytes = new Uint8Array([...MOCK_SECRET_KEY_BYTES, ...MOCK_PUBLIC_KEY_BYTES]);
+            const key = importKeyPolyfill('raw', keyPairBytes.subarray(32), /* extractable */ true, ['verify']);
+            await expect(exportKeyPolyfill('raw', key)).resolves.toEqualArrayBuffer(MOCK_PUBLIC_KEY_BYTES.buffer);
+        });
+        it('imports only the bytes within the bounds of a `DataView`', async () => {
+            expect.assertions(1);
+            const keyPairBytes = new Uint8Array([...MOCK_SECRET_KEY_BYTES, ...MOCK_PUBLIC_KEY_BYTES]);
+            const key = importKeyPolyfill('raw', new DataView(keyPairBytes.buffer, 32, 32), /* extractable */ true, [
+                'verify',
+            ]);
+            await expect(exportKeyPolyfill('raw', key)).resolves.toEqualArrayBuffer(MOCK_PUBLIC_KEY_BYTES.buffer);
+        });
+        it('is unaffected by modifications to the key data after import', async () => {
+            expect.assertions(2);
+            const keyData = MOCK_PUBLIC_KEY_BYTES.slice();
+            const key = importKeyPolyfill('raw', keyData, /* extractable */ true, ['verify']);
+            keyData.fill(0);
+            await expect(exportKeyPolyfill('raw', key)).resolves.toEqualArrayBuffer(MOCK_PUBLIC_KEY_BYTES.buffer);
+            await expect(verifyPolyfill(key, MOCK_DATA_SIGNATURE, MOCK_DATA)).resolves.toBe(true);
+        });
     });
 
     describe('when format is `pkcs8`', () => {
@@ -373,6 +404,12 @@ describe('importKeyPolyfill', () => {
             const { privateKey } = generateKeyPolyfill(/* extractable */ true, ['verify', 'sign']);
             const privateKeyPkcs8Bytes = await exportKeyPolyfill('pkcs8', privateKey);
             expect(() => importKeyPolyfill('pkcs8', privateKeyPkcs8Bytes, false, ['sign'])).not.toThrow();
+        });
+        it('imports only the bytes within the bounds of a `DataView`', async () => {
+            expect.assertions(1);
+            const paddedBytes = new Uint8Array([0xff, ...mockSecretKeyWithHeader, 0xff]);
+            const key = importKeyPolyfill('pkcs8', new DataView(paddedBytes.buffer, 1, 48), false, ['sign']);
+            await expect(signPolyfill(key, MOCK_DATA)).resolves.toEqualArrayBuffer(MOCK_DATA_SIGNATURE.buffer);
         });
     });
 
@@ -854,6 +891,12 @@ describe('signPolyfill', () => {
         expect.assertions(1);
         await expect(signPolyfill(privateKey, MOCK_DATA)).resolves.toHaveProperty('byteLength', 64);
     });
+    it('signs only the bytes within the bounds of a `DataView`', async () => {
+        expect.assertions(1);
+        const paddedData = new Uint8Array([0xff, ...MOCK_DATA, 0xff]);
+        const data = new DataView(paddedData.buffer, 1, MOCK_DATA.length);
+        await expect(signPolyfill(privateKey, data)).resolves.toEqualArrayBuffer(MOCK_DATA_SIGNATURE.buffer);
+    });
 });
 
 describe('verifyPolyfill', () => {
@@ -881,6 +924,18 @@ describe('verifyPolyfill', () => {
     it('returns `true` when the correct signature is supplied for a given payload', async () => {
         expect.assertions(1);
         await expect(verifyPolyfill(publicKey, MOCK_DATA_SIGNATURE, MOCK_DATA)).resolves.toBe(true);
+    });
+    it('verifies only the bytes within the bounds of a `DataView`', async () => {
+        expect.assertions(1);
+        const paddedData = new Uint8Array([0xff, ...MOCK_DATA, 0xff]);
+        const paddedSignature = new Uint8Array([0xff, ...MOCK_DATA_SIGNATURE, 0xff]);
+        await expect(
+            verifyPolyfill(
+                publicKey,
+                new DataView(paddedSignature.buffer, 1, MOCK_DATA_SIGNATURE.length),
+                new DataView(paddedData.buffer, 1, MOCK_DATA.length),
+            ),
+        ).resolves.toBe(true);
     });
     it('returns `false` when a bad signature is supplied for a given payload', async () => {
         expect.assertions(1);
