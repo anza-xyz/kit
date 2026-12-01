@@ -22,6 +22,7 @@ export const transactionTypeDefs = /* GraphQL */ `
         err: String
         fee: Lamports
         innerInstructions: [TransactionInnerInstruction]
+        loadedAccountsDataSize: Int
         loadedAddresses: TransactionLoadedAddresses
         logMessages: [String]
         postBalances: [Lamports]

@@ -2764,6 +2764,7 @@ export const mockTransactionVote = {
         err: null,
         fee: 10000,
         innerInstructions: [],
+        loadedAccountsDataSize: 4096,
         logMessages: [
             'Program Vote111111111111111111111111111111111111111 invoke [1]',
             'Program Vote111111111111111111111111111111111111111 success',

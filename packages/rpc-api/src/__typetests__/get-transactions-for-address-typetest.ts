@@ -132,6 +132,7 @@ void (async () => {
             element.transaction.message.addressTableLookups satisfies readonly unknown[];
             if (element.meta) {
                 element.meta.costUnits satisfies bigint | undefined;
+                element.meta.loadedAccountsDataSize satisfies number | undefined;
                 // @ts-expect-error `loadedAddresses` is absent unless `maxSupportedTransactionVersion` is set.
                 element.meta.loadedAddresses satisfies object;
             }

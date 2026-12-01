@@ -91,6 +91,14 @@ describe('the default response transformer for the Solana RPC', () => {
         });
     });
     describe('getTransaction', () => {
+        it('leaves `loadedAccountsDataSize` as a number', async () => {
+            expect.assertions(1);
+            const rpc = createMockRpc<GetTransactionApi>({ meta: { loadedAccountsDataSize: 65_536 }, slot: 1 });
+            const result = await rpc
+                .getTransaction(MOCK_SIGNATURE, { encoding: 'json', maxSupportedTransactionVersion: 0 })
+                .send();
+            expect(result?.meta?.loadedAccountsDataSize).toBe(65_536);
+        });
         it('leaves `version` as a number', async () => {
             expect.assertions(1);
             const rpc = createMockRpc<GetTransactionApi>({ meta: null, slot: 1, version: 0 });
@@ -139,6 +147,15 @@ describe('the default response transformer for the Solana RPC', () => {
     });
 
     describe('getBlock', () => {
+        it('leaves the `loadedAccountsDataSize` of each transaction as a number', async () => {
+            expect.assertions(1);
+            const rpc = createMockRpc<GetBlockApi>({
+                blockhash: '4nHvMbxHURt2AXd7yQpKSKM5XCVKQiNbfsFmvPtHNJnJ',
+                transactions: [{ meta: { loadedAccountsDataSize: 65_536 } }],
+            });
+            const result = await rpc.getBlock(1n, { encoding: 'json', maxSupportedTransactionVersion: 0 }).send();
+            expect(result?.transactions[0].meta?.loadedAccountsDataSize).toBe(65_536);
+        });
         it('leaves the `version` of each transaction as a number', async () => {
             expect.assertions(1);
             const rpc = createMockRpc<GetBlockApi>({
@@ -200,6 +217,20 @@ describe('the default response transformer for the Solana RPC', () => {
     });
 
     describe('getTransactionsForAddress', () => {
+        it('leaves the `loadedAccountsDataSize` of each transaction as a number', async () => {
+            expect.assertions(1);
+            const rpc = createMockRpc<GetTransactionsForAddressApi>({
+                data: [{ meta: { loadedAccountsDataSize: 65_536 } }],
+            });
+            const result = await rpc
+                .getTransactionsForAddress('11111111111111111111111111111111' as Address, {
+                    encoding: 'json',
+                    maxSupportedTransactionVersion: 0,
+                    transactionDetails: 'full',
+                })
+                .send();
+            expect(result.data[0].meta?.loadedAccountsDataSize).toBe(65_536);
+        });
         it('leaves the `version` of each transaction as a number', async () => {
             expect.assertions(1);
             const rpc = createMockRpc<GetTransactionsForAddressApi>({

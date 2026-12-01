@@ -1,5 +1,5 @@
 import type { Lamports } from '../lamports';
-import type { TransactionForFullJson, TransactionForFullJsonParsed } from '../transaction';
+import type { TransactionForAccounts, TransactionForFullJson, TransactionForFullJsonParsed } from '../transaction';
 
 // [DESCRIBE] TransactionForFullJson
 {
@@ -32,6 +32,14 @@ import type { TransactionForFullJson, TransactionForFullJsonParsed } from '../tr
         // @ts-expect-error A `u32` field is not a bigint.
         transaction.transaction.message.transactionConfig?.computeUnitLimit satisfies bigint | null | undefined;
     }
+
+    // The `u32` loaded accounts data size is an optional number rather than a bigint
+    {
+        const transaction = null as unknown as TransactionForFullJson<0>;
+        transaction.meta?.loadedAccountsDataSize satisfies number | undefined;
+        // @ts-expect-error A `u32` field is not a bigint.
+        transaction.meta?.loadedAccountsDataSize satisfies bigint | undefined;
+    }
 }
 
 // [DESCRIBE] TransactionForFullJsonParsed
@@ -41,5 +49,15 @@ import type { TransactionForFullJson, TransactionForFullJsonParsed } from '../tr
         const transaction = null as unknown as TransactionForFullJsonParsed<0>;
         transaction.transaction.message.transactionConfig?.computeUnitLimit satisfies number | null | undefined;
         transaction.transaction.message.transactionConfig?.priorityFee satisfies Lamports | null | undefined;
+    }
+}
+
+// [DESCRIBE] TransactionForAccounts
+{
+    // The loaded accounts data size is not part of the accounts-only meta
+    {
+        const transaction = null as unknown as TransactionForAccounts<0>;
+        // @ts-expect-error `loadedAccountsDataSize` is only returned with full transaction details.
+        void transaction.meta?.loadedAccountsDataSize;
     }
 }

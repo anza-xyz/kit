@@ -727,6 +727,7 @@ type ExpectedMetaForFullBase58 = {
             stackHeight?: number;
         }>[];
     }>[];
+    loadedAccountsDataSize?: number;
     logMessages: readonly string[] | null;
     postBalances: readonly Lamports[];
     postTokenBalances?: readonly TokenBalance[];
@@ -994,6 +995,7 @@ type ExpectedMetaForFullBase64 = {
             stackHeight?: number;
         }>[];
     }>[];
+    loadedAccountsDataSize?: number;
     logMessages: readonly string[] | null;
     postBalances: readonly Lamports[];
     postTokenBalances?: readonly TokenBalance[];
@@ -1219,6 +1221,7 @@ type ExpectedMetaForFullJsonParsedBase = {
         index: number;
         instructions: readonly ExpectedTransactionInstructionForFullJsonParsed[];
     }>[];
+    loadedAccountsDataSize?: number;
     logMessages: readonly string[] | null;
     postBalances: readonly Lamports[];
     postTokenBalances?: readonly TokenBalance[];
@@ -1403,6 +1406,7 @@ type ExpectedMetaForFullJsonBase = {
         index: number;
         instructions: readonly ExpectedTransactionInstructionForFullJson[];
     }>[];
+    loadedAccountsDataSize?: number;
     logMessages: readonly string[] | null;
     postBalances: readonly Lamports[];
     postTokenBalances?: readonly TokenBalance[];
