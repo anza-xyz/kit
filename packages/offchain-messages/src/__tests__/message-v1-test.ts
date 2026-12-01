@@ -5,6 +5,7 @@ import {
     SolanaError,
 } from '@solana/errors';
 
+import { getOffchainMessageV1Decoder, getOffchainMessageV1Encoder } from '../codecs/message-v1';
 import { assertOffchainMessageV1Equal, OffchainMessageV1 } from '../message-v1';
 
 const SIGNER_A =
@@ -48,6 +49,21 @@ describe('assertOffchainMessageV1Equal', () => {
             new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__CONTENT_DOES_NOT_MATCH_EXPECTED, {
                 actualBytes: 15,
                 expectedBytes: 2,
+            }),
+        );
+    });
+    it('throws when the decoded contents differ only by a null character', () => {
+        // A signer that treats the content as a C string would only display `Sign in`.
+        const expectedMessage = createMessage('Sign in as admin', [SIGNER_A]);
+        const receivedMessage = getOffchainMessageV1Decoder().decode(
+            getOffchainMessageV1Encoder().encode(createMessage('Sign in\u0000 as admin', [SIGNER_A])),
+        );
+        expect(() => {
+            assertOffchainMessageV1Equal(receivedMessage, expectedMessage);
+        }).toThrow(
+            new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__CONTENT_DOES_NOT_MATCH_EXPECTED, {
+                actualBytes: 17,
+                expectedBytes: 16,
             }),
         );
     });

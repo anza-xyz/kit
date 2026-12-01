@@ -32,7 +32,10 @@ import { getOffchainMessageV1PreambleDecoder, getOffchainMessageV1PreambleEncode
  */
 export function getOffchainMessageV1Decoder(): VariableSizeDecoder<OffchainMessageV1> {
     return transformDecoder(
-        getTupleDecoder([getOffchainMessageV1PreambleDecoder(), getUtf8Decoder()]),
+        getTupleDecoder([
+            getOffchainMessageV1PreambleDecoder(),
+            getUtf8Decoder({ fatal: true, ignoreBOM: true, removeNullCharacters: false }),
+        ]),
         ([{ requiredSignatories, ...preambleRest }, text]) => {
             if (text.length === 0) {
                 throw new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__MESSAGE_MUST_BE_NON_EMPTY);
@@ -52,7 +55,7 @@ export function getOffchainMessageV1Decoder(): VariableSizeDecoder<OffchainMessa
  */
 export function getOffchainMessageV1Encoder(): VariableSizeEncoder<OffchainMessageV1> {
     return transformEncoder(
-        getTupleEncoder([getOffchainMessageV1PreambleEncoder(), getUtf8Encoder()]),
+        getTupleEncoder([getOffchainMessageV1PreambleEncoder(), getUtf8Encoder({ fatal: true })]),
         offchainMessage => {
             const { content, ...compiledPreamble } = offchainMessage;
             if (content.length === 0) {

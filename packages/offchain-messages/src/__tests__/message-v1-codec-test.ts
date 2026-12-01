@@ -5,6 +5,8 @@ import { ReadonlyUint8Array, VariableSizeDecoder, VariableSizeEncoder } from '@s
 import { getBase16Decoder } from '@solana/codecs-strings';
 import {
     SOLANA_ERROR__CODECS__INVALID_CONSTANT,
+    SOLANA_ERROR__CODECS__INVALID_UTF8_BYTES,
+    SOLANA_ERROR__CODECS__INVALID_UTF8_STRING,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__MESSAGE_MUST_BE_NON_EMPTY,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__NUM_REQUIRED_SIGNERS_CANNOT_BE_ZERO,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE,
@@ -210,6 +212,65 @@ describe('getOffchainMessageV1Decoder()', () => {
             new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__MESSAGE_MUST_BE_NON_EMPTY),
         );
     });
+    it('preserves null characters in the message content', () => {
+        const encodedMessage =
+            // prettier-ignore
+            new Uint8Array([
+                // Signing domain
+                ...OFFCHAIN_MESSAGE_SIGNING_DOMAIN_BYTES,
+                // Version
+                0x01,
+                // Signer count
+                0x02,
+                    // Signer addresses
+                    ...SIGNER_A_BYTES,
+                    ...SIGNER_B_BYTES,
+                // Message (Hi\0there)
+                    0x48, 0x69, 0x00, 0x74, 0x68, 0x65, 0x72, 0x65,
+            ]);
+        expect(decoder.decode(encodedMessage)).toHaveProperty('content', 'Hi\u0000there');
+    });
+    it('preserves a leading byte order mark in the message content', () => {
+        const encodedMessage =
+            // prettier-ignore
+            new Uint8Array([
+                // Signing domain
+                ...OFFCHAIN_MESSAGE_SIGNING_DOMAIN_BYTES,
+                // Version
+                0x01,
+                // Signer count
+                0x02,
+                    // Signer addresses
+                    ...SIGNER_A_BYTES,
+                    ...SIGNER_B_BYTES,
+                // Message (\uFEFFHi)
+                    0xef, 0xbb, 0xbf, 0x48, 0x69,
+            ]);
+        expect(decoder.decode(encodedMessage)).toHaveProperty('content', '\ufeffHi');
+    });
+    it('throws when decoding a message whose message content is not valid UTF-8', () => {
+        const encodedMessage =
+            // prettier-ignore
+            new Uint8Array([
+                // Signing domain
+                ...OFFCHAIN_MESSAGE_SIGNING_DOMAIN_BYTES,
+                // Version
+                0x01,
+                // Signer count
+                0x02,
+                    // Signer addresses
+                    ...SIGNER_A_BYTES,
+                    ...SIGNER_B_BYTES,
+                // Message (Hi, followed by a byte that never appears in UTF-8)
+                    0x48, 0x69, 0xff,
+            ]);
+        expect(() => decoder.decode(encodedMessage)).toThrow(
+            new SolanaError(SOLANA_ERROR__CODECS__INVALID_UTF8_BYTES, {
+                bytes: encodedMessage,
+                offset: encodedMessage.length - 1,
+            }),
+        );
+    });
 });
 
 describe('getOffchainMessageEncoder()', () => {
@@ -307,6 +368,24 @@ describe('getOffchainMessageEncoder()', () => {
         expect(() => encoder.encode(offchainMessage)).toThrow(
             new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__MESSAGE_MUST_BE_NON_EMPTY),
         );
+    });
+    it('throws when encoding a message whose message content contains a lone surrogate', () => {
+        const offchainMessage: OffchainMessageV1 = {
+            content: 'Hi\ud800',
+            requiredSignatories: [{ address: SIGNER_A }, { address: SIGNER_B }],
+            version: 1,
+        };
+        expect(() => encoder.encode(offchainMessage)).toThrow(
+            new SolanaError(SOLANA_ERROR__CODECS__INVALID_UTF8_STRING, { index: 2, value: 'Hi\ud800' }),
+        );
+    });
+    it('round-trips message content containing null characters and a leading byte order mark', () => {
+        const offchainMessage: OffchainMessageV1 = {
+            content: '\ufeffHi\u0000there\u0000',
+            requiredSignatories: [{ address: SIGNER_A }, { address: SIGNER_B }],
+            version: 1,
+        };
+        expect(getOffchainMessageV1Decoder().decode(encoder.encode(offchainMessage))).toStrictEqual(offchainMessage);
     });
     it('throws when there are duplicate signatories', () => {
         const offchainMessage: OffchainMessageV1 = {
