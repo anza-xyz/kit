@@ -1,3 +1,4 @@
+import type { Address } from '@solana/addresses';
 import { RpcSubscriptionsChannel } from '@solana/rpc-subscriptions-spec';
 
 import { createSolanaRpcSubscriptionsApi_UNSTABLE } from '../index';
@@ -164,5 +165,39 @@ describe('the default response transformer for Solana RPC subscriptions', () => 
         );
         expect(notification.value.block.transactions[0].transaction.message.instructions[0].stackHeight).toBe(1);
         expect(notification.value.block.transactions[0].meta.innerInstructions[0].instructions[0].stackHeight).toBe(2);
+    });
+    it('leaves account notification jsonParsed mint `decimals` as a number', async () => {
+        expect.assertions(1);
+        const api = createSolanaRpcSubscriptionsApi_UNSTABLE();
+        const notification = await subscribeAndNotify(
+            api.accountNotifications('So11111111111111111111111111111111111111112' as Address, {
+                encoding: 'jsonParsed',
+            }).execute,
+            'accountNotification',
+            {
+                context: { slot: 1 },
+                value: { data: { parsed: { info: { decimals: 9 }, type: 'mint' } } },
+            },
+        );
+        expect(notification.value.data.parsed.info.decimals).toBe(9);
+    });
+    it('leaves program notification jsonParsed mint `decimals` as a number', async () => {
+        expect.assertions(1);
+        const api = createSolanaRpcSubscriptionsApi_UNSTABLE();
+        const notification = await subscribeAndNotify(
+            api.programNotifications('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA' as Address, {
+                encoding: 'jsonParsed',
+            }).execute,
+            'programNotification',
+            {
+                context: { slot: 1 },
+                // `value` is a single keyed account, not an array
+                value: {
+                    account: { data: { parsed: { info: { decimals: 9 }, type: 'mint' } } },
+                    pubkey: 'So11111111111111111111111111111111111111112',
+                },
+            },
+        );
+        expect(notification.value.account.data.parsed.info.decimals).toBe(9);
     });
 });
