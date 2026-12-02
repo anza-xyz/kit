@@ -103,6 +103,10 @@ describe('stringifyJsonWithBigInts with a `BigInt.prototype.toJSON` that returns
         expect(stringifyJsonWithBigInts(input)).toBe('{"slot":"42"}');
         expect(readSlot).toHaveBeenCalledTimes(1);
     });
+
+    it("stringifies the bigint a value's own `toJSON` returns as a numerical value", () => {
+        expect(stringifyJsonWithBigInts({ slot: { toJSON: () => 42n } })).toBe('{"slot":42}');
+    });
 });
 
 describe('stringifyJsonWithBigInts with a value whose own `toJSON` returns a bigint', () => {
