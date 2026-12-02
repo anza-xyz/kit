@@ -234,3 +234,19 @@ rpcSubscriptions
         },
     ],
 }) satisfies Parameters<RpcSubscriptions<ProgramNotificationsApi>['programNotifications']>[1];
+
+// [DESCRIBE] Filters added from the RPC spec.
+{
+    // It accepts base58 memcmp bytes with no `encoding`, which defaults to base58.
+    {
+        ({
+            filters: [{ memcmp: { bytes: 'bytes' as Base58EncodedBytes, offset: 0n } }],
+        }) satisfies Parameters<RpcSubscriptions<ProgramNotificationsApi>['programNotifications']>[1];
+    }
+    // It accepts the `tokenAccountState` filter.
+    {
+        ({
+            filters: ['tokenAccountState'],
+        }) satisfies Parameters<RpcSubscriptions<ProgramNotificationsApi>['programNotifications']>[1];
+    }
+}

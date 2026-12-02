@@ -10,6 +10,7 @@ import type {
     Commitment,
     GetProgramAccountsDatasizeFilter,
     GetProgramAccountsMemcmpFilter,
+    GetProgramAccountsTokenAccountStateFilter,
     SolanaRpcResponse,
 } from '@solana/rpc-types';
 
@@ -30,13 +31,16 @@ type ProgramNotificationsApiCommonConfig = Readonly<{
      *
      * This is useful when your aim is to find program accounts whose purpose is uniquely determined
      * by having a data buffer of a known size, or whose data contains a known series of bytes (eg.
-     * a discriminator).
+     * a discriminator). Use the `'tokenAccountState'` filter to match only initialized SPL Token
+     * and Token-2022 token accounts.
      *
      * You can specify up to 4 filters.
      *
      * @defaultValue When omitted, no filters are applied.
      */
-    filters?: readonly Readonly<GetProgramAccountsDatasizeFilter | GetProgramAccountsMemcmpFilter>[];
+    filters?: readonly Readonly<
+        GetProgramAccountsDatasizeFilter | GetProgramAccountsMemcmpFilter | GetProgramAccountsTokenAccountStateFilter
+    >[];
 }>;
 
 export type ProgramNotificationsApi = {

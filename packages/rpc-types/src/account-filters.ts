@@ -14,8 +14,12 @@ type ProgramNotificationsMemcmpFilterBase58 = Readonly<{
      * Data is limited to a maximum of 128 decoded bytes.
      */
     bytes: Base58EncodedBytes;
-    /** The encoding to use when decoding the supplied byte string */
-    encoding: 'base58';
+    /**
+     * The encoding to use when decoding the supplied byte string
+     *
+     * @defaultValue `'base58'`
+     */
+    encoding?: 'base58';
     /** The byte offset into the account data from which to start the comparison */
     offset: bigint;
 }>;
@@ -44,3 +48,18 @@ export type GetProgramAccountsDatasizeFilter = Readonly<{
     /** This filter matches when the account data length is equal to this */
     dataSize: bigint;
 }>;
+
+/**
+ * A filter that matches accounts that deserialize as an initialized SPL Token or Token-2022
+ * token account.
+ *
+ * @example
+ * ```ts
+ * const tokenAccounts = await rpc
+ *     .getProgramAccounts(TOKEN_PROGRAM_ADDRESS, {
+ *         filters: ['tokenAccountState', { memcmp: { bytes: mintAddress, offset: 0n } }],
+ *     })
+ *     .send();
+ * ```
+ */
+export type GetProgramAccountsTokenAccountStateFilter = 'tokenAccountState';
