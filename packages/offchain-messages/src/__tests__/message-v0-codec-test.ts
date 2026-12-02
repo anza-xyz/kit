@@ -6,6 +6,8 @@ import { getBase16Decoder } from '@solana/codecs-strings';
 import {
     SOLANA_ERROR__CODECS__INVALID_CONSTANT,
     SOLANA_ERROR__CODECS__INVALID_STRING_FOR_BASE,
+    SOLANA_ERROR__CODECS__INVALID_UTF8_BYTES,
+    SOLANA_ERROR__CODECS__INVALID_UTF8_STRING,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__APPLICATION_DOMAIN_STRING_LENGTH_OUT_OF_RANGE,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__INVALID_APPLICATION_DOMAIN_BYTE_LENGTH,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__MAXIMUM_LENGTH_EXCEEDED,
@@ -582,6 +584,92 @@ describe('getOffchainMessageV0Decoder()', () => {
             }),
         );
     });
+    it('throws when decoding a message whose message content is padded with a byte order mark and null characters beyond the length specified in the preamble', () => {
+        const encodedMessage =
+            // prettier-ignore
+            new Uint8Array([
+                // Signing domain
+                ...OFFCHAIN_MESSAGE_SIGNING_DOMAIN_BYTES,
+                // Version
+                0x00,
+                // Application domain
+                ...APPLICATION_DOMAIN_BYTES,
+                // Message format (Restricted ASCII, 1232-byte-max)
+                0x00,
+                // Signer count
+                0x02,
+                    // Signer addresses
+                    ...SIGNER_A_BYTES,
+                    ...SIGNER_B_BYTES,
+                // Message length (5 characters)
+                0x05, 0x00,
+                    // Byte order mark
+                    0xef, 0xbb, 0xbf,
+                    // Message (Hello)
+                    0x48, 0x65, 0x6c, 0x6c, 0x6f,
+                    // Null characters
+                    ...Array.from<number>({ length: 1992 }).fill(0x00),
+            ]);
+        expect(() => decoder.decode(encodedMessage)).toThrow(
+            new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__MESSAGE_LENGTH_MISMATCH, {
+                actualLength: 2000,
+                specifiedLength: 5,
+            }),
+        );
+    });
+    it('preserves null characters in the message content', () => {
+        const encodedMessage =
+            // prettier-ignore
+            new Uint8Array([
+                // Signing domain
+                ...OFFCHAIN_MESSAGE_SIGNING_DOMAIN_BYTES,
+                // Version
+                0x00,
+                // Application domain
+                ...APPLICATION_DOMAIN_BYTES,
+                // Message format (UTF-8, 65535-byte-max)
+                0x02,
+                // Signer count
+                0x02,
+                    // Signer addresses
+                    ...SIGNER_A_BYTES,
+                    ...SIGNER_B_BYTES,
+                // Message length (8 characters)
+                0x08, 0x00,
+                    // Message (Hi\0there)
+                    0x48, 0x69, 0x00, 0x74, 0x68, 0x65, 0x72, 0x65,
+            ]);
+        expect(decoder.decode(encodedMessage)).toHaveProperty('content.text', 'Hi\u0000there');
+    });
+    it('throws when decoding a message whose message content is not valid UTF-8', () => {
+        const encodedMessage =
+            // prettier-ignore
+            new Uint8Array([
+                // Signing domain
+                ...OFFCHAIN_MESSAGE_SIGNING_DOMAIN_BYTES,
+                // Version
+                0x00,
+                // Application domain
+                ...APPLICATION_DOMAIN_BYTES,
+                // Message format (UTF-8, 65535-byte-max)
+                0x02,
+                // Signer count
+                0x02,
+                    // Signer addresses
+                    ...SIGNER_A_BYTES,
+                    ...SIGNER_B_BYTES,
+                // Message length (3 characters)
+                0x03, 0x00,
+                    // Message (Hi, followed by a byte that never appears in UTF-8)
+                    0x48, 0x69, 0xff,
+            ]);
+        expect(() => decoder.decode(encodedMessage)).toThrow(
+            new SolanaError(SOLANA_ERROR__CODECS__INVALID_UTF8_BYTES, {
+                bytes: encodedMessage,
+                offset: encodedMessage.length - 1,
+            }),
+        );
+    });
 });
 
 describe('getOffchainMessageEncoder()', () => {
@@ -889,6 +977,32 @@ describe('getOffchainMessageEncoder()', () => {
                     0xe2, 0x9c, 0x8c, 0xf0, 0x9f, 0x8f, 0xbf, 0x63, 0x6f, 0x6f, 0x6c,
             ]),
         );
+    });
+    it('throws when encoding a message whose message content contains a lone surrogate', () => {
+        const offchainMessage: OffchainMessageV0 = {
+            applicationDomain: APPLICATION_DOMAIN,
+            content: {
+                format: OffchainMessageContentFormat.UTF8_65535_BYTES_MAX,
+                text: 'Hi\ud800',
+            } as OffchainMessageContentUtf8Of65535BytesMax,
+            requiredSignatories: [{ address: SIGNER_A }, { address: SIGNER_B }],
+            version: 0,
+        };
+        expect(() => encoder.encode(offchainMessage)).toThrow(
+            new SolanaError(SOLANA_ERROR__CODECS__INVALID_UTF8_STRING, { index: 2, value: 'Hi\ud800' }),
+        );
+    });
+    it('round-trips message content containing null characters and a leading byte order mark', () => {
+        const offchainMessage: OffchainMessageV0 = {
+            applicationDomain: APPLICATION_DOMAIN,
+            content: {
+                format: OffchainMessageContentFormat.UTF8_65535_BYTES_MAX,
+                text: '\ufeffHi\u0000there\u0000',
+            } as OffchainMessageContentUtf8Of65535BytesMax,
+            requiredSignatories: [{ address: SIGNER_A }, { address: SIGNER_B }],
+            version: 0,
+        };
+        expect(getOffchainMessageV0Decoder().decode(encoder.encode(offchainMessage))).toStrictEqual(offchainMessage);
     });
     it('throws when encoding a 65535-byte-max UTF-8 message whose message content length is zero', () => {
         const offchainMessage: OffchainMessageV0 = {

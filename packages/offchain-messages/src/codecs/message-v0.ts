@@ -42,7 +42,10 @@ import { getOffchainMessageV0PreambleDecoder, getOffchainMessageV0PreambleEncode
  */
 export function getOffchainMessageV0Decoder(): VariableSizeDecoder<OffchainMessageV0> {
     return transformDecoder(
-        getTupleDecoder([getOffchainMessageV0PreambleDecoder(), getUtf8Decoder()]),
+        getTupleDecoder([
+            getOffchainMessageV0PreambleDecoder(),
+            getUtf8Decoder({ fatal: true, ignoreBOM: true, removeNullCharacters: false }),
+        ]),
         ([{ messageLength, messageFormat, requiredSignatories, ...preambleRest }, text]) => {
             const actualLength = getUtf8Encoder().getSizeFromValue(text);
             if (messageLength !== actualLength) {
@@ -94,7 +97,7 @@ export function getOffchainMessageV0Decoder(): VariableSizeDecoder<OffchainMessa
  */
 export function getOffchainMessageV0Encoder(): VariableSizeEncoder<OffchainMessageV0> {
     return transformEncoder(
-        getTupleEncoder([getOffchainMessageV0PreambleEncoder(), getUtf8Encoder()]),
+        getTupleEncoder([getOffchainMessageV0PreambleEncoder(), getUtf8Encoder({ fatal: true })]),
         offchainMessage => {
             const { content, ...preamble } = offchainMessage;
             switch (offchainMessage.content.format) {
