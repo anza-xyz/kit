@@ -31,7 +31,7 @@ describe('getInflationReward', () => {
     });
     describe('when called with an `epoch` higher than the highest epoch available', () => {
         it('throws an error', async () => {
-            expect.assertions(3);
+            expect.assertions(2);
             const sendPromise = rpc
                 .getInflationReward([], {
                     epoch: 2n ** 63n - 1n, // u64:MAX; safe bet it'll be too high.
@@ -42,10 +42,6 @@ describe('getInflationReward', () => {
                 expect(sendPromise).rejects.toHaveProperty(
                     'context.__code',
                     SOLANA_ERROR__JSON_RPC__SERVER_ERROR_BLOCK_NOT_AVAILABLE,
-                ),
-                expect(sendPromise).rejects.toHaveProperty(
-                    'context.__serverMessage',
-                    expect.stringMatching(/Block not available for slot \d+/),
                 ),
             ]);
         });

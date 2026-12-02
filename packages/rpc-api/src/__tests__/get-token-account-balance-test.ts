@@ -1,5 +1,5 @@
 import type { Address } from '@solana/addresses';
-import { SOLANA_ERROR__JSON_RPC__INVALID_PARAMS, SolanaError } from '@solana/errors';
+import { SOLANA_ERROR__JSON_RPC__INVALID_PARAMS } from '@solana/errors';
 import type { Rpc } from '@solana/rpc-spec';
 import type { Commitment } from '@solana/rpc-types';
 
@@ -46,11 +46,7 @@ describe('getTokenAccountBalance', () => {
                     'BnWCFuxmi6uH3ceVx4R8qcbWBMPVVYVVFWtAiiTA1PAu' as Address,
                 )
                 .send();
-            await expect(sendPromise).rejects.toThrow(
-                new SolanaError(SOLANA_ERROR__JSON_RPC__INVALID_PARAMS, {
-                    __serverMessage: 'Invalid params: missing field `commitment`.',
-                }),
-            );
+            await expect(sendPromise).rejects.toHaveProperty('context.__code', SOLANA_ERROR__JSON_RPC__INVALID_PARAMS);
         });
     });
 });

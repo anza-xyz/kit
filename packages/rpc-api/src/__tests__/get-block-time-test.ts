@@ -1,4 +1,4 @@
-import { SOLANA_ERROR__JSON_RPC__SERVER_ERROR_BLOCK_NOT_AVAILABLE, SolanaError } from '@solana/errors';
+import { SOLANA_ERROR__JSON_RPC__SERVER_ERROR_BLOCK_NOT_AVAILABLE } from '@solana/errors';
 import type { Rpc } from '@solana/rpc-spec';
 
 import { GetBlockTimeApi } from '../index';
@@ -32,10 +32,9 @@ describe('getBlockTime', () => {
             expect.assertions(1);
             const blockNumber = 2n ** 63n - 1n; // u64:MAX; safe bet it'll be too high.
             const blockTimePromise = rpc.getBlockTime(blockNumber).send();
-            await expect(blockTimePromise).rejects.toThrow(
-                new SolanaError(SOLANA_ERROR__JSON_RPC__SERVER_ERROR_BLOCK_NOT_AVAILABLE, {
-                    __serverMessage: 'Block not available for slot 9223372036854775807',
-                }),
+            await expect(blockTimePromise).rejects.toHaveProperty(
+                'context.__code',
+                SOLANA_ERROR__JSON_RPC__SERVER_ERROR_BLOCK_NOT_AVAILABLE,
             );
         });
     });

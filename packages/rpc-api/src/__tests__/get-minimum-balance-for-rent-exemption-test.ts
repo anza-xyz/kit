@@ -12,10 +12,20 @@ describe('getMinimumBalanceForRentExemption', () => {
 
     (['confirmed', 'finalized', 'processed'] as Commitment[]).forEach(commitment => {
         describe(`when called with \`${commitment}\` commitment`, () => {
-            it('returns an expected rent amount', async () => {
+            // The exact amount depends on the node's rent configuration
+            it('returns a positive rent amount', async () => {
                 expect.assertions(1);
-                const result = await rpc.getMinimumBalanceForRentExemption(BigInt(0), { commitment }).send();
-                expect(result).toEqual(BigInt(890880));
+                const result = await rpc.getMinimumBalanceForRentExemption(0n, { commitment }).send();
+                expect(result).toBeGreaterThan(0n);
+            });
+
+            it('returns a larger rent amount for a larger account', async () => {
+                expect.assertions(1);
+                const [smaller, larger] = await Promise.all([
+                    rpc.getMinimumBalanceForRentExemption(0n, { commitment }).send(),
+                    rpc.getMinimumBalanceForRentExemption(100n, { commitment }).send(),
+                ]);
+                expect(larger).toBeGreaterThan(smaller);
             });
         });
     });

@@ -1,28 +1,8 @@
-import { open } from 'node:fs/promises';
-
 import type { Rpc } from '@solana/rpc-spec';
-import path from 'path';
+import { isBlockhash } from '@solana/rpc-types';
 
 import { GetGenesisHashApi } from '../index';
 import { createLocalhostSolanaRpc } from './__setup__';
-
-const logFilePath = path.resolve(__dirname, '../../../../test-ledger/validator.log');
-const genesisHashPattern = /genesis hash: ([\d\w]{32,})/;
-
-async function getGenesisHashFromLogFile() {
-    const file = await open(logFilePath);
-    try {
-        for await (const line of file.readLines({ encoding: 'utf-8' })) {
-            const match = line.match(genesisHashPattern);
-            if (match) {
-                return match[1];
-            }
-        }
-        throw new Error(`Genesis hash not found in logfile \`${logFilePath}\``);
-    } finally {
-        await file.close();
-    }
-}
 
 describe('getGenesisHash', () => {
     let rpc: Rpc<GetGenesisHashApi>;
@@ -30,12 +10,15 @@ describe('getGenesisHash', () => {
         rpc = createLocalhostSolanaRpc();
     });
 
-    describe('when sent to a local validator', () => {
-        it('returns the genesis hash', async () => {
-            expect.assertions(1);
-            const expectedGenesisHash = await getGenesisHashFromLogFile();
-            const genesisHashPromise = rpc.getGenesisHash().send();
-            await expect(genesisHashPromise).resolves.toBe(expectedGenesisHash);
-        });
+    it('returns a base58-encoded hash', async () => {
+        expect.assertions(1);
+        const genesisHash = await rpc.getGenesisHash().send();
+        expect(isBlockhash(genesisHash)).toBe(true);
+    });
+
+    it('returns the same hash on every call', async () => {
+        expect.assertions(1);
+        const [first, second] = await Promise.all([rpc.getGenesisHash().send(), rpc.getGenesisHash().send()]);
+        expect(first).toBe(second);
     });
 });

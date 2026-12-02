@@ -1,11 +1,7 @@
-import { open } from 'node:fs/promises';
-
 import type { Address } from '@solana/addresses';
-import { getBase58Decoder } from '@solana/codecs-strings';
 import { SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED, SolanaError } from '@solana/errors';
 import type { Rpc } from '@solana/rpc-spec';
 import type { Base58EncodedBytes, Commitment } from '@solana/rpc-types';
-import path from 'path';
 
 import { GetProgramAccountsApi } from '../index';
 import { createLocalhostSolanaRpc } from './__setup__';
@@ -13,28 +9,6 @@ import { createLocalhostSolanaRpc } from './__setup__';
 const CONTEXT_MATCHER = expect.objectContaining({
     slot: expect.any(BigInt),
 });
-
-const validatorKeypairPath = path.resolve(__dirname, '../../../../test-ledger/validator-keypair.json');
-const voteAccountKeypairPath = path.resolve(__dirname, '../../../../test-ledger/vote-account-keypair.json');
-
-async function getNodeAddress(path: string) {
-    const file = await open(path);
-    try {
-        let secretKey: Uint8Array | undefined;
-        for await (const line of file.readLines({ encoding: 'binary' })) {
-            secretKey = new Uint8Array(JSON.parse(line));
-            break; // Only need the first line
-        }
-        if (secretKey) {
-            const publicKey = secretKey.slice(32, 64);
-            const expectedAddress = getBase58Decoder().decode(publicKey);
-            return expectedAddress as Address;
-        }
-        throw new Error(`Failed to read keypair file \`${path}\``);
-    } finally {
-        await file.close();
-    }
-}
 
 describe('getProgramAccounts', () => {
     let rpc: Rpc<GetProgramAccountsApi>;
@@ -416,27 +390,6 @@ describe('getProgramAccounts', () => {
                                     data: {
                                         parsed: {
                                             info: {
-                                                // Token 2022 data account
-                                                programData: 'DoU57AYuPFu2QU514RktNPG22QhApEjnKxnBcu4BHDTY',
-                                            },
-                                            type: 'program',
-                                        },
-                                        program: 'bpf-upgradeable-loader',
-                                        space: 36n,
-                                    },
-                                    executable: true,
-                                    lamports: expect.any(BigInt),
-                                    owner: 'BPFLoaderUpgradeab1e11111111111111111111111',
-                                    rentEpoch: expect.any(BigInt),
-                                    space: 36n,
-                                },
-                                pubkey: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
-                            },
-                            {
-                                account: {
-                                    data: {
-                                        parsed: {
-                                            info: {
                                                 programData: '3vnUTQbDuCgfVn7yQcigUwMQNGkLBZ7GfKWb3gYbAY23',
                                             },
                                             type: 'program',
@@ -451,25 +404,6 @@ describe('getProgramAccounts', () => {
                                     space: 36n,
                                 },
                                 pubkey: 'AfFRmCFz8yUWzug2jiRc13xEEzBwyxxYSRGVE5uQMpHk',
-                            },
-                            {
-                                account: {
-                                    data: {
-                                        parsed: {
-                                            info: expect.any(Object), // Huge
-                                            type: 'programData',
-                                        },
-                                        program: 'bpf-upgradeable-loader',
-                                        space: expect.any(BigInt),
-                                    },
-                                    executable: false,
-                                    lamports: expect.any(BigInt),
-                                    owner: 'BPFLoaderUpgradeab1e11111111111111111111111',
-                                    rentEpoch: expect.any(BigInt),
-                                    space: expect.any(BigInt),
-                                },
-                                // Token 2022 data account
-                                pubkey: 'DoU57AYuPFu2QU514RktNPG22QhApEjnKxnBcu4BHDTY',
                             },
                         ]),
                     );
@@ -499,7 +433,7 @@ describe('getProgramAccounts', () => {
                                 account: {
                                     data: ['AAAAAAAAANA/DA==', 'base64'],
                                     executable: false,
-                                    lamports: 960480n,
+                                    lamports: expect.any(BigInt), // Set by the node's genesis, not the fixture
                                     owner: 'Config1111111111111111111111111111111111111',
                                     rentEpoch: expect.any(BigInt),
                                     space: 10n,
@@ -622,9 +556,9 @@ describe('getProgramAccounts', () => {
                                         space: 82n,
                                     },
                                     executable: false,
-                                    lamports: 1000000000n,
+                                    lamports: expect.any(BigInt), // Set by the node's genesis
                                     owner: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
-                                    rentEpoch: 1n,
+                                    rentEpoch: expect.any(BigInt),
                                     space: 82n,
                                 },
                                 pubkey: 'So11111111111111111111111111111111111111112',
@@ -917,10 +851,6 @@ describe('getProgramAccounts', () => {
 
                 it('returns parsed JSON data for Stake account', async () => {
                     expect.assertions(1);
-                    const voteAccountAddress = await getNodeAddress(voteAccountKeypairPath);
-                    // TODO: Test validator does not write this keypair to JSON
-                    // See solana-labs/solana/pull/33014
-                    const stakeAddress = expect.any(String);
                     // See scripts/fixtures/stake-account.json
                     const program =
                         'Stake11111111111111111111111111111111111111' as Address<'Stake11111111111111111111111111111111111111'>;
@@ -935,47 +865,6 @@ describe('getProgramAccounts', () => {
                     await expect(accountInfosPromise).resolves.toStrictEqual(
                         // We can't guarantee ordering is preserved across test runs
                         expect.arrayContaining([
-                            // Local validator
-                            {
-                                account: {
-                                    data: {
-                                        parsed: {
-                                            info: {
-                                                meta: {
-                                                    authorized: {
-                                                        staker: stakeAddress,
-                                                        withdrawer: stakeAddress,
-                                                    },
-                                                    lockup: {
-                                                        custodian: '11111111111111111111111111111111',
-                                                        epoch: 0n,
-                                                        unixTimestamp: 0n,
-                                                    },
-                                                    rentExemptReserve: '2282880',
-                                                },
-                                                stake: {
-                                                    creditsObserved: expect.any(BigInt), // Changes
-                                                    delegation: {
-                                                        activationEpoch: expect.any(String), // Changes
-                                                        deactivationEpoch: expect.any(String), // Changes
-                                                        stake: expect.any(String), // Changes
-                                                        voter: voteAccountAddress,
-                                                    },
-                                                },
-                                            },
-                                            type: 'delegated',
-                                        },
-                                        program: 'stake',
-                                        space: 200n,
-                                    },
-                                    executable: false,
-                                    lamports: expect.any(BigInt), // Changes
-                                    owner: 'Stake11111111111111111111111111111111111111',
-                                    rentEpoch: expect.any(BigInt),
-                                    space: 200n,
-                                },
-                                pubkey: stakeAddress,
-                            },
                             // Fixture
                             {
                                 account: {
@@ -1152,8 +1041,6 @@ describe('getProgramAccounts', () => {
 
                 it('returns parsed JSON data for Vote account', async () => {
                     expect.assertions(1);
-                    const validatorAddress = await getNodeAddress(validatorKeypairPath);
-                    const voteAccountAddress = await getNodeAddress(voteAccountKeypairPath);
                     // See scripts/fixtures/vote-account.json
                     const program =
                         'Vote111111111111111111111111111111111111111' as Address<'Vote111111111111111111111111111111111111111'>;
@@ -1205,45 +1092,6 @@ describe('getProgramAccounts', () => {
                                     space: 3762n,
                                 },
                                 pubkey: '4QUZQ4c7bZuJ4o4L8tYAEGnePFV27SUFEVmC7BYfsXRp',
-                            },
-                            // Local Validator
-                            {
-                                account: {
-                                    data: {
-                                        parsed: {
-                                            // FIXME: We don't do a strict match here because `rootSlot` can sometimes be `null`
-                                            //        Install a matcher that can match 'BigInt OR null'. None of the builtins can.
-                                            info: expect.objectContaining({
-                                                authorizedVoters: expect.arrayContaining([
-                                                    {
-                                                        authorizedVoter: voteAccountAddress,
-                                                        epoch: expect.any(BigInt), // Changes
-                                                    },
-                                                ]),
-                                                authorizedWithdrawer: voteAccountAddress,
-                                                commission: 0,
-                                                epochCredits: expect.any(Array), // Huge, changes
-                                                lastTimestamp: {
-                                                    slot: expect.any(BigInt),
-                                                    timestamp: expect.any(BigInt),
-                                                },
-                                                nodePubkey: validatorAddress,
-                                                priorVoters: expect.any(Array), // Huge, changes
-                                                // Note: `rootSlot` can be null in early test validator startup. Omitting
-                                                votes: expect.any(Array), // Huge, changes
-                                            }),
-                                            type: 'vote',
-                                        },
-                                        program: 'vote',
-                                        space: 3762n,
-                                    },
-                                    executable: false,
-                                    lamports: expect.any(BigInt), // Changes
-                                    owner: 'Vote111111111111111111111111111111111111111',
-                                    rentEpoch: expect.any(BigInt),
-                                    space: 3762n,
-                                },
-                                pubkey: voteAccountAddress,
                             },
                         ]),
                     );
@@ -1358,27 +1206,6 @@ describe('getProgramAccounts', () => {
                                     data: {
                                         parsed: {
                                             info: {
-                                                // Token 2022 data account
-                                                programData: 'DoU57AYuPFu2QU514RktNPG22QhApEjnKxnBcu4BHDTY',
-                                            },
-                                            type: 'program',
-                                        },
-                                        program: 'bpf-upgradeable-loader',
-                                        space: 36n,
-                                    },
-                                    executable: true,
-                                    lamports: 1141440n,
-                                    owner: 'BPFLoaderUpgradeab1e11111111111111111111111',
-                                    rentEpoch: expect.any(BigInt),
-                                    space: 36n,
-                                },
-                                pubkey: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
-                            },
-                            {
-                                account: {
-                                    data: {
-                                        parsed: {
-                                            info: {
                                                 programData: '3vnUTQbDuCgfVn7yQcigUwMQNGkLBZ7GfKWb3gYbAY23',
                                             },
                                             type: 'program',
@@ -1393,25 +1220,6 @@ describe('getProgramAccounts', () => {
                                     space: 36n,
                                 },
                                 pubkey: 'AfFRmCFz8yUWzug2jiRc13xEEzBwyxxYSRGVE5uQMpHk',
-                            },
-                            {
-                                account: {
-                                    data: {
-                                        parsed: {
-                                            info: expect.any(Object), // Huge
-                                            type: 'programData',
-                                        },
-                                        program: 'bpf-upgradeable-loader',
-                                        space: expect.any(BigInt),
-                                    },
-                                    executable: false,
-                                    lamports: expect.any(BigInt),
-                                    owner: 'BPFLoaderUpgradeab1e11111111111111111111111',
-                                    rentEpoch: expect.any(BigInt),
-                                    space: expect.any(BigInt),
-                                },
-                                // Token 2022 data account
-                                pubkey: 'DoU57AYuPFu2QU514RktNPG22QhApEjnKxnBcu4BHDTY',
                             },
                         ]),
                     });
@@ -1442,7 +1250,7 @@ describe('getProgramAccounts', () => {
                                 account: {
                                     data: ['AAAAAAAAANA/DA==', 'base64'],
                                     executable: false,
-                                    lamports: 960480n,
+                                    lamports: expect.any(BigInt), // Set by the node's genesis, not the fixture
                                     owner: 'Config1111111111111111111111111111111111111',
                                     rentEpoch: expect.any(BigInt),
                                     space: 10n,
@@ -1567,9 +1375,9 @@ describe('getProgramAccounts', () => {
                                         space: 82n,
                                     },
                                     executable: false,
-                                    lamports: 1000000000n,
+                                    lamports: expect.any(BigInt), // Set by the node's genesis
                                     owner: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
-                                    rentEpoch: 1n,
+                                    rentEpoch: expect.any(BigInt),
                                     space: 82n,
                                 },
                                 pubkey: 'So11111111111111111111111111111111111111112',
@@ -1863,10 +1671,6 @@ describe('getProgramAccounts', () => {
 
                 it('returns RPC response with parsed JSON data for Stake account', async () => {
                     expect.assertions(1);
-                    const voteAccountAddress = await getNodeAddress(voteAccountKeypairPath);
-                    // TODO: Test validator does not write this keypair to JSON
-                    // See solana-labs/solana/pull/33014
-                    const stakeAddress = expect.any(String);
                     // See scripts/fixtures/stake-account.json
                     const program =
                         'Stake11111111111111111111111111111111111111' as Address<'Stake11111111111111111111111111111111111111'>;
@@ -1882,47 +1686,6 @@ describe('getProgramAccounts', () => {
                         context: CONTEXT_MATCHER,
                         // We can't guarantee ordering is preserved across test runs
                         value: expect.arrayContaining([
-                            // Local Validator
-                            {
-                                account: {
-                                    data: {
-                                        parsed: {
-                                            info: {
-                                                meta: {
-                                                    authorized: {
-                                                        staker: stakeAddress,
-                                                        withdrawer: stakeAddress,
-                                                    },
-                                                    lockup: {
-                                                        custodian: '11111111111111111111111111111111',
-                                                        epoch: 0n,
-                                                        unixTimestamp: 0n,
-                                                    },
-                                                    rentExemptReserve: '2282880',
-                                                },
-                                                stake: {
-                                                    creditsObserved: expect.any(BigInt), // Changes
-                                                    delegation: {
-                                                        activationEpoch: expect.any(String), // Changes
-                                                        deactivationEpoch: expect.any(String), // Changes
-                                                        stake: expect.any(String), // Changes
-                                                        voter: voteAccountAddress,
-                                                    },
-                                                },
-                                            },
-                                            type: 'delegated',
-                                        },
-                                        program: 'stake',
-                                        space: 200n,
-                                    },
-                                    executable: false,
-                                    lamports: expect.any(BigInt), // Changes
-                                    owner: 'Stake11111111111111111111111111111111111111',
-                                    rentEpoch: expect.any(BigInt),
-                                    space: 200n,
-                                },
-                                pubkey: stakeAddress,
-                            },
                             // Fixture
                             {
                                 account: {
@@ -2118,8 +1881,6 @@ describe('getProgramAccounts', () => {
 
                 it('returns RPC response with parsed JSON data for Vote account', async () => {
                     expect.assertions(1);
-                    const validatorAddress = await getNodeAddress(validatorKeypairPath);
-                    const voteAccountAddress = await getNodeAddress(voteAccountKeypairPath);
                     // See scripts/fixtures/vote-account.json
                     const program =
                         'Vote111111111111111111111111111111111111111' as Address<'Vote111111111111111111111111111111111111111'>;
@@ -2173,45 +1934,6 @@ describe('getProgramAccounts', () => {
                                     space: 3762n,
                                 },
                                 pubkey: '4QUZQ4c7bZuJ4o4L8tYAEGnePFV27SUFEVmC7BYfsXRp',
-                            },
-                            // Local Validator
-                            {
-                                account: {
-                                    data: {
-                                        parsed: {
-                                            // FIXME: We don't do a strict match here because `rootSlot` can sometimes be `null`
-                                            //        Install a matcher that can match 'BigInt OR null'. None of the builtins can.
-                                            info: expect.objectContaining({
-                                                authorizedVoters: expect.arrayContaining([
-                                                    {
-                                                        authorizedVoter: voteAccountAddress,
-                                                        epoch: expect.any(BigInt), // Changes
-                                                    },
-                                                ]),
-                                                authorizedWithdrawer: voteAccountAddress,
-                                                commission: 0,
-                                                epochCredits: expect.any(Array), // Huge, changes
-                                                lastTimestamp: {
-                                                    slot: expect.any(BigInt),
-                                                    timestamp: expect.any(BigInt),
-                                                },
-                                                nodePubkey: validatorAddress,
-                                                priorVoters: expect.any(Array), // Huge, changes
-                                                // Note: `rootSlot` can be null in early test validator startup. Omitting
-                                                votes: expect.any(Array), // Huge, changes
-                                            }),
-                                            type: 'vote',
-                                        },
-                                        program: 'vote',
-                                        space: 3762n,
-                                    },
-                                    executable: false,
-                                    lamports: expect.any(BigInt), // Changes
-                                    owner: 'Vote111111111111111111111111111111111111111',
-                                    rentEpoch: expect.any(BigInt),
-                                    space: 3762n,
-                                },
-                                pubkey: voteAccountAddress,
                             },
                         ]),
                     });

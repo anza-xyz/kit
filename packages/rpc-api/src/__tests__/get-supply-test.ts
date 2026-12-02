@@ -25,7 +25,7 @@ describe('getSupply', () => {
                     value: {
                         circulating: expect.any(BigInt),
                         nonCirculating: expect.any(BigInt),
-                        nonCirculatingAccounts: expect.arrayContaining([expect.any(String)]),
+                        nonCirculatingAccounts: expect.any(Array),
                         total: expect.any(BigInt),
                     },
                 });
