@@ -99,6 +99,12 @@ describe('the default response transformer for the Solana RPC', () => {
                 .send();
             expect(result?.meta?.loadedAccountsDataSize).toBe(65_536);
         });
+        it('leaves `transactionIndex` as a number', async () => {
+            expect.assertions(1);
+            const rpc = createMockRpc<GetTransactionApi>({ meta: null, slot: 1, transactionIndex: 7 });
+            const result = await rpc.getTransaction(MOCK_SIGNATURE, { encoding: 'json' }).send();
+            expect(result?.transactionIndex).toBe(7);
+        });
         it('leaves `version` as a number', async () => {
             expect.assertions(1);
             const rpc = createMockRpc<GetTransactionApi>({ meta: null, slot: 1, version: 0 });

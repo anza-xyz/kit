@@ -1,7 +1,12 @@
 import type { Slot } from './typed-numbers';
 
 export type SolanaRpcResponse<TValue> = Readonly<{
-    context: Readonly<{ slot: Slot }>;
+    context: Readonly<{
+        /** The software version of the node that served the response, when reported. */
+        apiVersion?: string;
+        /** The slot at which the node read the state used to produce the response. */
+        slot: Slot;
+    }>;
     value: TValue;
 }>;
 

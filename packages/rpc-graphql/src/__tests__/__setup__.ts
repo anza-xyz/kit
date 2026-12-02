@@ -2761,6 +2761,7 @@ export const mockTransactionVote = {
     blockTime: 1699617237,
     meta: {
         computeUnitsConsumed: 2100,
+        costUnits: 2200,
         err: null,
         fee: 10000,
         innerInstructions: [],
@@ -2779,6 +2780,7 @@ export const mockTransactionVote = {
         },
     },
     slot: 20210,
+    transactionIndex: 3,
     transaction: {
         message: {
             accountKeys: [

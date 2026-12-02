@@ -48,8 +48,11 @@ type BlockProductionWithAllIdentities = Record<Address, BlockProductionRecord>;
 type GetBlockProductionApiResponse<T> = Readonly<{
     /** Block production results, indexed by validator address. */
     byIdentity: T;
-    /** The range of slots (inclusive) for which block production information was fetched */
-    range: SlotRange;
+    /**
+     * The range of slots (inclusive) for which block production information was fetched. Unlike in
+     * the request, `lastSlot` is always set.
+     */
+    range: Required<SlotRange>;
 }>;
 
 export type GetBlockProductionApi = {
