@@ -1,6 +1,7 @@
 import type { VariableSizeEncoder } from '@solana/codecs-core';
 import { getBase58Decoder, getBase58Encoder } from '@solana/codecs-strings';
 import {
+    isSolanaError,
     SOLANA_ERROR__BLOCKHASH_STRING_LENGTH_OUT_OF_RANGE,
     SOLANA_ERROR__CODECS__INVALID_BYTE_LENGTH,
     SOLANA_ERROR__CODECS__INVALID_STRING_FOR_BASE,
@@ -57,25 +58,35 @@ describe('assertIsBlockhash()', () => {
         });
         it.each([31, 45])('throws when the encoded string is of length %s', actualLength => {
             const badBlockhash = '1'.repeat(actualLength);
-            expect(() => {
+            let error;
+            try {
                 assertIsBlockhash(badBlockhash);
-            }).toThrow(
+            } catch (e) {
+                error = e;
+            }
+            expect(error).toEqual(
                 new SolanaError(SOLANA_ERROR__BLOCKHASH_STRING_LENGTH_OUT_OF_RANGE, {
                     actualLength,
                 }),
             );
+            expect(isSolanaError(error, SOLANA_ERROR__BLOCKHASH_STRING_LENGTH_OUT_OF_RANGE)).toBe(true);
         });
         it.each([
             [31, 'tVojvhToWjQ8Xvo4UPx2Xz9eRy7auyYMmZBjc2XfN'],
             [33, 'JJEfe6DcPM2ziB2vfUWDV6aHVerXRGkv3TcyvJUNGHZz'],
         ])('throws when the decoded byte array has a length of %s bytes', (actualLength, badBlockhash) => {
-            expect(() => {
+            let error;
+            try {
                 assertIsBlockhash(badBlockhash);
-            }).toThrow(
+            } catch (e) {
+                error = e;
+            }
+            expect(error).toEqual(
                 new SolanaError(SOLANA_ERROR__INVALID_BLOCKHASH_BYTE_LENGTH, {
                     actualLength,
                 }),
             );
+            expect(isSolanaError(error, SOLANA_ERROR__INVALID_BLOCKHASH_BYTE_LENGTH)).toBe(true);
         });
         it('does not throw when supplied a base-58 encoded hash', () => {
             expect(() => {

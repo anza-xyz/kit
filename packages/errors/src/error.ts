@@ -131,7 +131,9 @@ export class SolanaError<TErrorCode extends SolanaErrorCode = SolanaErrorCode> e
                 // If the `ErrorOptions` type ever changes, update `SolanaErrorOptions` and this code.
                 if (name === 'cause') {
                     errorOptions = { cause: descriptor.value };
-                } else {
+                } else if (name !== '__code') {
+                    // Skip `__code`, so that a context forwarded from another `SolanaError` can't
+                    // overwrite this error's code with that of the error it came from.
                     if (context === undefined) {
                         context = {
                             __code: code,

@@ -43,6 +43,51 @@ describe('SolanaError', () => {
             expect(getErrorMessage).toHaveBeenCalledWith(123, undefined);
         });
     });
+    describe('given an error with the context of another error', () => {
+        let errorWithForwardedContext: SolanaError;
+        beforeEach(() => {
+            const sourceError = new SolanaError(
+                // @ts-expect-error Mock error codes don't conform to `SolanaErrorCode`
+                123,
+                { foo: 'bar' },
+            );
+            errorWithForwardedContext = new SolanaError(
+                // @ts-expect-error Mock error codes don't conform to `SolanaErrorCode`
+                456,
+                sourceError.context,
+            );
+        });
+        it('exposes its own error code rather than that of the error it got its context from', () => {
+            expect(errorWithForwardedContext.context).toHaveProperty('__code', 456);
+        });
+        it('exposes the forwarded context', () => {
+            expect(errorWithForwardedContext.context).toHaveProperty('foo', 'bar');
+        });
+        it('is identified by `isSolanaError()` as having its own error code', () => {
+            expect(
+                isSolanaError(
+                    errorWithForwardedContext,
+                    // @ts-expect-error Mock error codes don't conform to `SolanaErrorCode`
+                    456,
+                ),
+            ).toBe(true);
+        });
+    });
+    describe('given an error with the context of another error that has no context of its own', () => {
+        let errorWithForwardedContext: SolanaError;
+        beforeEach(() => {
+            // @ts-expect-error Mock error codes don't conform to `SolanaErrorCode`
+            const sourceError = new SolanaError(123);
+            errorWithForwardedContext = new SolanaError(
+                // @ts-expect-error Mock error codes don't conform to `SolanaErrorCode`
+                456,
+                sourceError.context,
+            );
+        });
+        it('exposes its own error code rather than that of the error it got its context from', () => {
+            expect(errorWithForwardedContext.context).toHaveProperty('__code', 456);
+        });
+    });
     describe('given an error with a cause', () => {
         let errorWithCause: SolanaError;
         let cause: unknown;
