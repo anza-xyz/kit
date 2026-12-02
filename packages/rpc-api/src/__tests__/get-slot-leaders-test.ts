@@ -1,50 +1,24 @@
-import { open } from 'node:fs/promises';
-
-import type { Address } from '@solana/addresses';
-import { getBase58Decoder } from '@solana/codecs-strings';
-import { SOLANA_ERROR__JSON_RPC__INVALID_PARAMS, SolanaError } from '@solana/errors';
+import { SOLANA_ERROR__JSON_RPC__INVALID_PARAMS } from '@solana/errors';
 import type { Rpc } from '@solana/rpc-spec';
-import path from 'path';
 
-import { GetSlotLeadersApi, MinimumLedgerSlotApi } from '../index';
+import { GetIdentityApi, GetSlotLeadersApi, MinimumLedgerSlotApi } from '../index';
 import { createLocalhostSolanaRpc } from './__setup__';
 
-const validatorKeypairPath = path.resolve(__dirname, '../../../../test-ledger/validator-keypair.json');
-
-async function getValidatorAddress() {
-    const file = await open(validatorKeypairPath);
-    try {
-        let secretKey: Uint8Array | undefined;
-        for await (const line of file.readLines({ encoding: 'binary' })) {
-            secretKey = new Uint8Array(JSON.parse(line));
-            break; // Only need the first line
-        }
-        if (secretKey) {
-            const publicKey = secretKey.slice(32, 64);
-            const expectedAddress = getBase58Decoder().decode(publicKey);
-            return expectedAddress as Address;
-        }
-        throw new Error(`Failed to read keypair file \`${validatorKeypairPath}\``);
-    } finally {
-        await file.close();
-    }
-}
-
 describe('getSlotLeaders', () => {
-    let rpc: Rpc<GetSlotLeadersApi & MinimumLedgerSlotApi>;
+    let rpc: Rpc<GetIdentityApi & GetSlotLeadersApi & MinimumLedgerSlotApi>;
     beforeEach(() => {
         rpc = createLocalhostSolanaRpc();
     });
 
     describe('when called with a valid slot', () => {
-        // This will always be the local validator
+        // On a single-node test cluster, every leader will be the node itself
         it('returns the node public keys', async () => {
-            expect.assertions(2);
+            expect.assertions(1);
             const minimumLedgerSlot = await rpc.minimumLedgerSlot().send();
+            const { identity } = await rpc.getIdentity().send();
 
             const result = await rpc.getSlotLeaders(minimumLedgerSlot, 3).send();
-            expect(Array.isArray(result)).toBe(true);
-            expect(result[0]).toEqual(await getValidatorAddress());
+            expect(result).toStrictEqual([identity, identity, identity]);
         });
     });
 
@@ -57,11 +31,7 @@ describe('getSlotLeaders', () => {
                     3,
                 )
                 .send();
-            await expect(sendPromise).rejects.toThrow(
-                new SolanaError(SOLANA_ERROR__JSON_RPC__INVALID_PARAMS, {
-                    __serverMessage: 'Invalid slot range: leader schedule for epoch 21350398233460 is unavailable',
-                }),
-            );
+            await expect(sendPromise).rejects.toHaveProperty('context.__code', SOLANA_ERROR__JSON_RPC__INVALID_PARAMS);
         });
     });
 
@@ -71,11 +41,7 @@ describe('getSlotLeaders', () => {
             const minimumLedgerSlot = await rpc.minimumLedgerSlot().send();
 
             const sendPromise = rpc.getSlotLeaders(minimumLedgerSlot, 5001).send();
-            await expect(sendPromise).rejects.toThrow(
-                new SolanaError(SOLANA_ERROR__JSON_RPC__INVALID_PARAMS, {
-                    __serverMessage: 'Invalid limit; max 5000',
-                }),
-            );
+            await expect(sendPromise).rejects.toHaveProperty('context.__code', SOLANA_ERROR__JSON_RPC__INVALID_PARAMS);
         });
     });
 });

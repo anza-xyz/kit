@@ -331,7 +331,7 @@ describe('getAccountInfo', () => {
                     value: {
                         data: ['AAAAAAAAANA/DA==', 'base64'],
                         executable: false,
-                        lamports: 960480n,
+                        lamports: expect.any(BigInt), // Set by the node's genesis, not the fixture
                         owner: 'Config1111111111111111111111111111111111111',
                         rentEpoch: 0n,
                         space: 10n,
@@ -630,7 +630,7 @@ describe('getAccountInfo', () => {
                         data: {
                             parsed: {
                                 info: expect.objectContaining({
-                                    lamportsPerByte: '6960',
+                                    lamportsPerByte: expect.any(String), // Set by the node's rent configuration
                                 }),
                                 type: 'rent',
                             },

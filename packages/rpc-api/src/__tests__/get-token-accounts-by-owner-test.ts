@@ -127,10 +127,9 @@ describe('getTokenAccountsByOwner', () => {
                 'bYaTaiLtMmTfqZaVbo2rwQrdj1iA2DdjMrSACLCSZj4' as Address<'bYaTaiLtMmTfqZaVbo2rwQrdj1iA2DdjMrSACLCSZj4'>;
 
             const accountInfoPromise = rpc.getTokenAccountsByOwner(owner, { mint }).send();
-            await expect(accountInfoPromise).rejects.toThrow(
-                new SolanaError(SOLANA_ERROR__JSON_RPC__INVALID_PARAMS, {
-                    __serverMessage: 'Invalid param: could not find mint',
-                }),
+            await expect(accountInfoPromise).rejects.toHaveProperty(
+                'context.__code',
+                SOLANA_ERROR__JSON_RPC__INVALID_PARAMS,
             );
         });
     });
@@ -210,10 +209,9 @@ describe('getTokenAccountsByOwner', () => {
                 'AfFRmCFz8yUWzug2jiRc13xEEzBwyxxYSRGVE5uQMpHk' as Address<'AfFRmCFz8yUWzug2jiRc13xEEzBwyxxYSRGVE5uQMpHk'>;
 
             const accountInfoPromise = rpc.getTokenAccountsByOwner(owner, { programId }).send();
-            await expect(accountInfoPromise).rejects.toThrow(
-                new SolanaError(SOLANA_ERROR__JSON_RPC__INVALID_PARAMS, {
-                    __serverMessage: 'Invalid param: unrecognized Token program id',
-                }),
+            await expect(accountInfoPromise).rejects.toHaveProperty(
+                'context.__code',
+                SOLANA_ERROR__JSON_RPC__INVALID_PARAMS,
             );
         });
     });

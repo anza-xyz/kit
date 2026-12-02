@@ -1,38 +1,14 @@
 import type { Address } from '@solana/addresses';
-import { getBase58Decoder } from '@solana/codecs-strings';
 import { SOLANA_ERROR__JSON_RPC__SERVER_ERROR_LEADER_SCHEDULE_IDENTITY_NOT_FOUND } from '@solana/errors';
 import type { Rpc } from '@solana/rpc-spec';
 import type { Commitment } from '@solana/rpc-types';
 import assert from 'assert';
-import { open } from 'fs/promises';
-import path from 'path';
 
-import { GetLeaderScheduleApi, GetVoteAccountsApi } from '../index';
+import { GetIdentityApi, GetLeaderScheduleApi, GetVoteAccountsApi } from '../index';
 import { createLocalhostSolanaRpc } from './__setup__';
 
-const validatorKeypairPath = path.resolve(__dirname, '../../../../test-ledger/validator-keypair.json');
-
-async function getValidatorAddress() {
-    const file = await open(validatorKeypairPath);
-    try {
-        let secretKey: Uint8Array | undefined;
-        for await (const line of file.readLines({ encoding: 'binary' })) {
-            secretKey = new Uint8Array(JSON.parse(line));
-            break; // Only need the first line
-        }
-        if (secretKey) {
-            const publicKey = secretKey.slice(32, 64);
-            const expectedAddress = getBase58Decoder().decode(publicKey);
-            return expectedAddress as Address;
-        }
-        throw new Error(`Failed to read keypair file \`${validatorKeypairPath}\``);
-    } finally {
-        await file.close();
-    }
-}
-
 describe('getLeaderSchedule', () => {
-    let rpc: Rpc<GetLeaderScheduleApi & GetVoteAccountsApi>;
+    let rpc: Rpc<GetIdentityApi & GetLeaderScheduleApi & GetVoteAccountsApi>;
     beforeEach(() => {
         rpc = createLocalhostSolanaRpc();
     });
@@ -48,7 +24,7 @@ describe('getLeaderSchedule', () => {
                 // fetch the vote accounts and default schedule once per commitment
                 beforeAll(async () => {
                     const setupRpc = createLocalhostSolanaRpc();
-                    identity = await getValidatorAddress();
+                    ({ identity } = await setupRpc.getIdentity().send());
                     const { current } = await setupRpc.getVoteAccounts({ commitment }).send();
                     const account = current.find(account => account.nodePubkey === identity);
                     assert(account, 'Expected a vote account for the local validator');
@@ -113,7 +89,7 @@ describe('getLeaderSchedule', () => {
             describe('when called with an account that is a validator identity and no slot', () => {
                 it('returns the leader schedule for only the specified node in the current epoch', async () => {
                     expect.assertions(1);
-                    const identity = await getValidatorAddress();
+                    const { identity } = await rpc.getIdentity().send();
                     const res = await rpc
                         .getLeaderSchedule(null, {
                             commitment,
@@ -130,7 +106,7 @@ describe('getLeaderSchedule', () => {
             describe('when called with an account that is a validator identity and a valid slot', () => {
                 it('returns the leader schedule for only the specified node in the epoch corresponding to the provided slot', async () => {
                     expect.assertions(1);
-                    const identity = await getValidatorAddress();
+                    const { identity } = await rpc.getIdentity().send();
                     const res = await rpc
                         .getLeaderSchedule(0n, {
                             commitment,

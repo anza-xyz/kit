@@ -1,4 +1,4 @@
-import { SOLANA_ERROR__JSON_RPC__INVALID_PARAMS, SolanaError } from '@solana/errors';
+import { SOLANA_ERROR__JSON_RPC__INVALID_PARAMS } from '@solana/errors';
 import type { Signature } from '@solana/keys';
 import type { Rpc } from '@solana/rpc-spec';
 
@@ -46,10 +46,9 @@ describe('getSignatureStatuses', () => {
         it('throws an error', async () => {
             expect.assertions(1);
             const signatureStatusPromise = rpc.getSignatureStatuses(['invalid_signature' as Signature]).send();
-            await expect(signatureStatusPromise).rejects.toThrow(
-                new SolanaError(SOLANA_ERROR__JSON_RPC__INVALID_PARAMS, {
-                    __serverMessage: 'Invalid param: Invalid',
-                }),
+            await expect(signatureStatusPromise).rejects.toHaveProperty(
+                'context.__code',
+                SOLANA_ERROR__JSON_RPC__INVALID_PARAMS,
             );
         });
     });

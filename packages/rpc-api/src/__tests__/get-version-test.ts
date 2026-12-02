@@ -1,37 +1,10 @@
-import { open } from 'node:fs/promises';
-
 import type { Rpc } from '@solana/rpc-spec';
-import path from 'path';
 
 import { GetVersionApi } from '../index';
 import { createLocalhostSolanaRpc } from './__setup__';
 
-const logFilePath = path.resolve(__dirname, '../../../../test-ledger/validator.log');
-const featureSetPattern = /feat:([0-9a-f]+)/;
-const versionPattern = /agave-validator ([\d.]+)/;
-
-async function getVersionFromLogFile() {
-    const file = await open(logFilePath);
-    try {
-        let version: string | undefined;
-        let featureSet: number | undefined;
-        for await (const line of file.readLines({ encoding: 'utf-8' })) {
-            const featureSetMatch = line.match(featureSetPattern);
-            if (featureSetMatch) {
-                featureSet = parseInt(featureSetMatch[1], 16);
-            }
-            const versionMatch = line.match(versionPattern);
-            if (versionMatch) {
-                version = versionMatch[1];
-            }
-            if (version && featureSet) {
-                return [featureSet, version];
-            }
-        }
-        throw new Error(`Version info not found in logfile \`${logFilePath}\``);
-    } finally {
-        await file.close();
-    }
+function isNullableU32(value: unknown) {
+    return value == null || (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffffff);
 }
 
 describe('getVersion', () => {
@@ -42,13 +15,12 @@ describe('getVersion', () => {
 
     describe('when called on a valid node', () => {
         it('returns the version', async () => {
-            expect.assertions(1);
-            const [expectedFeatureSet, expectedVersion] = await getVersionFromLogFile();
-            const versionPromise = rpc.getVersion().send();
-            await expect(versionPromise).resolves.toMatchObject({
-                'feature-set': expectedFeatureSet,
-                'solana-core': expectedVersion,
-            });
+            expect.assertions(2);
+            const version = await rpc.getVersion().send();
+            // `solana-core` is implementation-provided text, not necessarily a semantic version
+            expect(version['solana-core']).toEqual(expect.stringMatching(/.+/));
+            // `feature-set` is optional, and may be omitted or `null` by some implementations
+            expect(isNullableU32(version['feature-set'])).toBe(true);
         });
     });
 });

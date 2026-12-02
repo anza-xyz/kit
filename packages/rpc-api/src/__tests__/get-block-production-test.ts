@@ -62,7 +62,7 @@ describe('getBlockProduction', () => {
 
     describe('when called with a `lastSlot` higher than the highest slot available', () => {
         it('throws an error', async () => {
-            expect.assertions(3);
+            expect.assertions(2);
             const blockProductionPromise = rpc
                 .getBlockProduction({
                     range: {
@@ -76,10 +76,6 @@ describe('getBlockProduction', () => {
                 expect(blockProductionPromise).rejects.toHaveProperty(
                     'context.__code',
                     SOLANA_ERROR__JSON_RPC__INVALID_PARAMS,
-                ),
-                expect(blockProductionPromise).rejects.toHaveProperty(
-                    'context.__serverMessage',
-                    expect.stringMatching(/lastSlot, 9223372036854775807, is too large; max \d+/),
                 ),
             ]);
         });

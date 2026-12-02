@@ -1,38 +1,12 @@
-import { open } from 'node:fs/promises';
-
-import type { Address } from '@solana/addresses';
-import { getBase58Decoder } from '@solana/codecs-strings';
 import { SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED, SolanaError } from '@solana/errors';
 import type { Rpc } from '@solana/rpc-spec';
 import type { Commitment } from '@solana/rpc-types';
-import path from 'path';
 
-import { GetSlotLeaderApi } from '../index';
+import { GetIdentityApi, GetSlotLeaderApi } from '../index';
 import { createLocalhostSolanaRpc } from './__setup__';
 
-const validatorKeypairPath = path.resolve(__dirname, '../../../../test-ledger/validator-keypair.json');
-
-async function getValidatorAddress() {
-    const file = await open(validatorKeypairPath);
-    try {
-        let secretKey: Uint8Array | undefined;
-        for await (const line of file.readLines({ encoding: 'binary' })) {
-            secretKey = new Uint8Array(JSON.parse(line));
-            break; // Only need the first line
-        }
-        if (secretKey) {
-            const publicKey = secretKey.slice(32, 64);
-            const expectedAddress = getBase58Decoder().decode(publicKey);
-            return expectedAddress as Address;
-        }
-        throw new Error(`Failed to read keypair file \`${validatorKeypairPath}\``);
-    } finally {
-        await file.close();
-    }
-}
-
 describe('getSlotLeader', () => {
-    let rpc: Rpc<GetSlotLeaderApi>;
+    let rpc: Rpc<GetIdentityApi & GetSlotLeaderApi>;
     beforeEach(() => {
         rpc = createLocalhostSolanaRpc();
     });
@@ -40,20 +14,20 @@ describe('getSlotLeader', () => {
     (['confirmed', 'finalized', 'processed'] as Commitment[]).forEach(commitment => {
         describe(`when called with \`${commitment}\` commitment`, () => {
             describe('when called with no `minContextSlot`', () => {
-                // This will always be the local validator
+                // On a single-node test cluster, this will always be the node itself
                 it("returns the leader's address", async () => {
                     expect.assertions(1);
                     const slotLeaderPromise = rpc.getSlotLeader({ commitment }).send();
-                    await expect(slotLeaderPromise).resolves.toEqual(await getValidatorAddress());
+                    await expect(slotLeaderPromise).resolves.toEqual((await rpc.getIdentity().send()).identity);
                 });
             });
 
             describe('when called with a valid `minContextSlot`', () => {
-                // This will always be the local validator
+                // On a single-node test cluster, this will always be the node itself
                 it("returns the leader's address", async () => {
                     expect.assertions(1);
                     const slotLeaderPromise = rpc.getSlotLeader({ commitment, minContextSlot: 0n }).send();
-                    await expect(slotLeaderPromise).resolves.toEqual(await getValidatorAddress());
+                    await expect(slotLeaderPromise).resolves.toEqual((await rpc.getIdentity().send()).identity);
                 });
             });
         });
