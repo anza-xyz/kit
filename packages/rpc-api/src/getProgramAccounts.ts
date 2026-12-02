@@ -11,6 +11,7 @@ import type {
     DataSlice,
     GetProgramAccountsDatasizeFilter,
     GetProgramAccountsMemcmpFilter,
+    GetProgramAccountsTokenAccountStateFilter,
     Slot,
     SolanaRpcResponse,
 } from '@solana/rpc-types';
@@ -45,13 +46,18 @@ type GetProgramAccountsApiCommonConfig = Readonly<{
      *
      * This is useful when your aim is to find program accounts whose purpose is uniquely determined
      * by having a data buffer of a known size, or whose data contains a known series of bytes (eg.
-     * a discriminator).
+     * a discriminator). Use the `'tokenAccountState'` filter to match only initialized SPL Token
+     * and Token-2022 token accounts.
      *
      * You can specify up to 4 filters.
      *
      * @defaultValue When omitted, no filters are applied.
      */
-    filters?: readonly (GetProgramAccountsDatasizeFilter | GetProgramAccountsMemcmpFilter)[];
+    filters?: readonly (
+        | GetProgramAccountsDatasizeFilter
+        | GetProgramAccountsMemcmpFilter
+        | GetProgramAccountsTokenAccountStateFilter
+    )[];
     /**
      * Prevents accessing stale data by enforcing that the RPC node has processed transactions up to
      * this slot

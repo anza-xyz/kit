@@ -70,3 +70,41 @@ const filterAddress = null as unknown as Address;
         filter satisfies GetProgramAccountsMemcmpFilter;
     }
 }
+
+// [DESCRIBE] Optional `memcmp` encoding on `getProgramAccounts`.
+{
+    // It accepts base58 filter bytes with no `encoding`, which defaults to base58.
+    {
+        rpc.getProgramAccounts(programAddress, {
+            filters: [{ memcmp: { bytes: filterAddress, offset: 0n } }],
+        }) satisfies PendingRpcRequest<unknown>;
+    }
+    // It rejects base64 filter bytes with no `encoding`.
+    {
+        const filter = {
+            memcmp: {
+                bytes: null as unknown as Base64EncodedBytes,
+                offset: 0n,
+            },
+        };
+        // @ts-expect-error Without an `encoding`, the bytes are decoded as base58.
+        filter satisfies GetProgramAccountsMemcmpFilter;
+    }
+}
+
+// [DESCRIBE] The `tokenAccountState` filter on `getProgramAccounts`.
+{
+    // It accepts the `tokenAccountState` filter alongside other filters.
+    {
+        rpc.getProgramAccounts(programAddress, {
+            filters: ['tokenAccountState', { dataSize: 165n }],
+        }) satisfies PendingRpcRequest<unknown>;
+    }
+    // It rejects other bare-string filters.
+    {
+        rpc.getProgramAccounts(programAddress, {
+            // @ts-expect-error Only `tokenAccountState` can be given as a bare string.
+            filters: ['notAFilter'],
+        });
+    }
+}

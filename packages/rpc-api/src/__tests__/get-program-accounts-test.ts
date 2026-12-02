@@ -2028,6 +2028,58 @@ describe('getProgramAccounts', () => {
         });
     });
 
+    describe('when called with a memcmp filter with no encoding', () => {
+        it('decodes the bytes as base58', async () => {
+            expect.assertions(2);
+            // See scripts/fixtures/spl-token-mint-account.json
+            const mint = 'Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr' as Base58EncodedBytes;
+            const program =
+                'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA' as Address<'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'>;
+
+            const [withoutEncoding, withBase58Encoding] = await Promise.all([
+                rpc
+                    .getProgramAccounts(program, {
+                        dataSlice: { length: 0, offset: 0 },
+                        encoding: 'base64',
+                        filters: [{ memcmp: { bytes: mint, offset: 0n } }],
+                    })
+                    .send(),
+                rpc
+                    .getProgramAccounts(program, {
+                        dataSlice: { length: 0, offset: 0 },
+                        encoding: 'base64',
+                        filters: [{ memcmp: { bytes: mint, encoding: 'base58', offset: 0n } }],
+                    })
+                    .send(),
+            ]);
+            const pubkeys = (accounts: typeof withoutEncoding) => accounts.map(({ pubkey }) => pubkey).sort();
+            // See scripts/fixtures/spl-token-token-account.json
+            expect(pubkeys(withoutEncoding)).toContain('AyGCwnwxQMCqaU4ixReHt8h5W4dwmxU7eM3BEQBdWVca');
+            expect(pubkeys(withoutEncoding)).toStrictEqual(pubkeys(withBase58Encoding));
+        });
+    });
+
+    describe('when called with the `tokenAccountState` filter', () => {
+        it('returns only initialized token accounts', async () => {
+            expect.assertions(2);
+            const program =
+                'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA' as Address<'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'>;
+
+            const programAccounts = await rpc
+                .getProgramAccounts(program, {
+                    dataSlice: { length: 0, offset: 0 },
+                    encoding: 'base64',
+                    filters: ['tokenAccountState'],
+                })
+                .send();
+            const pubkeys = programAccounts.map(({ pubkey }) => pubkey);
+            // See scripts/fixtures/spl-token-token-account.json
+            expect(pubkeys).toContain('AyGCwnwxQMCqaU4ixReHt8h5W4dwmxU7eM3BEQBdWVca');
+            // See scripts/fixtures/spl-token-mint-account.json
+            expect(pubkeys).not.toContain('Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr');
+        });
+    });
+
     describe('when called with a memcmpy filter', () => {
         it('returns the matching accounts', async () => {
             expect.assertions(1);
