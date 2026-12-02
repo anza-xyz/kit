@@ -58,8 +58,16 @@ const ED25519_PKCS8_HEADER =
             0x20, // String length (32 bytes)
     ];
 
+/**
+ * Copies the bytes of a `BufferSource` into a new `Uint8Array`, as native WebCrypto does with every
+ * `BufferSource` it receives. Only the bytes within the bounds of a view are copied, so that neither
+ * the rest of its underlying buffer nor any later mutation of the caller's data can reach the
+ * polyfill's caches or the results it produces.
+ */
 function bufferSourceToUint8Array(data: BufferSource): Uint8Array {
-    return data instanceof Uint8Array ? data : new Uint8Array(ArrayBuffer.isView(data) ? data.buffer : data);
+    return ArrayBuffer.isView(data)
+        ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice()
+        : new Uint8Array(data).slice();
 }
 
 let storageKeyBySecretKey_INTERNAL_ONLY_DO_NOT_EXPORT: WeakMap<CryptoKey, Uint8Array> | undefined;
@@ -161,7 +169,9 @@ export async function exportKeyPolyfill(format: KeyFormat, key: CryptoKey): Prom
                 throw new DOMException(`Unable to export a raw Ed25519 ${key.type} key`, 'InvalidAccessError');
             }
             const publicKeyBytes = await getPublicKeyBytes(key);
-            return publicKeyBytes.buffer as ArrayBuffer;
+            // Return a copy, so that the caller can neither see beyond the public key's bytes nor
+            // mutate the cached public key through the buffer they receive.
+            return publicKeyBytes.slice().buffer;
         }
         case 'pkcs8': {
             if (key.type !== 'private') {
