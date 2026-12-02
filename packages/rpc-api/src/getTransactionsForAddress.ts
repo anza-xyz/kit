@@ -327,6 +327,13 @@ type GetTransactionsForAddressFullEncoded<
               transaction: TTransaction;
           }>;
 
+/**
+ * The `getTransactionsForAddress` method, which returns the transactions that load a given address.
+ *
+ * This is a provider-specific extension that is not part of the
+ * {@link https://github.com/solana-rpc/specs | Solana RPC spec}, so not every RPC provider
+ * supports it. Check your RPC provider for support before using it.
+ */
 export type GetTransactionsForAddressApi = {
     /**
      * Returns full transactions, parsed as JSON, for confirmed transactions that load the given
@@ -337,7 +344,8 @@ export type GetTransactionsForAddressApi = {
      * will materialize as a list of accounts, a program address, and base58-encoded instruction
      * data.
      *
-     * Note: Check your RPC provider for support for this method.
+     * Note: This method is a provider-specific extension that is not part of the Solana RPC spec.
+     * Check your RPC provider for support for this method.
      *
      * {@label full-parsed--version-specified}
      */
@@ -362,7 +370,8 @@ export type GetTransactionsForAddressApi = {
      * will materialize as a list of accounts, a program address, and base58-encoded instruction
      * data.
      *
-     * Note: Check your RPC provider for support for this method.
+     * Note: This method is a provider-specific extension that is not part of the Solana RPC spec.
+     * Check your RPC provider for support for this method.
      *
      * {@label full-parsed--version-legacy}
      */
@@ -380,7 +389,8 @@ export type GetTransactionsForAddressApi = {
      * that load the given address. Because `maxSupportedTransactionVersion` is set, each result
      * carries a `version` and its `meta` carries `loadedAddresses`.
      *
-     * Note: Check your RPC provider for support for this method.
+     * Note: This method is a provider-specific extension that is not part of the Solana RPC spec.
+     * Check your RPC provider for support for this method.
      *
      * {@label full-base64--version-specified}
      */
@@ -404,7 +414,8 @@ export type GetTransactionsForAddressApi = {
      * that load the given address. Because `maxSupportedTransactionVersion` is omitted, only legacy
      * transactions are returned and no `version` property is present.
      *
-     * Note: Check your RPC provider for support for this method.
+     * Note: This method is a provider-specific extension that is not part of the Solana RPC spec.
+     * Check your RPC provider for support for this method.
      *
      * {@label full-base64--version-legacy}
      */
@@ -422,7 +433,8 @@ export type GetTransactionsForAddressApi = {
      * that load the given address. Because `maxSupportedTransactionVersion` is set, each result
      * carries a `version` and its `meta` carries `loadedAddresses`.
      *
-     * Note: Check your RPC provider for support for this method.
+     * Note: This method is a provider-specific extension that is not part of the Solana RPC spec.
+     * Check your RPC provider for support for this method.
      *
      * {@label full-base58--version-specified}
      */
@@ -446,7 +458,8 @@ export type GetTransactionsForAddressApi = {
      * that load the given address. Because `maxSupportedTransactionVersion` is omitted, only legacy
      * transactions are returned and no `version` property is present.
      *
-     * Note: Check your RPC provider for support for this method.
+     * Note: This method is a provider-specific extension that is not part of the Solana RPC spec.
+     * Check your RPC provider for support for this method.
      *
      * {@label full-base58--version-legacy}
      */
@@ -464,7 +477,8 @@ export type GetTransactionsForAddressApi = {
      * address. Because `maxSupportedTransactionVersion` is set, each result carries a `version`, its
      * `meta` carries `loadedAddresses`, and its message carries `addressTableLookups`.
      *
-     * Note: Check your RPC provider for support for this method.
+     * Note: This method is a provider-specific extension that is not part of the Solana RPC spec.
+     * Check your RPC provider for support for this method.
      *
      * {@label full-json--version-specified}
      */
@@ -485,7 +499,8 @@ export type GetTransactionsForAddressApi = {
      * address. Because `maxSupportedTransactionVersion` is omitted, only legacy transactions are
      * returned and no `version` property is present.
      *
-     * Note: Check your RPC provider for support for this method.
+     * Note: This method is a provider-specific extension that is not part of the Solana RPC spec.
+     * Check your RPC provider for support for this method.
      *
      * {@label full-json--version-legacy}
      */
@@ -505,7 +520,8 @@ export type GetTransactionsForAddressApi = {
      * {@link GetSignaturesForAddressApi.getSignaturesForAddress} with server-side filtering, sorting
      * and cursor-based pagination.
      *
-     * Note: Check your RPC provider for support for this method.
+     * Note: This method is a provider-specific extension that is not part of the Solana RPC spec.
+     * Check your RPC provider for support for this method.
      *
      * @example
      * ```ts

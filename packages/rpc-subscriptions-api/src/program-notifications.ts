@@ -111,7 +111,7 @@ export type ProgramNotificationsApi = {
      * {@link GetProgramAccountsApi.getProgramAccounts} RPC HTTP method.
      *
      * If the account has data, it will be returned in the response as a tuple whose first element
-     * is a base58-encoded string. If the account contains more than 129 bytes of data, the `data`
+     * is a base58-encoded string. If the account contains more than 128 bytes of data, the `data`
      * field will materialize as the string `"error: data too large for bs58 encoding"`.
      *
      * {@label base58}
@@ -132,7 +132,7 @@ export type ProgramNotificationsApi = {
      * {@link GetProgramAccountsApi.getProgramAccounts} RPC HTTP method.
      *
      * If the account has data, it will be returned in the response as a base58-encoded string. If
-     * the account contains more than 129 bytes of data, the `data` field will materialize as the
+     * the account contains more than 128 bytes of data, the `data` field will materialize as the
      * string `"error: data too large for bs58 encoding"`.
      *
      * {@label base58-legacy}

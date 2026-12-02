@@ -57,7 +57,7 @@ type GetTokenAccountsByOwnerApiCommonConfig = Readonly<{
      * Determines how the accounts' data should be encoded in the response.
      *
      * - `'base58'` returns a tuple whose first element is the data as a base58-encoded string. If
-     *   the account contains more than 129 bytes of data, an error will be raised.
+     *   the account contains more than 128 bytes of data, an error will be raised.
      * - `'base64'` returns a tuple whose first element is the data as a base64-encoded string.
      * - `'base64+zstd'` returns a tuple whose first element is the
      *   [ZStandard](https://facebook.github.io/zstd/)-compressed data as a base64-encoded string.
@@ -152,7 +152,7 @@ export type GetTokenAccountsByOwnerApi = {
      * Returns all SPL Token accounts owned by the supplied address.
      *
      * The accounts' data will be returned in the response as a tuple whose first element is a
-     * base58-encoded string. If any account contains more than 129 bytes of data, this method will
+     * base58-encoded string. If any account contains more than 128 bytes of data, this method will
      * raise an error.
      *
      * @param filter Limits the results to either token accounts associated with a particular mint,
@@ -174,7 +174,7 @@ export type GetTokenAccountsByOwnerApi = {
      * Returns all SPL Token accounts owned by the supplied address.
      *
      * The accounts' data will be returned in the response as a base58-encoded string. If any
-     * account contains more than 129 bytes of data, this method will raise an error.
+     * account contains more than 128 bytes of data, this method will raise an error.
      *
      * @param filter Limits the results to either token accounts associated with a particular mint,
      * or token accounts owned by a certain token program.
