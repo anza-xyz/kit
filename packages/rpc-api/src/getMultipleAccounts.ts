@@ -138,6 +138,9 @@ export type GetMultipleAccountsApi = {
                 encoding: 'base58';
             }>,
     ): SolanaRpcResponse<(GetMultipleAccountsApiResponseBase & (AccountInfoWithBase58EncodedData | null))[]>;
+    // This is a separate overload, rather than adding `dataSlice` to the default overload below,
+    // because that overload accepts any `encoding`, including `jsonParsed`, which can't be sliced.
+    // `dataSlice` is required here so that calls without it fall through to the default overload.
     /**
      * Fetches information associated with the accounts at the given addresses, returning only the
      * requested slice of each account's data.
@@ -151,7 +154,8 @@ export type GetMultipleAccountsApi = {
      */
     getMultipleAccounts(
         addresses: readonly Address[],
-        config: GetMultipleAccountsApiSliceableCommonConfig & Omit<GetMultipleAccountsApiCommonConfig, 'encoding'>,
+        config: Omit<GetMultipleAccountsApiCommonConfig, 'encoding'> &
+            Required<GetMultipleAccountsApiSliceableCommonConfig>,
     ): SolanaRpcResponse<(GetMultipleAccountsApiResponseBase & (AccountInfoWithBase64EncodedData | null))[]>;
     /**
      * Fetches information associated with the accounts at the given addresses.
