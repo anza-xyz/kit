@@ -1057,4 +1057,16 @@ describe('getAccountInfo', () => {
             expect(accountInfo.value?.data).toStrictEqual(['dGVzdCA=', 'base64']);
         });
     });
+
+    describe('when called with a `dataSlice` and no encoding', () => {
+        it('returns the slice of the data as base58 bytes', async () => {
+            expect.assertions(1);
+            // See scripts/fixtures/GQE2yjns7SKKuMc89tveBDpzYHwXfeuB2PGAbGaPWc6G.json
+            const address =
+                'GQE2yjns7SKKuMc89tveBDpzYHwXfeuB2PGAbGaPWc6G' as Address<'GQE2yjns7SKKuMc89tveBDpzYHwXfeuB2PGAbGaPWc6G'>;
+            const accountInfo = await rpc.getAccountInfo(address, { dataSlice: { length: 4, offset: 0 } }).send();
+            // The fixture's data is `test data`, so this is base58 for `test`
+            expect(accountInfo.value?.data).toBe('3yZe7d');
+        });
+    });
 });

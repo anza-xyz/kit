@@ -71,4 +71,25 @@ export type SignatureNotificationsApi = {
         }> &
             SignatureNotificationsApiConfigBase,
     ): SignatureNotificationsApiNotificationProcessed;
+    /**
+     * Subscribe to a receive a notification when the transaction identified by the given signature
+     * reaches the specified level of commitment and, if `enableReceivedNotification` is `true`,
+     * when it is received by the cluster.
+     *
+     * Use this overload when `enableReceivedNotification` is only known at runtime. The
+     * notifications are typed as either kind.
+     *
+     * This subscription will not issue notifications for events that have already happened. To
+     * fetch the commitment status of any transaction at a point in time use the
+     * {@link GetSignatureStatusesApi.getSignatureStatuses | getSignatureStatuses} method of the RPC
+     * API.
+     *
+     * @param signature Transaction signature as base-58 encoded string
+     *
+     * @see https://solana.com/docs/rpc/websocket/signaturesubscribe
+     */
+    signatureNotifications(
+        signature: Signature,
+        config?: SignatureNotificationsApiConfigBase,
+    ): SignatureNotificationsApiNotificationProcessed | SignatureNotificationsApiNotificationReceived;
 };

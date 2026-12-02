@@ -64,6 +64,13 @@ type GetProgramAccountsApiCommonConfig = Readonly<{
      */
     minContextSlot?: Slot;
     /**
+     * Whether to sort the results by account public key. Pass `false` to let the server skip sorting,
+     * which can make large queries faster.
+     *
+     * @defaultValue `true`
+     */
+    sortResults?: boolean;
+    /**
      * Wraps the result in an {@link RpcResponse} when `true`
      *
      * @defaultValue false
@@ -77,7 +84,7 @@ type GetProgramAccountsApiSliceableCommonConfig = Readonly<{
      *
      * Use this to save network bandwidth and encoding time when you do not need the entire buffer.
      *
-     * Data slicing is only available for `"base58"`, `"base64"`, and `"base64+zstd"` encodings.
+     * Data slicing is available for every encoding except `"jsonParsed"`.
      */
     dataSlice?: DataSlice;
 }>;

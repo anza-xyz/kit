@@ -1,6 +1,6 @@
 import type { Address } from '@solana/addresses';
 import type { Signature } from '@solana/keys';
-import type { Commitment, Lamports } from '@solana/rpc-types';
+import type { Blockhash, Commitment, Lamports } from '@solana/rpc-types';
 
 type RequestAirdropConfig = Readonly<{
     /**
@@ -12,6 +12,12 @@ type RequestAirdropConfig = Readonly<{
      * default commitment applied by the server is `"finalized"`.
      */
     commitment?: Commitment;
+    /**
+     * The blockhash to use for the airdrop transaction.
+     *
+     * @defaultValue The latest blockhash as of the `confirmed` commitment level.
+     */
+    recentBlockhash?: Blockhash;
 }>;
 
 type RequestAirdropResponse = Signature;

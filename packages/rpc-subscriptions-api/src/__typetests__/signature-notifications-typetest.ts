@@ -89,3 +89,23 @@ void (async () => {
         }
     }
 });
+
+// [DESCRIBE] When `enableReceivedNotification` is a non-literal `boolean`
+{
+    const enableReceivedNotification = null as unknown as boolean;
+    // It returns either notification type.
+    {
+        rpcSubscriptions.signatureNotifications('xxxxx' as Signature, {
+            enableReceivedNotification,
+        }) satisfies PendingRpcSubscriptionsRequest<TNotificationProcessed | TNotificationReceived>;
+    }
+    // It does not narrow to processed notifications only.
+    {
+        rpcSubscriptions
+            .signatureNotifications('xxxxx' as Signature, { enableReceivedNotification })
+            // @ts-expect-error Should have both notification types
+            .subscribe({ abortSignal: new AbortController().signal }) satisfies Promise<
+            AsyncIterable<TNotificationProcessed>
+        >;
+    }
+}

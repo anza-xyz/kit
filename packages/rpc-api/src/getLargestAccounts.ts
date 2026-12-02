@@ -37,6 +37,13 @@ export type GetLargestAccountsApi = {
              * type.
              */
             filter?: 'circulating' | 'nonCirculating';
+            /**
+             * Whether to sort the results by balance, largest first. Pass `false` to let the server
+             * skip sorting, which can make the query faster.
+             *
+             * @defaultValue `true`
+             */
+            sortResults?: boolean;
         }>,
     ): SolanaRpcResponse<GetLargestAccountsApiResponse>;
 };

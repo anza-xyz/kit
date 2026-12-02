@@ -52,7 +52,7 @@ type GetAccountInfoApiSliceableCommonConfig = Readonly<{
      *
      * Use this to save network bandwidth and encoding time when you do not need the entire buffer.
      *
-     * Data slicing is only available for `"base58"`, `"base64"`, and `"base64+zstd"` encodings.
+     * Data slicing is available for every encoding except `"jsonParsed"`.
      */
     dataSlice?: DataSlice;
 }>;
@@ -140,6 +140,6 @@ export type GetAccountInfoApi = {
      */
     getAccountInfo(
         address: Address,
-        config?: Omit<GetAccountInfoApiCommonConfig, 'encoding'>,
+        config?: GetAccountInfoApiSliceableCommonConfig & Omit<GetAccountInfoApiCommonConfig, 'encoding'>,
     ): SolanaRpcResponse<GetAccountInfoApiResponse<AccountInfoWithBase58Bytes>>;
 };

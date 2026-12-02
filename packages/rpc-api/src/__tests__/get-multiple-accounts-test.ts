@@ -1156,4 +1156,18 @@ describe('getMultipleAccounts', () => {
             expect(multipleAccounts.value[0]?.data).toStrictEqual(['dGVzdCA=', 'base64']);
         });
     });
+
+    describe('when called with a `dataSlice` and no encoding', () => {
+        it('returns the slice of the data as base64', async () => {
+            expect.assertions(1);
+            // See scripts/fixtures/GQE2yjns7SKKuMc89tveBDpzYHwXfeuB2PGAbGaPWc6G.json
+            const address =
+                'GQE2yjns7SKKuMc89tveBDpzYHwXfeuB2PGAbGaPWc6G' as Address<'GQE2yjns7SKKuMc89tveBDpzYHwXfeuB2PGAbGaPWc6G'>;
+            const accountInfos = await rpc
+                .getMultipleAccounts([address], { dataSlice: { length: 4, offset: 0 } })
+                .send();
+            // The fixture's data is `test data`, so this is base64 for `test`
+            expect(accountInfos.value[0]?.data).toStrictEqual(['dGVzdA==', 'base64']);
+        });
+    });
 });

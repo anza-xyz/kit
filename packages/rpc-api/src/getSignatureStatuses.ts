@@ -49,6 +49,18 @@ export type GetSignatureStatusesApi = {
         signatures: readonly Signature[],
         config?: Readonly<{
             /**
+             * Look up statuses as of the highest slot that has reached this level of commitment.
+             *
+             * @defaultValue Unlike most methods, the server default is `"processed"`, and the
+             * `createSolanaRpc*()` helpers do not apply their default commitment to this method.
+             */
+            commitment?: Commitment;
+            /**
+             * Prevents accessing stale data by enforcing that the RPC node has processed
+             * transactions up to this slot
+             */
+            minContextSlot?: Slot;
+            /**
              * Determines whether the search for a transaction with a given signature will consider
              * any more than what is available in the recent status cache that retains statuses for
              * the active slots plus `MAX_RECENT_BLOCKHASHES` rooted slots. When `true` the search

@@ -28,6 +28,11 @@ export type GetBlocksWithLimitApi = {
              * on the client, the default commitment applied by the server is `"finalized"`.
              */
             commitment?: Exclude<Commitment, 'processed'>;
+            /**
+             * Prevents accessing stale data by enforcing that the RPC node has processed
+             * transactions up to this slot
+             */
+            minContextSlot?: Slot;
         }>,
     ): GetBlocksWithLimitApiResponse;
 };

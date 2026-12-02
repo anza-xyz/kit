@@ -1,4 +1,8 @@
-import { SOLANA_ERROR__JSON_RPC__INVALID_PARAMS } from '@solana/errors';
+import {
+    SOLANA_ERROR__JSON_RPC__INVALID_PARAMS,
+    SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED,
+    SolanaError,
+} from '@solana/errors';
 import type { Signature } from '@solana/keys';
 import type { Rpc } from '@solana/rpc-spec';
 
@@ -66,6 +70,38 @@ describe('getSignatureStatuses', () => {
                 context: CONTEXT_MATCHER,
                 value: [null],
             });
+        });
+    });
+
+    describe('when called with a `commitment`', () => {
+        it('returns statuses', async () => {
+            expect.assertions(1);
+            const result = await rpc
+                .getSignatureStatuses(
+                    // A well-formed signature that doesn't belong to any transaction
+                    ['5'.repeat(88) as Signature],
+                    { commitment: 'confirmed' },
+                )
+                .send();
+            expect(result.value).toStrictEqual([null]);
+        });
+    });
+
+    describe('when called with a `minContextSlot` higher than the highest slot available', () => {
+        it('throws an error', async () => {
+            expect.assertions(2);
+            const sendPromise = rpc
+                .getSignatureStatuses(['5'.repeat(88) as Signature], {
+                    minContextSlot: 2n ** 63n - 1n, // u64:MAX; safe bet it'll be too high.
+                })
+                .send();
+            await Promise.all([
+                expect(sendPromise).rejects.toThrow(SolanaError),
+                expect(sendPromise).rejects.toHaveProperty(
+                    'context.__code',
+                    SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED,
+                ),
+            ]);
         });
     });
 });

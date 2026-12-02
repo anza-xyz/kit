@@ -51,7 +51,7 @@ type GetMultipleAccountsApiSliceableCommonConfig = Readonly<{
      *
      * Use this to save network bandwidth and encoding time when you do not need the entire buffer.
      *
-     * Data slicing is only available for `"base58"`, `"base64"`, and `"base64+zstd"` encodings.
+     * Data slicing is available for every encoding except `"jsonParsed"`.
      */
     dataSlice?: DataSlice;
 }>;
@@ -139,14 +139,28 @@ export type GetMultipleAccountsApi = {
             }>,
     ): SolanaRpcResponse<(GetMultipleAccountsApiResponseBase & (AccountInfoWithBase58EncodedData | null))[]>;
     /**
-     * Fetches information associated with the accounts at the given addresses.
+     * Fetches information associated with the accounts at the given addresses, returning only the
+     * requested slice of each account's data.
      *
-     * If the accounts have data, it will be returned in the response as a base58-encoded string. If
-     * any account contains more than 129 bytes of data, this method will raise an error.
+     * If the accounts have data, it will be returned in the response as a base64-encoded string.
      *
      * @param addresses A maximum of 100 addresses for which to fetch account data
      *
-     * {@label base58-legacy}
+     * {@label base64-default-sliced}
+     * @see https://solana.com/docs/rpc/http/getmultipleaccounts
+     */
+    getMultipleAccounts(
+        addresses: readonly Address[],
+        config: GetMultipleAccountsApiSliceableCommonConfig & Omit<GetMultipleAccountsApiCommonConfig, 'encoding'>,
+    ): SolanaRpcResponse<(GetMultipleAccountsApiResponseBase & (AccountInfoWithBase64EncodedData | null))[]>;
+    /**
+     * Fetches information associated with the accounts at the given addresses.
+     *
+     * If the accounts have data, it will be returned in the response as a base64-encoded string.
+     *
+     * @param addresses A maximum of 100 addresses for which to fetch account data
+     *
+     * {@label base64-default}
      * @see https://solana.com/docs/rpc/http/getmultipleaccounts
      */
     getMultipleAccounts(
