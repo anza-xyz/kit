@@ -3,8 +3,10 @@ import '@solana/test-matchers/toBeFrozenObject';
 import { Address } from '@solana/addresses';
 import { Encoder, ReadonlyUint8Array, VariableSizeDecoder } from '@solana/codecs-core';
 import {
+    SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT,
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
     SOLANA_ERROR__TRANSACTION__MESSAGE_SIGNATURES_MISMATCH,
+    SOLANA_ERROR__TRANSACTION__TRAILING_BYTES_AFTER_SIGNATURES,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SolanaError,
 } from '@solana/errors';
@@ -754,10 +756,11 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
 
                     /** STATIC ADDRESSES */
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** INSTRUCTION */
+                    0, // programAccountIndex
+                    0, // numInstructionAccounts
+                    0, 0, // numInstructionDataBytes
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -809,10 +812,11 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
 
                     /** STATIC ADDRESSES */
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** INSTRUCTION */
+                    0, // programAccountIndex
+                    0, // numInstructionAccounts
+                    0, 0, // numInstructionDataBytes
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -864,10 +868,11 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
 
                     /** STATIC ADDRESSES */
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** INSTRUCTION */
+                    0, // programAccountIndex
+                    0, // numInstructionAccounts
+                    0, 0, // numInstructionDataBytes
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -930,10 +935,12 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(12),
+                    ...new Uint8Array(32).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** INSTRUCTION */
+                    0, // programAccountIndex
+                    0, // numInstructionAccounts
+                    0, 0, // numInstructionDataBytes
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -990,10 +997,12 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(12),
+                    ...new Uint8Array(32).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** INSTRUCTION */
+                    0, // programAccountIndex
+                    0, // numInstructionAccounts
+                    0, 0, // numInstructionDataBytes
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -1050,10 +1059,12 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(12),
+                    ...new Uint8Array(32).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** INSTRUCTION */
+                    0, // programAccountIndex
+                    0, // numInstructionAccounts
+                    0, 0, // numInstructionDataBytes
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -1075,6 +1086,125 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     },
                 };
                 expect(decoder.decode(encodedTransaction)).toStrictEqual(expectedTransaction);
+            });
+        });
+
+        describe('for a v1 transaction with trailing bytes', () => {
+            // A minimal valid v1 transaction, from https://github.com/anza-xyz/kit/issues/2235.
+            // prettier-ignore
+            const messageBytes = new Uint8Array([
+                /** VERSION HEADER */
+                129, // 1 + version mask
+
+                /** MESSAGE HEADER */
+                1, // numSignerAccounts
+                0, // numReadonlySignerAccount
+                0, // numReadonlyNonSignerAccounts
+
+                /** TRANSACTION CONFIG MASK */
+                0, 0, 0, 0,
+
+                /** LIFETIME SPECIFIER */
+                ...Array.from({ length: 32 }, (_, i) => i),
+
+                /** NUM INSTRUCTIONS */
+                0,
+
+                /** NUM ACCOUNTS */
+                1,
+
+                /** STATIC ADDRESSES */
+                ...new Uint8Array(32).fill(7),
+            ]) as ReadonlyUint8Array as TransactionMessageBytes;
+            const signature = new Uint8Array(64).fill(9) as ReadonlyUint8Array as SignatureBytes;
+
+            it('should decode the transaction correctly when there are no trailing bytes', () => {
+                const encodedTransaction = new Uint8Array([...messageBytes, ...signature]);
+                const decoded = decoder.decode(encodedTransaction);
+                expect(decoded.messageBytes).toStrictEqual(messageBytes);
+                expect(Object.values(decoded.signatures)).toStrictEqual([signature]);
+            });
+
+            it('should throw when a single trailing byte follows the signatures', () => {
+                const encodedTransaction = new Uint8Array([...messageBytes, ...signature, 0]);
+                expect(() => decoder.decode(encodedTransaction)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__TRAILING_BYTES_AFTER_SIGNATURES, {
+                        numTrailingBytes: 1,
+                        transactionBytesLength: 139,
+                    }),
+                );
+            });
+
+            it('should throw when the transaction is padded with trailing bytes to exactly 4096 bytes', () => {
+                const encodedTransaction = new Uint8Array([
+                    ...messageBytes,
+                    ...signature,
+                    ...new Uint8Array(3958).fill(0),
+                ]);
+                expect(() => decoder.decode(encodedTransaction)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__TRAILING_BYTES_AFTER_SIGNATURES, {
+                        numTrailingBytes: 3958,
+                        transactionBytesLength: 4096,
+                    }),
+                );
+            });
+
+            it('should throw when the transaction is padded with trailing bytes past 4096 bytes', () => {
+                const encodedTransaction = new Uint8Array([
+                    ...messageBytes,
+                    ...signature,
+                    ...new Uint8Array(3959).fill(0),
+                ]);
+                expect(() => decoder.decode(encodedTransaction)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__TRAILING_BYTES_AFTER_SIGNATURES, {
+                        numTrailingBytes: 3959,
+                        transactionBytesLength: 4097,
+                    }),
+                );
+            });
+
+            it('should throw when a v1 transaction exactly consumes more than 4096 bytes', () => {
+                // A valid v1 message of 4033 bytes: one instruction with 3955 bytes of data.
+                // prettier-ignore
+                const oversizedMessageBytes = new Uint8Array([
+                    /** VERSION HEADER */
+                    129, // 1 + version mask
+
+                    /** MESSAGE HEADER */
+                    1, // numSignerAccounts
+                    0, // numReadonlySignerAccount
+                    0, // numReadonlyNonSignerAccounts
+
+                    /** TRANSACTION CONFIG MASK */
+                    0, 0, 0, 0,
+
+                    /** LIFETIME SPECIFIER */
+                    ...Array.from({ length: 32 }, (_, i) => i),
+
+                    /** NUM INSTRUCTIONS */
+                    1,
+
+                    /** NUM ACCOUNTS */
+                    1,
+
+                    /** STATIC ADDRESSES */
+                    ...new Uint8Array(32).fill(7),
+
+                    /** INSTRUCTION HEADER */
+                    0, // programAccountIndex
+                    0, // numInstructionAccounts
+                    0x73, 0x0f, // numInstructionDataBytes (3955, little-endian)
+
+                    /** INSTRUCTION DATA */
+                    ...new Uint8Array(3955).fill(3),
+                ]) as ReadonlyUint8Array as TransactionMessageBytes;
+                const encodedTransaction = new Uint8Array([...oversizedMessageBytes, ...signature]);
+                expect(() => decoder.decode(encodedTransaction)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, {
+                        transactionSize: 4097,
+                        transactionSizeLimit: 4096,
+                    }),
+                );
             });
         });
     });
