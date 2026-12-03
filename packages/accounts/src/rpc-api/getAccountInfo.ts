@@ -33,7 +33,7 @@ type GetAccountInfoApiCommonConfig = Readonly<{
      * Determines how the account data should be encoded in the response.
      *
      * - `'base58'` returns a tuple whose first element is the data as a base58-encoded string. If
-     *   the account contains more than 129 bytes of data, an error will be raised.
+     *   the account contains more than 128 bytes of data, an error will be raised.
      * - `'base64'` returns a tuple whose first element is the data as a base64-encoded string.
      * - `'base64+zstd'` returns a tuple whose first element is the
      *   [ZStandard](https://facebook.github.io/zstd/)-compressed data as a base64-encoded string.
@@ -118,7 +118,7 @@ export type GetAccountInfoApi = {
      * Fetches information associated with the account at the given address.
      *
      * If the account has data, it will be returned in the response as a base58-encoded string. If
-     * the account contains more than 129 bytes of data, this method will raise an error.
+     * the account contains more than 128 bytes of data, this method will raise an error.
      *
      * {@label base58}
      * @see https://solana.com/docs/rpc/http/getaccountinfo
@@ -135,7 +135,7 @@ export type GetAccountInfoApi = {
      * Fetches information associated with the account at the given address.
      *
      * If the account has data, it will be returned in the response as a base58-encoded string. If
-     * the account contains more than 129 bytes of data, this method will raise an error.
+     * the account contains more than 128 bytes of data, this method will raise an error.
      *
      * {@label base58-legacy}
      * @see https://solana.com/docs/rpc/http/getaccountinfo

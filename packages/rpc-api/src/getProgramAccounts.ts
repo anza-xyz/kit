@@ -31,7 +31,7 @@ type GetProgramAccountsApiCommonConfig = Readonly<{
      * Determines how the accounts' data should be encoded in the response.
      *
      * - `'base58'` returns a tuple whose first element is the data as a base58-encoded string. If
-     *   the account contains more than 129 bytes of data, an error will be raised.
+     *   the account contains more than 128 bytes of data, an error will be raised.
      * - `'base64'` returns a tuple whose first element is the data as a base64-encoded string.
      * - `'base64+zstd'` returns a tuple whose first element is the
      *   [ZStandard](https://facebook.github.io/zstd/)-compressed data as a base64-encoded string.
@@ -206,7 +206,7 @@ export type GetProgramAccountsApi = {
      * Fetches information associated with all accounts owned by the program at the given address.
      *
      * If the accounts have data, it will be returned in the response as a tuple whose first element
-     * is a base58-encoded string. If any account contains more than 129 bytes of data, this method
+     * is a base58-encoded string. If any account contains more than 128 bytes of data, this method
      * will raise an error.
      *
      * {@label base58-withcontext}
@@ -225,7 +225,7 @@ export type GetProgramAccountsApi = {
      * Fetches information associated with all accounts owned by the program at the given address.
      *
      * If the accounts have data, it will be returned in the response as a tuple whose first element
-     * is a base58-encoded string. If any account contains more than 129 bytes of data, this method
+     * is a base58-encoded string. If any account contains more than 128 bytes of data, this method
      * will raise an error.
      *
      * {@label base58}
@@ -244,7 +244,7 @@ export type GetProgramAccountsApi = {
      * Fetches information associated with all accounts owned by the program at the given address.
      *
      * If the accounts have data, it will be returned in the response as a base58-encoded string. If
-     * any account contains more than 129 bytes of data, this method will raise an error.
+     * any account contains more than 128 bytes of data, this method will raise an error.
      *
      * {@label base58-legacy-withcontext}
      * @see https://solana.com/docs/rpc/http/getprogramaccounts
@@ -261,7 +261,7 @@ export type GetProgramAccountsApi = {
      * Fetches information associated with all accounts owned by the program at the given address.
      *
      * If the accounts have data, it will be returned in the response as a base58-encoded string. If
-     * any account contains more than 129 bytes of data, this method will raise an error.
+     * any account contains more than 128 bytes of data, this method will raise an error.
      *
      * {@label base58-legacy-withcontext}
      * @see https://solana.com/docs/rpc/http/getprogramaccounts
