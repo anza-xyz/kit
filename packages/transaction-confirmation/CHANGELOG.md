@@ -1,5 +1,21 @@
 # @solana/transaction-confirmation
 
+## 8.7.0
+
+### Patch Changes
+
+- Updated dependencies [[`637dcb6`](https://github.com/anza-xyz/kit/commit/637dcb622b980d33bd19e496aa6e781ec0791b70), [`2bab931`](https://github.com/anza-xyz/kit/commit/2bab931b3de1cc2bf56f9b422d9c7f479cdbf123), [`05b2eb2`](https://github.com/anza-xyz/kit/commit/05b2eb2f10292a0ebec03a1227e7651b24196596), [`7afb7b7`](https://github.com/anza-xyz/kit/commit/7afb7b7e41ee1eb4adb58f5c4874da64240a6bab), [`a9cac22`](https://github.com/anza-xyz/kit/commit/a9cac22f49fb3ef6061db0696444f1a1c92c05db), [`4625b5a`](https://github.com/anza-xyz/kit/commit/4625b5a1a172a0b5f7a0d5424e866f545c208e42), [`0c4e92c`](https://github.com/anza-xyz/kit/commit/0c4e92c5d1e0339521721809efe82fac2a40d330), [`b514a42`](https://github.com/anza-xyz/kit/commit/b514a420ca453e4a77fadf63882f9618420b6dbb), [`494caaf`](https://github.com/anza-xyz/kit/commit/494caafc122bf2bb1c363182551f7b9107f3e0f4), [`f255414`](https://github.com/anza-xyz/kit/commit/f2554140a89b54f9a193209382a1bb6c0168b75b), [`9705274`](https://github.com/anza-xyz/kit/commit/9705274046fe334601a71217f414c66fefd10cd0)]:
+  - @solana/errors@8.7.0
+  - @solana/rpc-types@8.7.0
+  - @solana/promises@8.7.0
+  - @solana/rpc-subscriptions@8.7.0
+  - @solana/addresses@8.7.0
+  - @solana/codecs-strings@8.7.0
+  - @solana/keys@8.7.0
+  - @solana/rpc@8.7.0
+  - @solana/transaction-messages@8.7.0
+  - @solana/transactions@8.7.0
+
 ## 8.6.0
 
 ### Patch Changes

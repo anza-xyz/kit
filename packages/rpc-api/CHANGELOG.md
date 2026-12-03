@@ -1,5 +1,55 @@
 # @solana/rpc-api
 
+## 8.7.0
+
+### Minor Changes
+
+- [#2242](https://github.com/anza-xyz/kit/pull/2242) [`2bab931`](https://github.com/anza-xyz/kit/commit/2bab931b3de1cc2bf56f9b422d9c7f479cdbf123) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Support more of the account filters defined by the Solana RPC spec in `getProgramAccounts` and `programNotifications`:
+  
+  - The new `'tokenAccountState'` filter (exported as `GetProgramAccountsTokenAccountStateFilter`) matches only initialized SPL Token and Token-2022 token accounts.
+  - The `encoding` of a `memcmp` filter is now optional for base58 bytes, matching the server's default.
+  
+  ```ts
+  const tokenAccounts = await rpc
+      .getProgramAccounts(TOKEN_PROGRAM_ADDRESS, {
+          filters: ['tokenAccountState', { memcmp: { bytes: mintAddress, offset: 0n } }],
+      })
+      .send();
+  ```
+
+- [#2243](https://github.com/anza-xyz/kit/pull/2243) [`7394ae1`](https://github.com/anza-xyz/kit/commit/7394ae152f5eea6a021dcd009aaa22b95a0645fd) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Add request options defined by the Solana RPC spec:
+  
+  - `dataSlice` is now accepted by `getAccountInfo` and `getMultipleAccounts` when no `encoding` is given, and by `accountNotifications` and `programNotifications` for every encoding except `jsonParsed`.
+  - `sortResults` on `getProgramAccounts` and `getLargestAccounts`. Pass `false` to let the server skip sorting.
+  - `minContextSlot` on `getStakeMinimumDelegation`, `getBlocks`, and `getBlocksWithLimit`.
+  - `commitment` and `minContextSlot` on `getSignatureStatuses`. Its server default commitment is `processed`, and the `createSolanaRpc*()` helpers do not apply their default commitment to it.
+  - `recentBlockhash` on `requestAirdrop`.
+  - `signatureNotifications` accepts a non-literal `boolean` for `enableReceivedNotification`, typing its notifications as either kind.
+
+- [#2164](https://github.com/anza-xyz/kit/pull/2164) [`cbc8883`](https://github.com/anza-xyz/kit/commit/cbc8883746e09db4e15839971bfb02a9f2fd9c0f) Thanks [@mobydih](https://github.com/mobydih)! - Add the `keyByVoteAccount` option to `getLeaderSchedule` for RPC nodes that support returning schedules keyed by vote account address. The `identity` filter continues to select a validator identity.
+
+- [#2226](https://github.com/anza-xyz/kit/pull/2226) [`b514a42`](https://github.com/anza-xyz/kit/commit/b514a420ca453e4a77fadf63882f9618420b6dbb) Thanks [@amilz](https://github.com/amilz)! - Add the optional `loadedAccountsDataSize` field to transaction meta returned by `getTransaction`, `getBlock`, `getTransactionsForAddress` and `blockNotifications`, and to the GraphQL `TransactionMeta` type. It reports the number of bytes of account data the runtime actually loaded while executing the transaction, and is kept as a `number`. Agave v5.0 and later send it; older validators, older ledger data and `transactionDetails: 'accounts'` responses omit it.
+
+- [#2159](https://github.com/anza-xyz/kit/pull/2159) [`9d43aee`](https://github.com/anza-xyz/kit/commit/9d43aee32db9ee83cf6ec80c279f44ccb2baa207) Thanks [@amilz](https://github.com/amilz)! - Add `innerInstructionsEncoding` to the `simulateTransaction` config. Set it to `'json'` to receive every inner instruction in compiled form (`programIdIndex`, `accounts`, `data`) instead of the default `'jsonParsed'` output. Supported by Agave 4.5+ (anza-xyz/agave#16165); older nodes ignore the option and return `jsonParsed` inner instructions, so the response type remains `TransactionForFullMetaInnerInstructionsParsed | TransactionForFullMetaInnerInstructionsUnparsed`.
+
+### Patch Changes
+
+- [#2186](https://github.com/anza-xyz/kit/pull/2186) [`4625b5a`](https://github.com/anza-xyz/kit/commit/4625b5a1a172a0b5f7a0d5424e866f545c208e42) Thanks [@erkancamli](https://github.com/erkancamli)! - Keep the reward `commissionBps` field (SIMD-0291) a `number` and add it, along with the `getInflationReward` `blockRewardAmount`, to the response types
+  
+  Agave sends a basis-point vote commission (`commissionBps`) on block and transaction rewards and on `getInflationReward`. It was missing from the `Reward` and `getInflationReward` types and was upcast to a `bigint` while its sibling `commission` stayed a `number`. `commissionBps` is now declared, kept a `number` across `getInflationReward`, `getBlock`, `getTransaction`, `getTransactionsForAddress` and `blockNotifications`, and exposed on the GraphQL `Reward` type. `getInflationReward` also declares `blockRewardAmount` as `Lamports | null`: Agave 4.5 (currently in beta) returns `null` when block revenue sharing is not enabled in the epoch, and earlier versions omit it.
+- Updated dependencies [[`637dcb6`](https://github.com/anza-xyz/kit/commit/637dcb622b980d33bd19e496aa6e781ec0791b70), [`2bab931`](https://github.com/anza-xyz/kit/commit/2bab931b3de1cc2bf56f9b422d9c7f479cdbf123), [`05b2eb2`](https://github.com/anza-xyz/kit/commit/05b2eb2f10292a0ebec03a1227e7651b24196596), [`7afb7b7`](https://github.com/anza-xyz/kit/commit/7afb7b7e41ee1eb4adb58f5c4874da64240a6bab), [`4625b5a`](https://github.com/anza-xyz/kit/commit/4625b5a1a172a0b5f7a0d5424e866f545c208e42), [`0c4e92c`](https://github.com/anza-xyz/kit/commit/0c4e92c5d1e0339521721809efe82fac2a40d330), [`b514a42`](https://github.com/anza-xyz/kit/commit/b514a420ca453e4a77fadf63882f9618420b6dbb), [`ba1d993`](https://github.com/anza-xyz/kit/commit/ba1d9937430aace66f341d3bb13253d2200bcd5b), [`494caaf`](https://github.com/anza-xyz/kit/commit/494caafc122bf2bb1c363182551f7b9107f3e0f4), [`f255414`](https://github.com/anza-xyz/kit/commit/f2554140a89b54f9a193209382a1bb6c0168b75b)]:
+  - @solana/errors@8.7.0
+  - @solana/rpc-types@8.7.0
+  - @solana/codecs-core@8.7.0
+  - @solana/addresses@8.7.0
+  - @solana/codecs-strings@8.7.0
+  - @solana/keys@8.7.0
+  - @solana/rpc-spec@8.7.0
+  - @solana/rpc-transformers@8.7.0
+  - @solana/transaction-messages@8.7.0
+  - @solana/transactions@8.7.0
+  - @solana/rpc-parsed-types@8.7.0
+
 ## 8.6.0
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @solana/rpc-spec-types
 
+## 8.7.0
+
+### Patch Changes
+
+- [#2249](https://github.com/anza-xyz/kit/pull/2249) [`7f85a72`](https://github.com/anza-xyz/kit/commit/7f85a729f7b8737658ab0040bd0c07cbee4d8a76) Thanks [@lorisleiva](https://github.com/lorisleiva)! - Stop mistaking `{"$n": …}` objects in RPC responses for bigints
+  
+  `parseJsonWithBigInts` wraps every integer in a `{"$n":"<integer>"}` value object before parsing and turns those objects back into bigints afterwards, but it could not tell its own value objects apart from identical objects already present in the JSON. Arbitrary JSON published on chain, such as a validator's info in a `jsonParsed` Config account, could therefore be silently turned into a bigint (`{"$n":"5"}` became `5n`) or make parsing throw (`{"$n":"1e5000"}`), which crashes Node processes that receive it through a subscription. Strings and keys in the input that start with `$` are now escaped before parsing and unescaped afterwards, so such objects are parsed exactly as `JSON.parse` would parse them.
+- Updated dependencies [[`637dcb6`](https://github.com/anza-xyz/kit/commit/637dcb622b980d33bd19e496aa6e781ec0791b70), [`05b2eb2`](https://github.com/anza-xyz/kit/commit/05b2eb2f10292a0ebec03a1227e7651b24196596), [`7afb7b7`](https://github.com/anza-xyz/kit/commit/7afb7b7e41ee1eb4adb58f5c4874da64240a6bab), [`0c4e92c`](https://github.com/anza-xyz/kit/commit/0c4e92c5d1e0339521721809efe82fac2a40d330), [`494caaf`](https://github.com/anza-xyz/kit/commit/494caafc122bf2bb1c363182551f7b9107f3e0f4), [`f255414`](https://github.com/anza-xyz/kit/commit/f2554140a89b54f9a193209382a1bb6c0168b75b)]:
+  - @solana/errors@8.7.0
+
 ## 8.6.0
 
 ### Patch Changes

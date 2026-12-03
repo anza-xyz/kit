@@ -1,5 +1,49 @@
 # @solana/rpc-subscriptions-api
 
+## 8.7.0
+
+### Minor Changes
+
+- [#2242](https://github.com/anza-xyz/kit/pull/2242) [`2bab931`](https://github.com/anza-xyz/kit/commit/2bab931b3de1cc2bf56f9b422d9c7f479cdbf123) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Support more of the account filters defined by the Solana RPC spec in `getProgramAccounts` and `programNotifications`:
+  
+  - The new `'tokenAccountState'` filter (exported as `GetProgramAccountsTokenAccountStateFilter`) matches only initialized SPL Token and Token-2022 token accounts.
+  - The `encoding` of a `memcmp` filter is now optional for base58 bytes, matching the server's default.
+  
+  ```ts
+  const tokenAccounts = await rpc
+      .getProgramAccounts(TOKEN_PROGRAM_ADDRESS, {
+          filters: ['tokenAccountState', { memcmp: { bytes: mintAddress, offset: 0n } }],
+      })
+      .send();
+  ```
+
+- [#2243](https://github.com/anza-xyz/kit/pull/2243) [`7394ae1`](https://github.com/anza-xyz/kit/commit/7394ae152f5eea6a021dcd009aaa22b95a0645fd) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Add request options defined by the Solana RPC spec:
+  
+  - `dataSlice` is now accepted by `getAccountInfo` and `getMultipleAccounts` when no `encoding` is given, and by `accountNotifications` and `programNotifications` for every encoding except `jsonParsed`.
+  - `sortResults` on `getProgramAccounts` and `getLargestAccounts`. Pass `false` to let the server skip sorting.
+  - `minContextSlot` on `getStakeMinimumDelegation`, `getBlocks`, and `getBlocksWithLimit`.
+  - `commitment` and `minContextSlot` on `getSignatureStatuses`. Its server default commitment is `processed`, and the `createSolanaRpc*()` helpers do not apply their default commitment to it.
+  - `recentBlockhash` on `requestAirdrop`.
+  - `signatureNotifications` accepts a non-literal `boolean` for `enableReceivedNotification`, typing its notifications as either kind.
+
+- [#2226](https://github.com/anza-xyz/kit/pull/2226) [`b514a42`](https://github.com/anza-xyz/kit/commit/b514a420ca453e4a77fadf63882f9618420b6dbb) Thanks [@amilz](https://github.com/amilz)! - Add the optional `loadedAccountsDataSize` field to transaction meta returned by `getTransaction`, `getBlock`, `getTransactionsForAddress` and `blockNotifications`, and to the GraphQL `TransactionMeta` type. It reports the number of bytes of account data the runtime actually loaded while executing the transaction, and is kept as a `number`. Agave v5.0 and later send it; older validators, older ledger data and `transactionDetails: 'accounts'` responses omit it.
+
+### Patch Changes
+
+- [#2240](https://github.com/anza-xyz/kit/pull/2240) [`8eb1cbb`](https://github.com/anza-xyz/kit/commit/8eb1cbbc9df3d91fc8960b10a5643c9779f20788) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Fix `programNotifications` with `jsonParsed` encoding returning `bigint` for parsed account fields that are typed as `number`, such as a mint's `decimals`. The allow-list of numeric fields assumed each notification's `value` was an array of accounts, but it is a single keyed account, so none of those fields were kept as numbers.
+
+- [#2186](https://github.com/anza-xyz/kit/pull/2186) [`4625b5a`](https://github.com/anza-xyz/kit/commit/4625b5a1a172a0b5f7a0d5424e866f545c208e42) Thanks [@erkancamli](https://github.com/erkancamli)! - Keep the reward `commissionBps` field (SIMD-0291) a `number` and add it, along with the `getInflationReward` `blockRewardAmount`, to the response types
+  
+  Agave sends a basis-point vote commission (`commissionBps`) on block and transaction rewards and on `getInflationReward`. It was missing from the `Reward` and `getInflationReward` types and was upcast to a `bigint` while its sibling `commission` stayed a `number`. `commissionBps` is now declared, kept a `number` across `getInflationReward`, `getBlock`, `getTransaction`, `getTransactionsForAddress` and `blockNotifications`, and exposed on the GraphQL `Reward` type. `getInflationReward` also declares `blockRewardAmount` as `Lamports | null`: Agave 4.5 (currently in beta) returns `null` when block revenue sharing is not enabled in the epoch, and earlier versions omit it.
+- Updated dependencies [[`2bab931`](https://github.com/anza-xyz/kit/commit/2bab931b3de1cc2bf56f9b422d9c7f479cdbf123), [`4625b5a`](https://github.com/anza-xyz/kit/commit/4625b5a1a172a0b5f7a0d5424e866f545c208e42), [`b514a42`](https://github.com/anza-xyz/kit/commit/b514a420ca453e4a77fadf63882f9618420b6dbb)]:
+  - @solana/rpc-types@8.7.0
+  - @solana/addresses@8.7.0
+  - @solana/keys@8.7.0
+  - @solana/rpc-subscriptions-spec@8.7.0
+  - @solana/rpc-transformers@8.7.0
+  - @solana/transaction-messages@8.7.0
+  - @solana/transactions@8.7.0
+
 ## 8.6.0
 
 ### Patch Changes
