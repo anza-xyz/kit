@@ -1,5 +1,18 @@
 # @solana/compat
 
+## 8.7.0
+
+### Patch Changes
+
+- [#2192](https://github.com/anza-xyz/kit/pull/2192) [`dd99b78`](https://github.com/anza-xyz/kit/commit/dd99b7892d5d30b0071de1f06867ee7054af6aa6) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Officially support `@solana/web3.js` v3. The `fromLegacyPublicKey`, `fromLegacyKeypair`, `fromLegacyTransactionInstruction`, and `fromVersionedTransaction` helpers are now tested against both web3.js v1 and v3.
+- Updated dependencies [[`637dcb6`](https://github.com/anza-xyz/kit/commit/637dcb622b980d33bd19e496aa6e781ec0791b70), [`05b2eb2`](https://github.com/anza-xyz/kit/commit/05b2eb2f10292a0ebec03a1227e7651b24196596), [`7afb7b7`](https://github.com/anza-xyz/kit/commit/7afb7b7e41ee1eb4adb58f5c4874da64240a6bab), [`0c4e92c`](https://github.com/anza-xyz/kit/commit/0c4e92c5d1e0339521721809efe82fac2a40d330), [`ba1d993`](https://github.com/anza-xyz/kit/commit/ba1d9937430aace66f341d3bb13253d2200bcd5b), [`494caaf`](https://github.com/anza-xyz/kit/commit/494caafc122bf2bb1c363182551f7b9107f3e0f4), [`f255414`](https://github.com/anza-xyz/kit/commit/f2554140a89b54f9a193209382a1bb6c0168b75b)]:
+  - @solana/errors@8.7.0
+  - @solana/codecs-core@8.7.0
+  - @solana/addresses@8.7.0
+  - @solana/instructions@8.7.0
+  - @solana/keys@8.7.0
+  - @solana/transactions@8.7.0
+
 ## 8.6.0
 
 ### Patch Changes
