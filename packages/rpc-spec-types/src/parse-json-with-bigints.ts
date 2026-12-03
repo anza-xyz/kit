@@ -19,10 +19,25 @@ const MAX_BIGINT_DIGITS = 1_000;
  * This function is a replacement for `JSON.parse` that can handle large
  * unsafe integers by parsing them as BigInts. It transforms every
  * numerical value into a BigInt without loss of precision.
+ *
+ * Integers are wrapped in `{"$n":"<integer>"}` value objects before parsing,
+ * then unwrapped into BigInts. So that a value object present in the input
+ * (eg. in arbitrary JSON that a third party published on chain) cannot be
+ * mistaken for one of ours, every string in the input that starts with `$` is
+ * escaped by prefixing it with an extra `$`, which is removed after parsing.
  */
 export function parseJsonWithBigInts(json: string): unknown {
-    return JSON.parse(wrapIntegersInBigIntValueObject(json), (_, value) => {
-        return isBigIntValueObject(value) ? unwrapBigIntValueObject(value) : value;
+    return JSON.parse(wrapIntegersInBigIntValueObject(json), (_, value: unknown) => {
+        if (typeof value === 'string') {
+            return unescapeDollarSign(value);
+        }
+        if (isBigIntValueObject(value)) {
+            return unwrapBigIntValueObject(value);
+        }
+        if (isPlainObject(value)) {
+            return unescapeDollarSignInKeys(value);
+        }
+        return value;
     });
 }
 
@@ -39,6 +54,10 @@ function wrapIntegersInBigIntValueObject(json: string): string {
             out.push(json[ii]);
             if (!isEscaped) {
                 inQuote = !inQuote;
+                // Escape strings (keys and values alike) that start with `$`.
+                if (inQuote && startsWithDollarSign(json, ii + 1)) {
+                    out.push('$');
+                }
             }
             continue;
         }
@@ -102,4 +121,28 @@ function unwrapBigIntValueObject({ $n }: BigIntValueObject): bigint {
 
 function isBigIntValueObject(value: unknown): value is BigIntValueObject {
     return !!value && typeof value === 'object' && '$n' in value && typeof value.$n === 'string';
+}
+
+/**
+ * Whether the JSON string contents starting at `index` start with `$`, either
+ * literally or as the `\u0024` escape sequence.
+ */
+function startsWithDollarSign(json: string, index: number): boolean {
+    return json[index] === '$' || json.startsWith('\\u0024', index);
+}
+
+function unescapeDollarSign(value: string): string {
+    return value.startsWith('$') ? value.slice(1) : value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function unescapeDollarSignInKeys(value: Record<string, unknown>): Record<string, unknown> {
+    const keys = Object.keys(value);
+    if (!keys.some(key => key.startsWith('$'))) {
+        return value;
+    }
+    return Object.fromEntries(keys.map(key => [unescapeDollarSign(key), value[key]]));
 }
