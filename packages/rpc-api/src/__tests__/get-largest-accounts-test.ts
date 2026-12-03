@@ -56,4 +56,13 @@ describe('getLargestAccounts', () => {
             });
         });
     });
+
+    describe('when called with `sortResults: false`', () => {
+        it('returns a list of the largest accounts', async () => {
+            expect.assertions(1);
+            const result = await rpc.getLargestAccounts({ sortResults: false }).send();
+            // Unsorted results have no guaranteed order, so only check the result is non-empty
+            expect(result.value.length).toBeGreaterThan(0);
+        });
+    });
 });

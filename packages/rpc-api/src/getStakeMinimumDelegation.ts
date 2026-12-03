@@ -1,4 +1,4 @@
-import type { Commitment, Lamports, SolanaRpcResponse } from '@solana/rpc-types';
+import type { Commitment, Lamports, Slot, SolanaRpcResponse } from '@solana/rpc-types';
 
 type GetStakeMinimumDelegationApiResponse = Lamports;
 
@@ -21,6 +21,11 @@ export type GetStakeMinimumDelegationApi = {
              * on the client, the default commitment applied by the server is `"finalized"`.
              */
             commitment?: Commitment;
+            /**
+             * Prevents accessing stale data by enforcing that the RPC node has processed
+             * transactions up to this slot
+             */
+            minContextSlot?: Slot;
         }>,
     ): SolanaRpcResponse<GetStakeMinimumDelegationApiResponse>;
 };

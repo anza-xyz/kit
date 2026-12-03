@@ -108,3 +108,11 @@ const filterAddress = null as unknown as Address;
         });
     }
 }
+
+// [DESCRIBE] `sortResults` on `getProgramAccounts`.
+{
+    // It accepts `sortResults`.
+    {
+        rpc.getProgramAccounts(programAddress, { sortResults: false }) satisfies PendingRpcRequest<unknown>;
+    }
+}

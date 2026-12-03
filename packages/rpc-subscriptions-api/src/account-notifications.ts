@@ -7,6 +7,7 @@ import type {
     AccountInfoWithBase64EncodedZStdCompressedData,
     AccountInfoWithJsonData,
     Commitment,
+    DataSlice,
     SolanaRpcResponse,
 } from '@solana/rpc-types';
 
@@ -20,6 +21,17 @@ type AccountNotificationsApiCommonConfig = Readonly<{
      * layer on the client, the default commitment applied by the server is `"finalized"`.
      */
     commitment?: Commitment;
+}>;
+
+type AccountNotificationsApiSliceableCommonConfig = Readonly<{
+    /**
+     * Define which slice of the account's data you want the notifications to contain.
+     *
+     * Use this to save network bandwidth and encoding time when you do not need the entire buffer.
+     *
+     * Data slicing is available for every encoding except `"jsonParsed"`.
+     */
+    dataSlice?: DataSlice;
 }>;
 
 export type AccountNotificationsApi = {
@@ -39,6 +51,7 @@ export type AccountNotificationsApi = {
     accountNotifications(
         address: Address,
         config: AccountNotificationsApiCommonConfig &
+            AccountNotificationsApiSliceableCommonConfig &
             Readonly<{
                 encoding: 'base64';
             }>,
@@ -60,6 +73,7 @@ export type AccountNotificationsApi = {
     accountNotifications(
         address: Address,
         config: AccountNotificationsApiCommonConfig &
+            AccountNotificationsApiSliceableCommonConfig &
             Readonly<{
                 encoding: 'base64+zstd';
             }>,
@@ -103,6 +117,7 @@ export type AccountNotificationsApi = {
     accountNotifications(
         address: Address,
         config: AccountNotificationsApiCommonConfig &
+            AccountNotificationsApiSliceableCommonConfig &
             Readonly<{
                 encoding: 'base58';
             }>,
@@ -123,6 +138,6 @@ export type AccountNotificationsApi = {
      */
     accountNotifications(
         address: Address,
-        config?: AccountNotificationsApiCommonConfig,
+        config?: AccountNotificationsApiCommonConfig & AccountNotificationsApiSliceableCommonConfig,
     ): SolanaRpcResponse<AccountInfoBase & AccountInfoWithBase58Bytes>;
 };

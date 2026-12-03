@@ -250,3 +250,22 @@ rpcSubscriptions
         }) satisfies Parameters<RpcSubscriptions<ProgramNotificationsApi>['programNotifications']>[1];
     }
 }
+
+// [DESCRIBE] `dataSlice` on `programNotifications`.
+{
+    // It accepts `dataSlice` with base64 encoding.
+    {
+        rpcSubscriptions.programNotifications(programId, {
+            dataSlice: { length: 8, offset: 0 },
+            encoding: 'base64',
+        });
+    }
+    // It rejects `dataSlice` with `jsonParsed` encoding.
+    {
+        rpcSubscriptions.programNotifications(programId, {
+            dataSlice: { length: 8, offset: 0 },
+            // @ts-expect-error Data slicing is not available for `jsonParsed`.
+            encoding: 'jsonParsed',
+        });
+    }
+}

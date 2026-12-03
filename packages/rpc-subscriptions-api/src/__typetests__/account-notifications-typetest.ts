@@ -151,3 +151,19 @@ rpcSubscriptions
         >
     >
 >;
+
+// [DESCRIBE] `dataSlice` on `accountNotifications`.
+{
+    // It accepts `dataSlice` with the default encoding.
+    {
+        rpcSubscriptions.accountNotifications(pubkey, { dataSlice: { length: 8, offset: 0 } });
+    }
+    // It rejects `dataSlice` with `jsonParsed` encoding.
+    {
+        rpcSubscriptions.accountNotifications(pubkey, {
+            dataSlice: { length: 8, offset: 0 },
+            // @ts-expect-error Data slicing is not available for `jsonParsed`.
+            encoding: 'jsonParsed',
+        });
+    }
+}

@@ -8,6 +8,7 @@ import type {
     AccountInfoWithJsonData,
     AccountInfoWithPubkey,
     Commitment,
+    DataSlice,
     GetProgramAccountsDatasizeFilter,
     GetProgramAccountsMemcmpFilter,
     GetProgramAccountsTokenAccountStateFilter,
@@ -43,6 +44,17 @@ type ProgramNotificationsApiCommonConfig = Readonly<{
     >[];
 }>;
 
+type ProgramNotificationsApiSliceableCommonConfig = Readonly<{
+    /**
+     * Define which slice of the account's data you want the notifications to contain.
+     *
+     * Use this to save network bandwidth and encoding time when you do not need the entire buffer.
+     *
+     * Data slicing is available for every encoding except `"jsonParsed"`.
+     */
+    dataSlice?: DataSlice;
+}>;
+
 export type ProgramNotificationsApi = {
     /**
      * Subscribe for notifications when there is a change in the {@link Lamports} or data of any
@@ -60,6 +72,7 @@ export type ProgramNotificationsApi = {
     programNotifications(
         programId: Address,
         config: ProgramNotificationsApiCommonConfig &
+            ProgramNotificationsApiSliceableCommonConfig &
             Readonly<{
                 encoding: 'base64';
             }>,
@@ -81,6 +94,7 @@ export type ProgramNotificationsApi = {
     programNotifications(
         programId: Address,
         config: ProgramNotificationsApiCommonConfig &
+            ProgramNotificationsApiSliceableCommonConfig &
             Readonly<{
                 encoding: 'base64+zstd';
             }>,
@@ -124,6 +138,7 @@ export type ProgramNotificationsApi = {
     programNotifications(
         programId: Address,
         config: ProgramNotificationsApiCommonConfig &
+            ProgramNotificationsApiSliceableCommonConfig &
             Readonly<{
                 encoding: 'base58';
             }>,
@@ -144,6 +159,6 @@ export type ProgramNotificationsApi = {
      */
     programNotifications(
         programId: Address,
-        config?: ProgramNotificationsApiCommonConfig,
+        config?: ProgramNotificationsApiCommonConfig & ProgramNotificationsApiSliceableCommonConfig,
     ): ProgramNotificationsApiNotificationBase<AccountInfoWithBase58Bytes>;
 };
