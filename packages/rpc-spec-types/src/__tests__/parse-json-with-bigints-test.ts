@@ -135,6 +135,16 @@ describe('parseJsonWithBigInts', () => {
         // Then they are the same as those that `JSON.parse` produces.
         expect(result).toStrictEqual(JSON.parse(input));
     });
+    it('parses a real integer inside a `$n` object in the input', () => {
+        // Given a `$n` object in the input whose value is an integer rather than a string.
+        const input = '{"$n":5}';
+
+        // When we parse it.
+        const result = parseJsonWithBigInts(input);
+
+        // Then the object is preserved and its value is a bigint.
+        expect(result).toStrictEqual({ $n: 5n });
+    });
     it('preserves the order of keys that start with `$`', () => {
         // Given an object whose keys partly start with `$`.
         const input = '{"a":1,"$b":2,"c":3,"$d":4}';
