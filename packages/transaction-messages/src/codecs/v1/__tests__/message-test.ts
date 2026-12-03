@@ -1,5 +1,6 @@
 import { Address } from '@solana/addresses';
 import { Decoder, Encoder, ReadonlyUint8Array } from '@solana/codecs-core';
+import { SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, SolanaError } from '@solana/errors';
 
 import { CompiledTransactionMessage, CompiledTransactionMessageWithLifetime } from '../../../compile/message';
 import { getMessageCodec, getMessageDecoder, getMessageEncoder } from '../message';
@@ -543,5 +544,134 @@ describe.each([getMessageCodec, getMessageDecoder])('V1 Transaction message deco
             numStaticAccounts: 3,
             version: 1,
         });
+    });
+
+    it('decodes a v1 transaction message whose config mask has no bits set', () => {
+        // Minimised case from anza-xyz/kit#2234: version 1, one signer, no
+        // instructions, one static account, empty config.
+        // prettier-ignore
+        const bytes = new Uint8Array([
+            /** VERSION HEADER */
+            129, // 1 + version mask (0x80)
+
+            /** MESSAGE HEADER */
+            1, // numSignerAccounts
+            0, // numReadonlySignerAccounts
+            0, // numReadonlyNonSignerAccounts
+
+            /** CONFIG MASK */
+            0, 0, 0, 0, // configMask (u32) = 0
+
+            /** LIFETIME TOKEN */
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+
+            /** NUM INSTRUCTIONS */
+            0,
+
+            /** NUM ADDRESSES */
+            1,
+
+            /** STATIC ADDRESSES */
+            7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+
+            /** CONFIG VALUES */
+            // (none - mask is 0)
+
+            /** INSTRUCTION HEADERS */
+            // (none)
+
+            /** INSTRUCTION PAYLOADS */
+            // (none)
+        ]);
+
+        const message = decoder.decode(bytes);
+
+        expect(message).toMatchObject({
+            configMask: 0,
+            configValues: [],
+            numInstructions: 0,
+            numStaticAccounts: 1,
+            version: 1,
+        });
+    });
+
+    it('rejects a v1 transaction message whose config mask has unassigned bit 5 set', () => {
+        // Same bytes as above, but with configMask 0x00000020 (anza-xyz/kit#2234).
+        // prettier-ignore
+        const bytes = new Uint8Array([
+            /** VERSION HEADER */
+            129,
+
+            /** MESSAGE HEADER */
+            1, 0, 0,
+
+            /** CONFIG MASK */
+            32, 0, 0, 0, // configMask (u32) = 0x00000020
+
+            /** LIFETIME TOKEN */
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+
+            /** NUM INSTRUCTIONS */
+            0,
+
+            /** NUM ADDRESSES */
+            1,
+
+            /** STATIC ADDRESSES */
+            7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+
+            /** CONFIG VALUES */
+            // (none - the unknown bit denotes no value)
+
+            /** INSTRUCTION HEADERS */
+            // (none)
+
+            /** INSTRUCTION PAYLOADS */
+            // (none)
+        ]);
+
+        expect(() => decoder.decode(bytes)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, { mask: 0x20 }),
+        );
+    });
+
+    it('rejects a v1 transaction message whose config mask has unassigned bit 31 set', () => {
+        // Same bytes as above, but with configMask 0x80000000 (anza-xyz/kit#2234).
+        // prettier-ignore
+        const bytes = new Uint8Array([
+            /** VERSION HEADER */
+            129,
+
+            /** MESSAGE HEADER */
+            1, 0, 0,
+
+            /** CONFIG MASK */
+            0, 0, 0, 128, // configMask (u32) = 0x80000000
+
+            /** LIFETIME TOKEN */
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+
+            /** NUM INSTRUCTIONS */
+            0,
+
+            /** NUM ADDRESSES */
+            1,
+
+            /** STATIC ADDRESSES */
+            7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+
+            /** CONFIG VALUES */
+            // (none - the unknown bit denotes no value)
+
+            /** INSTRUCTION HEADERS */
+            // (none)
+
+            /** INSTRUCTION PAYLOADS */
+            // (none)
+        ]);
+
+        expect(() => decoder.decode(bytes)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, { mask: 0x80000000 }),
+        );
     });
 });

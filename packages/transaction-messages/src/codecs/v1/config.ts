@@ -10,6 +10,7 @@ import { getU32Decoder, getU32Encoder, getU64Decoder, getU64Encoder } from '@sol
 
 import { CompiledTransactionConfigValue } from '../../compile/v1/config';
 import {
+    assertIsValidTransactionConfigMask,
     transactionConfigMaskHasComputeUnitLimit,
     transactionConfigMaskHasHeapSize,
     transactionConfigMaskHasLoadedAccountsDataSizeLimit,
@@ -52,10 +53,14 @@ export function getCompiledTransactionConfigValuesEncoder(): VariableSizeEncoder
  * Decode a {@link TransactionMessageConfig} from a byte array of values, using the provided mask.
  * @param mask A mask indicating which fields are set
  * @returns A Decoder for {@link TransactionMessageConfig}
+ *
+ * @throws {SolanaError} Throws `SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK`
+ * if any bit outside bits 0-4 is set.
  */
 export function getCompiledTransactionConfigValuesDecoder(
     mask: number,
 ): VariableSizeDecoder<CompiledTransactionConfigValue[]> {
+    assertIsValidTransactionConfigMask(mask);
     const hasPriorityFee = transactionConfigMaskHasPriorityFee(mask);
     const hasComputeUnitLimit = transactionConfigMaskHasComputeUnitLimit(mask);
     const hasLoadedAccountsDataSizeLimit = transactionConfigMaskHasLoadedAccountsDataSizeLimit(mask);

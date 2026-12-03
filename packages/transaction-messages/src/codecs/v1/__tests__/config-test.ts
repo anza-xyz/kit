@@ -1,4 +1,8 @@
-import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS,
+    SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK,
+    SolanaError,
+} from '@solana/errors';
 
 import { CompiledTransactionConfigValue } from '../../../compile/v1/config';
 import { getCompiledTransactionConfigValuesDecoder, getCompiledTransactionConfigValuesEncoder } from '../config';
@@ -192,6 +196,30 @@ describe('getTransactionConfigValuesDecoder', () => {
         const mask = 0b10;
         expect(() => getCompiledTransactionConfigValuesDecoder(mask)).toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, { mask }),
+        );
+    });
+
+    it('should throw an error if an unassigned mask bit is set (bit 5)', () => {
+        // Bit 5 is not assigned to any config field (see anza-xyz/kit#2234)
+        const mask = 0b100000;
+        expect(() => getCompiledTransactionConfigValuesDecoder(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, { mask }),
+        );
+    });
+
+    it('should throw an error if an unassigned mask bit is set (bit 31)', () => {
+        // Bit 31 is not assigned to any config field (see anza-xyz/kit#2234)
+        const mask = 0x80000000;
+        expect(() => getCompiledTransactionConfigValuesDecoder(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, { mask }),
+        );
+    });
+
+    it('should throw an error if an unassigned mask bit is set alongside assigned bits', () => {
+        // All assigned bits set, plus unassigned bit 5 (see anza-xyz/kit#2234)
+        const mask = 0b10011111;
+        expect(() => getCompiledTransactionConfigValuesDecoder(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, { mask }),
         );
     });
 });
