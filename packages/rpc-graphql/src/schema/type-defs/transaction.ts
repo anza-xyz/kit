@@ -19,6 +19,7 @@ export const transactionTypeDefs = /* GraphQL */ `
 
     type TransactionMeta {
         computeUnitsConsumed: BigInt
+        costUnits: BigInt
         err: String
         fee: Lamports
         innerInstructions: [TransactionInnerInstruction]
@@ -79,6 +80,7 @@ export const transactionTypeDefs = /* GraphQL */ `
         meta: TransactionMeta
         signatures: [Signature]
         slot: Slot
+        transactionIndex: Int
         version: String
     }
 `;

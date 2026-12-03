@@ -342,6 +342,7 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
             ],
             getTransaction: [
                 ['meta', 'loadedAccountsDataSize'],
+                ['transactionIndex'],
                 ...tokenBalancesConfigs.flatMap(c => [
                     ['meta', 'preTokenBalances', KEYPATH_WILDCARD, ...c],
                     ['meta', 'postTokenBalances', KEYPATH_WILDCARD, ...c],

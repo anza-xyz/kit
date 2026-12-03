@@ -65,6 +65,11 @@ type GetTransactionApiResponseBase = Readonly<{
     blockTime: UnixTimestamp | null;
     /** The slot during which this transaction was processed */
     slot: Slot;
+    /**
+     * The 0-based position of this transaction within its block. Omitted by nodes that do not
+     * record it.
+     */
+    transactionIndex?: number;
 }>;
 
 /**
