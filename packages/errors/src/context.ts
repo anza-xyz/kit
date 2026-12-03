@@ -226,6 +226,7 @@ import {
     SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_VALUE_KIND,
     SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE,
     SOLANA_ERROR__TRANSACTION__INVALID_NONCE_ACCOUNT_INDEX,
+    SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_CANNOT_PAY_FEES,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_MUST_NOT_BE_WRITABLE,
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
@@ -1016,6 +1017,9 @@ export type SolanaErrorContext = ReadonlyContextValue<
                 nonce: string;
                 nonceAccountIndex: number;
                 numberOfStaticAccounts: number;
+            };
+            [SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK]: {
+                mask: number;
             };
             [SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_CANNOT_PAY_FEES]: {
                 programAddress: string;
