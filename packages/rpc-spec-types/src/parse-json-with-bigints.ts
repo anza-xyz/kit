@@ -2,16 +2,16 @@ import { SOLANA_ERROR__MALFORMED_BIGINT_STRING, SolanaError } from '@solana/erro
 
 /**
  * Matches an optionally-signed integer with an optional non-negative exponent —
- * matching the shape that {@link wrapBigIntValueObject} can emit. Capturing the
- * sign, mantissa, and exponent separately lets us both validate the value and
- * estimate how many digits it would materialize into.
+ * the shape of the integers that {@link wrapBigIntValueObject} wraps. Capturing
+ * the sign, mantissa, and exponent separately lets us estimate how many digits
+ * it would materialize into.
  */
 const BIGINT_VALUE_OBJECT_PATTERN = /^(-?)(\d+)(?:[eE]\+?(\d+))?$/;
 
 /**
  * The largest integer (by decimal digit count) we are willing to materialize
- * from a `$n` value object. This prevents a malformed `$n` value from causing
- * us to allocate overly large numbers.
+ * from a `$n` value object. This prevents an integer with an absurdly large
+ * exponent (eg. `1e999999999`) from causing us to allocate overly large numbers.
  */
 const MAX_BIGINT_DIGITS = 1_000;
 
@@ -19,15 +19,39 @@ const MAX_BIGINT_DIGITS = 1_000;
  * This function is a replacement for `JSON.parse` that can handle large
  * unsafe integers by parsing them as BigInts. It transforms every
  * numerical value into a BigInt without loss of precision.
+ *
+ * Integers are wrapped in `{"$n":"<integer>"}` value objects before parsing,
+ * then unwrapped into BigInts. So that a value object present in the input
+ * (eg. in arbitrary JSON that a third party published on chain) cannot be
+ * mistaken for one of ours, every string in the input that starts with `$` is
+ * escaped by prefixing it with an extra `$`, which is removed after parsing.
  */
 export function parseJsonWithBigInts(json: string): unknown {
-    return JSON.parse(wrapIntegersInBigIntValueObject(json), (_, value) => {
-        return isBigIntValueObject(value) ? unwrapBigIntValueObject(value) : value;
-    });
+    const { hasEscapes, json: wrappedJson } = wrapIntegersInBigIntValueObject(json);
+    // Only pay for unescaping when the input contained strings that start with `$`.
+    return JSON.parse(wrappedJson, hasEscapes ? bigIntAndUnescapingReviver : bigIntReviver);
 }
 
-function wrapIntegersInBigIntValueObject(json: string): string {
+function bigIntReviver(_: string, value: unknown): unknown {
+    return isBigIntValueObject(value) ? unwrapBigIntValueObject(value) : value;
+}
+
+function bigIntAndUnescapingReviver(_: string, value: unknown): unknown {
+    if (typeof value === 'string') {
+        return unescapeDollarSign(value);
+    }
+    if (isBigIntValueObject(value)) {
+        return unwrapBigIntValueObject(value);
+    }
+    if (isPlainObject(value)) {
+        return unescapeDollarSignInKeys(value);
+    }
+    return value;
+}
+
+function wrapIntegersInBigIntValueObject(json: string): { hasEscapes: boolean; json: string } {
     const out = [];
+    let hasEscapes = false;
     let inQuote = false;
     for (let ii = 0; ii < json.length; ii++) {
         let isEscaped = false;
@@ -39,6 +63,11 @@ function wrapIntegersInBigIntValueObject(json: string): string {
             out.push(json[ii]);
             if (!isEscaped) {
                 inQuote = !inQuote;
+                // Escape strings (keys and values alike) that start with `$`.
+                if (inQuote && startsWithDollarSign(json, ii + 1)) {
+                    out.push('$');
+                    hasEscapes = true;
+                }
             }
             continue;
         }
@@ -58,7 +87,7 @@ function wrapIntegersInBigIntValueObject(json: string): string {
         out.push(json[ii]);
     }
 
-    return out.join('');
+    return { hasEscapes, json: out.join('') };
 }
 
 function consumeNumber(json: string, ii: number): string | null {
@@ -102,4 +131,29 @@ function unwrapBigIntValueObject({ $n }: BigIntValueObject): bigint {
 
 function isBigIntValueObject(value: unknown): value is BigIntValueObject {
     return !!value && typeof value === 'object' && '$n' in value && typeof value.$n === 'string';
+}
+
+/**
+ * Whether the JSON string contents starting at `index` start with `$`, either
+ * literally or as the `\u0024` escape sequence.
+ */
+function startsWithDollarSign(json: string, index: number): boolean {
+    const char = json[index];
+    return char === '$' || (char === '\\' && json.startsWith('\\u0024', index));
+}
+
+function unescapeDollarSign(value: string): string {
+    return value.startsWith('$') ? value.slice(1) : value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function unescapeDollarSignInKeys(value: Record<string, unknown>): Record<string, unknown> {
+    const keys = Object.keys(value);
+    if (!keys.some(key => key.startsWith('$'))) {
+        return value;
+    }
+    return Object.fromEntries(keys.map(key => [unescapeDollarSign(key), value[key]]));
 }

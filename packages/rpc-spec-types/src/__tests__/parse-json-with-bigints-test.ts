@@ -77,6 +77,8 @@ describe('parseJsonWithBigInts', () => {
         expect(parseJsonWithBigInts(input)).toStrictEqual(JSON.parse(input));
     });
     it.each([
+        '{"$n":"5"}',
+        '{"$n":"1e5000"}',
         '{"$n":"not-a-number"}',
         '{"$n":"abc"}',
         '{"$n":""}',
@@ -85,28 +87,89 @@ describe('parseJsonWithBigInts', () => {
         '{"$n":"0x10"}',
         '{"$n":"1e-5"}',
         '{"$n":"Infinity"}',
-    ])('throws a `SolanaError` when an injected `$n` value object is not a valid integer (%s)', input => {
-        const value = JSON.parse(input).$n;
-        expect(() => parseJsonWithBigInts(input)).toThrow(
-            new SolanaError(SOLANA_ERROR__MALFORMED_BIGINT_STRING, { value }),
-        );
+        '{"$n":"1e999999999999999999"}',
+    ])('does not mistake a `$n` object in the input for a bigint (%s)', input => {
+        // Given JSON containing an object that looks like an internal bigint value object.
+        // When we parse it.
+        const result = parseJsonWithBigInts(input);
+
+        // Then the object is preserved as it is.
+        expect(result).toStrictEqual(JSON.parse(input));
     });
-    it.each(['{"$n":"1e9999999"}', '{"$n":"1e99999999"}', '{"$n":"1e999999999"}', '{"$n":"1e999999999999999999"}'])(
-        'rejects an absurdly large `$n` value object instead of materializing it (%s)',
+    it('does not mistake a nested `$n` object in the input for a bigint', () => {
+        // Given arbitrary third-party JSON nested in a response, next to real integers.
+        const input = '{"lamports":5,"configData":{"name":"Validator","payload":{"$n":"1e5000"},"stake":{"$n":"5"}}}';
+
+        // When we parse it.
+        const result = parseJsonWithBigInts(input);
+
+        // Then the real integer is a bigint.
+        expect(result).toHaveProperty('lamports', 5n);
+
+        // And the third-party objects are preserved as they are.
+        expect(result).toHaveProperty('configData', {
+            name: 'Validator',
+            payload: { $n: '1e5000' },
+            stake: { $n: '5' },
+        });
+    });
+    it.each([
+        '"$"',
+        '"$n"',
+        '"$$n"',
+        '"$$$abc"',
+        '"\\u0024n"',
+        '"\\u0024$n"',
+        '{"$":"1"}',
+        '{"$abc":"$def"}',
+        '{"$$n":"5"}',
+        '{"\\u0024n":"5"}',
+        '{"a":{"$b":["$c",{"$d":"$e"}]}}',
+        '{"a$":"b$","$":"$"}',
+        '{"$a":"1","a":"2","$$a":"3"}',
+    ])('preserves strings and keys that start with `$` (%s)', input => {
+        // Given JSON containing strings and keys that start with `$`.
+        // When we parse it.
+        const result = parseJsonWithBigInts(input);
+
+        // Then they are the same as those that `JSON.parse` produces.
+        expect(result).toStrictEqual(JSON.parse(input));
+    });
+    it('parses a real integer inside a `$n` object in the input', () => {
+        // Given a `$n` object in the input whose value is an integer rather than a string.
+        const input = '{"$n":5}';
+
+        // When we parse it.
+        const result = parseJsonWithBigInts(input);
+
+        // Then the object is preserved and its value is a bigint.
+        expect(result).toStrictEqual({ $n: 5n });
+    });
+    it('preserves the order of keys that start with `$`', () => {
+        // Given an object whose keys partly start with `$`.
+        const input = '{"a":1,"$b":2,"c":3,"$d":4}';
+
+        // When we parse it.
+        const result = parseJsonWithBigInts(input);
+
+        // Then its keys are in their original order.
+        expect(Object.keys(result as object)).toStrictEqual(['a', '$b', 'c', '$d']);
+    });
+    it.each(['1e9999999', '1e99999999', '1e999999999', '1e999999999999999999'])(
+        'rejects an absurdly large integer instead of materializing it (%s)',
         input => {
-            const value = JSON.parse(input).$n;
             expect(() => parseJsonWithBigInts(input)).toThrow(
-                new SolanaError(SOLANA_ERROR__MALFORMED_BIGINT_STRING, { value }),
+                new SolanaError(SOLANA_ERROR__MALFORMED_BIGINT_STRING, { value: input }),
             );
         },
     );
     it('parses an integer whose digit count is exactly at the limit', () => {
         // `1e999` materializes to a 1,000-digit integer (1 mantissa digit + 999 zeroes).
-        expect(parseJsonWithBigInts('{"$n":"1e999"}')).toBe(10n ** 999n);
+        expect(parseJsonWithBigInts('1e999')).toBe(10n ** 999n);
     });
     it('rejects an integer whose digit count exceeds the limit by one', () => {
         // `1e1000` would materialize to a 1,001-digit integer.
-        expect(() => parseJsonWithBigInts('{"$n":"1e1000"}')).toThrow(
+        expect(() => parseJsonWithBigInts('1e1000')).toThrow(
             new SolanaError(SOLANA_ERROR__MALFORMED_BIGINT_STRING, { value: '1e1000' }),
         );
     });
