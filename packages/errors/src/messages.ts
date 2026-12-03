@@ -287,6 +287,7 @@ import {
     SOLANA_ERROR__TRANSACTION__INVALID_NONCE_ACCOUNT_INDEX,
     SOLANA_ERROR__TRANSACTION__INVALID_NONCE_TRANSACTION_FIRST_INSTRUCTION_MUST_BE_ADVANCE_NONCE,
     SOLANA_ERROR__TRANSACTION__INVALID_NONCE_TRANSACTION_INSTRUCTIONS_MISSING,
+    SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_CANNOT_PAY_FEES,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_MUST_NOT_BE_WRITABLE,
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
@@ -905,6 +906,8 @@ export const SolanaErrorMessages: Readonly<{
         'Transaction first instruction is not advance nonce account instruction.',
     [SOLANA_ERROR__TRANSACTION__INVALID_NONCE_TRANSACTION_INSTRUCTIONS_MISSING]:
         'Transaction with no instructions cannot be durable nonce transaction.',
+    [SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK]:
+        'Invalid transaction config mask: $mask. Only bits 0-4 are assigned to known config fields',
     [SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_CANNOT_PAY_FEES]:
         'This transaction includes an address (`$programAddress`) which is both ' +
         'invoked and set as the fee payer. Program addresses may not pay fees',
