@@ -4,7 +4,10 @@ import { SOLANA_ERROR__INVARIANT_VIOLATION__SWITCH_MUST_BE_EXHAUSTIVE, SolanaErr
  * A union of all possible commitment statuses -- each a measure of the network confirmation and
  * stake levels on a particular block.
  *
- * Read more about the statuses themselves, [here](https://docs.solana.com/cluster/commitments).
+ * On Alpenglow clusters, including mainnet, `confirmed` is equivalent to `finalized`.
+ *
+ * Read more about the statuses themselves,
+ * [here](https://solana.com/docs/rpc#configuring-state-commitment).
  */
 export type Commitment = 'confirmed' | 'finalized' | 'processed';
 
