@@ -22,10 +22,8 @@ export type VoteNotificationsApi = {
      * These votes are pre-consensus therefore there is no guarantee these votes will enter the
      * ledger.
      *
-     * This subscription is unstable and only available if the validator was started with the
-     * `--rpc-pubsub-enable-vote-subscription` flag. The format of this subscription may change in
-     * the future.
-     *
+     * @deprecated RPC nodes don't send vote notifications. Agave 4.5 deprecates `voteSubscribe`
+     * and Agave 5.0 removes it.
      * @see https://solana.com/docs/rpc/websocket/votesubscribe
      */
     voteNotifications(): VoteNotificationsApiNotification;
