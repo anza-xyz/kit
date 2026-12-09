@@ -102,15 +102,19 @@ export function resolveProgramAccounts(fieldName?: string) {
                                 programName,
                             };
                             for (const key in parsedData as object) {
-                                // Use `defineProperty` so that a `__proto__` key in the parsed
-                                // data is copied as an own property rather than invoking the
-                                // `Object.prototype.__proto__` setter on `thisResult`.
-                                Object.defineProperty(thisResult, key, {
-                                    configurable: true,
-                                    enumerable: true,
-                                    value: parsedData[key],
-                                    writable: true,
-                                });
+                                if (key === '__proto__') {
+                                    // Assigning `thisResult.__proto__` would invoke the
+                                    // `Object.prototype.__proto__` setter and replace the prototype
+                                    // of `thisResult`. Define it as an inert own property instead.
+                                    Object.defineProperty(thisResult, key, {
+                                        configurable: true,
+                                        enumerable: true,
+                                        value: parsedData[key],
+                                        writable: true,
+                                    });
+                                } else {
+                                    thisResult[key as keyof typeof thisResult] = parsedData[key];
+                                }
                             }
                         }
                     }

@@ -30,15 +30,21 @@ function getTreeWalker(visitors: NodeVisitor[]) {
                     ...state,
                     keyPath: [...state.keyPath, propName],
                 };
-                // Use `defineProperty` rather than `out[propName] = ...` so that a `__proto__` key
-                // (which `JSON.parse` creates as an own property) is preserved as an inert own
-                // property instead of invoking the `Object.prototype.__proto__` setter.
-                Object.defineProperty(out, propName, {
-                    configurable: true,
-                    enumerable: true,
-                    value: traverse(node[propName as keyof typeof node], nextState),
-                    writable: true,
-                });
+                const value = traverse(node[propName as keyof typeof node], nextState);
+                if (propName === '__proto__') {
+                    // Assigning `out.__proto__` would invoke the `Object.prototype.__proto__`
+                    // setter and replace the prototype of `out`. Define it as an inert own property
+                    // instead, matching what `JSON.parse` does. Plain assignment is kept for every
+                    // other key because this is a hot path and `defineProperty` is much slower.
+                    Object.defineProperty(out, propName, {
+                        configurable: true,
+                        enumerable: true,
+                        value,
+                        writable: true,
+                    });
+                } else {
+                    out[propName] = value;
+                }
             }
             return out;
         } else {
