@@ -9,6 +9,5 @@
             "path": "**/dist/index.*.mjs"
         }
     ],
-    "includeCommitMessage": true,
-    "reportOutput": ["github"]
+    "includeCommitMessage": true
 }

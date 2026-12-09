@@ -44,3 +44,7 @@ jobs:
           # Always compare to the main branch; prevents stacked PRs from being
           # compared to the wrong mergebase (ie. the PR beneath the current one)
           CI_TARGET_BRANCH: main
+          # Run in local-only mode: measure and log sizes without contacting the BundleMon service. The service needs
+          # the BundleMon GitHub App, which is currently uninstalled. Restore `"reportOutput": ["github"]` in
+          # `.bundlemonrc.json` and remove this when the app is reinstalled.
+          BUNDLEMON_REMOTE: 'false'
