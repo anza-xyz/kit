@@ -30,7 +30,15 @@ function getTreeWalker(visitors: NodeVisitor[]) {
                     ...state,
                     keyPath: [...state.keyPath, propName],
                 };
-                out[propName] = traverse(node[propName as keyof typeof node], nextState);
+                // Use `defineProperty` rather than `out[propName] = ...` so that a `__proto__` key
+                // (which `JSON.parse` creates as an own property) is preserved as an inert own
+                // property instead of invoking the `Object.prototype.__proto__` setter.
+                Object.defineProperty(out, propName, {
+                    configurable: true,
+                    enumerable: true,
+                    value: traverse(node[propName as keyof typeof node], nextState),
+                    writable: true,
+                });
             }
             return out;
         } else {

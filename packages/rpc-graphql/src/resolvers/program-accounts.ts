@@ -102,7 +102,15 @@ export function resolveProgramAccounts(fieldName?: string) {
                                 programName,
                             };
                             for (const key in parsedData as object) {
-                                thisResult[key as keyof typeof thisResult] = parsedData[key];
+                                // Use `defineProperty` so that a `__proto__` key in the parsed
+                                // data is copied as an own property rather than invoking the
+                                // `Object.prototype.__proto__` setter on `thisResult`.
+                                Object.defineProperty(thisResult, key, {
+                                    configurable: true,
+                                    enumerable: true,
+                                    value: parsedData[key],
+                                    writable: true,
+                                });
                             }
                         }
                     }

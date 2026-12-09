@@ -255,5 +255,12 @@ describe('getDefaultRequestTransformerForSolanaRpc', () => {
                 expect(onIntegerOverflow).not.toHaveBeenCalled();
             });
         });
+        it('preserves an own `__proto__` key as an own property instead of replacing the prototype', () => {
+            const input = JSON.parse('{"__proto__":{"injected":true},"a":1}') as unknown;
+            const params = requestTransformer(createRequest(input)).params as Record<string, unknown>;
+            expect(Object.getPrototypeOf(params)).toBe(Object.prototype);
+            expect(params).not.toHaveProperty('injected');
+            expect(Object.getOwnPropertyDescriptor(params, '__proto__')?.value).toStrictEqual({ injected: true });
+        });
     });
 });

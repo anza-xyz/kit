@@ -220,4 +220,39 @@ describe('program accounts resolver', () => {
             });
         });
     });
+    describe('given `jsonParsed` account data with an own `__proto__` key', () => {
+        it('does not expose the `__proto__` value as inherited fields of the account', async () => {
+            expect.assertions(1);
+            const info = JSON.parse('{"__proto__":{"isInitialized":true},"decimals":6}') as unknown;
+            jest.mocked(rpc.getProgramAccounts).mockReturnValue({
+                send: jest.fn().mockResolvedValue([
+                    {
+                        account: {
+                            data: { parsed: { info, type: 'mint' }, program: 'spl-token', space: 82n },
+                            executable: false,
+                            lamports: 1n,
+                            owner: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+                            space: 82n,
+                        },
+                        pubkey: 'AyGCwnwxQMCqaU4ixReHt8h5W4dwmxU7eM3BEQBdWVca',
+                    },
+                ]),
+            } as unknown as ReturnType<typeof rpc.getProgramAccounts>);
+            const source = /* GraphQL */ `
+                query testQuery {
+                    programAccounts(programAddress: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA") {
+                        ... on MintAccount {
+                            decimals
+                            isInitialized
+                        }
+                    }
+                }
+            `;
+            const resultPromise = rpcGraphQL.query(source);
+            await jest.runAllTimersAsync();
+            await expect(resultPromise).resolves.toEqual({
+                data: { programAccounts: [{ decimals: 6, isInitialized: null }] },
+            });
+        });
+    });
 });
