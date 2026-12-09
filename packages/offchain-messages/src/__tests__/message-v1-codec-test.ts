@@ -9,6 +9,7 @@ import {
     SOLANA_ERROR__CODECS__INVALID_UTF8_STRING,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__MESSAGE_MUST_BE_NON_EMPTY,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__NUM_REQUIRED_SIGNERS_CANNOT_BE_ZERO,
+    SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__UNEXPECTED_VERSION,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__VERSION_NUMBER_NOT_SUPPORTED,
@@ -153,6 +154,26 @@ describe('getOffchainMessageV1Decoder()', () => {
             ]);
         expect(() => decoder.decode(encodedMessage)).toThrow(
             new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE),
+        );
+    });
+    it('throws when decoding an message with unsorted signatories', () => {
+        const encodedMessage =
+            // prettier-ignore
+            new Uint8Array([
+                // Signing domain
+                ...OFFCHAIN_MESSAGE_SIGNING_DOMAIN_BYTES,
+                // Version
+                0x01,
+                // Signer count
+                0x02,
+                    // Signer addresses
+                    ...SIGNER_B_BYTES,
+                    ...SIGNER_A_BYTES,
+                // Message (Hello\nworld)
+                    0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x0A, 0x77, 0x6f, 0x72, 0x6c, 0x64,
+            ]);
+        expect(() => decoder.decode(encodedMessage)).toThrow(
+            new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED),
         );
     });
     it('throws when decoding an message with an unsupported version', () => {

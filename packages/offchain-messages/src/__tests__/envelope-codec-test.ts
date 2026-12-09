@@ -7,6 +7,8 @@ import {
     SOLANA_ERROR__OFFCHAIN_MESSAGE__NUM_ENVELOPE_SIGNATURES_CANNOT_BE_ZERO,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__NUM_REQUIRED_SIGNERS_CANNOT_BE_ZERO,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__NUM_SIGNATURES_MISMATCH,
+    SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED,
+    SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__VERSION_NUMBER_NOT_SUPPORTED,
     SolanaError,
 } from '@solana/errors';
@@ -259,6 +261,34 @@ describe('getOffchainMessageEnvelopeDecoder()', () => {
             }),
         );
     });
+    it.each([
+        ['duplicate', [SIGNER_A_BYTES, SIGNER_A_BYTES], SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE],
+        ['unsorted', [SIGNER_B_BYTES, SIGNER_A_BYTES], SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED],
+    ] as const)('throws when a v1 message has %s signatories', (_, signatoryAddressesBytes, expectedErrorCode) => {
+        const encodedMessageEnvelope =
+            // prettier-ignore
+            new Uint8Array([
+                // Signer count
+                0x02,
+                    // Signatures
+                    ...new Uint8Array(64).fill(0x01),
+                    ...new Uint8Array(64).fill(0x02),
+                // Signing domain
+                ...OFFCHAIN_MESSAGE_SIGNING_DOMAIN_BYTES,
+                // Version
+                0x01,
+                // Signer count
+                0x02,
+                    // Signer addresses
+                    ...signatoryAddressesBytes[0],
+                    ...signatoryAddressesBytes[1],
+                // Message (Hello world)
+                0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x20, 0x77, 0x6f, 0x72, 0x6c, 0x64,
+            ]);
+        expect(() => {
+            decoder.decode(encodedMessageEnvelope);
+        }).toThrow(new SolanaError(expectedErrorCode));
+    });
     it.each(
         Array.from({ length: 255 - 1 /* highest supported version */ })
             .map((_, ii) => 255 - ii)
@@ -449,6 +479,36 @@ describe('getOffchainMessageEnvelopeEncoder()', () => {
                 unexpectedSigners: [SIGNER_C],
             }),
         );
+    });
+    it.each([
+        ['duplicate', [SIGNER_A_BYTES, SIGNER_A_BYTES], SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE],
+        ['unsorted', [SIGNER_B_BYTES, SIGNER_A_BYTES], SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED],
+    ] as const)('throws when a v1 message has %s signatories', (_, signatoryAddressesBytes, expectedErrorCode) => {
+        const encodedMessage =
+            // prettier-ignore
+            new Uint8Array([
+                // Signing domain
+                ...OFFCHAIN_MESSAGE_SIGNING_DOMAIN_BYTES,
+                // Version
+                0x01,
+                // Signer count
+                0x02,
+                    // Signer addresses
+                    ...signatoryAddressesBytes[0],
+                    ...signatoryAddressesBytes[1],
+                // Message (Hello world)
+                0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x20, 0x77, 0x6f, 0x72, 0x6c, 0x64,
+            ]);
+        const envelope: OffchainMessageEnvelope = {
+            content: encodedMessage as unknown as OffchainMessageBytes,
+            signatures: {
+                [SIGNER_A]: new Uint8Array(64).fill(0x01) as SignatureBytes,
+                [SIGNER_B]: new Uint8Array(64).fill(0x02) as SignatureBytes,
+            },
+        };
+        expect(() => {
+            encoder.encode(envelope);
+        }).toThrow(new SolanaError(expectedErrorCode));
     });
     it.each(
         Array.from({ length: 255 - 1 /* highest supported version */ })

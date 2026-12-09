@@ -5,6 +5,8 @@ import { ReadonlyUint8Array } from '@solana/codecs-core';
 import {
     SOLANA_ERROR__CODECS__INVALID_CONSTANT,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__ADDRESSES_CANNOT_SIGN_OFFCHAIN_MESSAGE,
+    SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED,
+    SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATURE_VERIFICATION_FAILURE,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATURES_MISSING,
     SolanaError,
@@ -739,5 +741,39 @@ describe('verifyOffchainMessageEnvelope', () => {
                 }),
             );
         });
+    });
+    describe('given a v1 message', () => {
+        it.each([
+            ['duplicate', [SIGNER_A_BYTES, SIGNER_A_BYTES], SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE],
+            ['unsorted', [SIGNER_B_BYTES, SIGNER_A_BYTES], SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED],
+        ] as const)(
+            'throws when the message has %s signatories, even if every signature is valid',
+            async (_, signatoryAddressesBytes, expectedErrorCode) => {
+                expect.assertions(1);
+                const content =
+                    // prettier-ignore
+                    new Uint8Array([
+                        // Signing domain
+                        ...OFFCHAIN_MESSAGE_SIGNING_DOMAIN_BYTES,
+                        // Version
+                        0x01,
+                        // Signer count
+                        0x02,
+                            // Signer addresses
+                            ...signatoryAddressesBytes[0],
+                            ...signatoryAddressesBytes[1],
+                        // Message (Hello world)
+                        0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x20, 0x77, 0x6f, 0x72, 0x6c, 0x64,
+                    ]) as ReadonlyUint8Array as OffchainMessageBytes;
+                const result = verifyOffchainMessageEnvelope({
+                    content,
+                    signatures: {
+                        [mockPublicKeyAddressA]: mockValidSignatureA,
+                        [mockPublicKeyAddressB]: mockValidSignatureB,
+                    },
+                });
+                await expect(result).rejects.toThrow(new SolanaError(expectedErrorCode));
+            },
+        );
     });
 });
