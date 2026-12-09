@@ -1,5 +1,5 @@
 name: Install Solana Test Validator
-description: Downloads and caches an install of the latest Solana Test Validator
+description: Downloads and caches an install of the pinned Solana Test Validator version
 
 outputs:
   pid:
@@ -9,10 +9,10 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Get Test Validator Latest Release
+    - name: Get Test Validator Release
       id: get-test-validator-version
       shell: bash
-      run: echo "version=$(./scripts/get-latest-validator-release-version.sh)" >> $GITHUB_OUTPUT
+      run: echo "version=$(./scripts/get-validator-release-version.sh)" >> $GITHUB_OUTPUT
 
     - name: Cache Test Validator
       id: cache-test-validator
