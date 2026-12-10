@@ -4,6 +4,8 @@ type GetBlockCommitmentApiResponse = Readonly<{
     /**
      * An array that represents the amount of cluster stake, denominated in {@link Lamports}, that
      * has voted on the block at each depth from `0` to `MAX_LOCKOUT_HISTORY`.
+     *
+     * On Alpenglow clusters, this is always `null`.
      */
     commitment: readonly Lamports[] | null;
     /** The total active stake, in {@link Lamports}, of the current epoch. */

@@ -20,6 +20,8 @@ type SignatureStatusResult = Readonly<{
     /**
      * Number of blocks since signature confirmation or `null` if rooted as well as finalized by a
      * supermajority of the cluster.
+     *
+     * On Alpenglow clusters, this is `0n` until the transaction is finalized.
      */
     confirmations: bigint | null;
     /** If the transaction failed, this property will contain the error */

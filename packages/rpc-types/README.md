@@ -17,7 +17,7 @@ This package defines types for values used in the [Solana JSON-RPC](https://docs
 
 ### `Commitment`
 
-A type that enumerates the possible commitment statuses &ndash; each a measure of the network confirmation and stake levels on a particular block. Read more about the statuses themselves, [here](https://docs.solana.com/cluster/commitments).
+A type that enumerates the possible commitment statuses &ndash; each a measure of the network confirmation and stake levels on a particular block. On Alpenglow clusters, including mainnet, `confirmed` is equivalent to `finalized`. Read more about the statuses themselves, [here](https://solana.com/docs/rpc#configuring-state-commitment).
 
 ### `Lamports`
 

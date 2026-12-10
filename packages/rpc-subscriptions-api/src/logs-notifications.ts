@@ -37,6 +37,8 @@ export type LogsNotificationsApi = {
      * Subscribe to receive notifications containing the logs of all transactions.
      *
      * {@label all}
+     * @deprecated Instead, pass `'all'`. Agave 4.5 treats `'allWithVotes'` as `'all'`, and Agave 5.0
+     * rejects it.
      * @see https://solana.com/docs/rpc/websocket/logssubscribe
      */
     logsNotifications(filter: 'allWithVotes', config?: LogsNotificationsApiConfig): LogsNotificationsApiNotification;
