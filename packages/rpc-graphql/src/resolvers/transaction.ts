@@ -85,7 +85,7 @@ export function resolveTransaction(fieldName?: string) {
     return async (
         parent: { [x: string]: Signature },
         args: {
-            commitment?: Omit<Commitment, 'processed'>;
+            commitment?: Exclude<Commitment, 'processed'>;
             signature?: Signature;
         },
         context: RpcGraphQLContext,

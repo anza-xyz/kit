@@ -15,7 +15,7 @@ export const resolveBlock = (fieldName?: string) => {
     return async (
         parent: { [x: string]: Slot },
         args: {
-            commitment?: Omit<Commitment, 'processed'>;
+            commitment?: Exclude<Commitment, 'processed'>;
             slot?: Slot;
         },
         context: RpcGraphQLContext,
