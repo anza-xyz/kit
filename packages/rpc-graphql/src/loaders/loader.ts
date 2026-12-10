@@ -43,7 +43,7 @@ export type AccountLoaderValue = ReturnType<GetAccountInfoApi['getAccountInfo']>
 export type AccountLoader = Loader<AccountLoaderArgs, AccountLoaderValue>;
 
 export type BlockLoaderArgsBase = {
-    commitment?: Omit<Commitment, 'processed'>;
+    commitment?: Exclude<Commitment, 'processed'>;
     encoding?: 'base58' | 'base64' | 'json' | 'jsonParsed';
     maxSupportedTransactionVersion?: 'legacy' | 0;
     rewards?: boolean;
@@ -82,7 +82,7 @@ export type ProgramAccountsLoaderValue = ReturnType<GetProgramAccountsApi['getPr
 export type ProgramAccountsLoader = Loader<ProgramAccountsLoaderArgs, ProgramAccountsLoaderValue>;
 
 export type TransactionLoaderArgsBase = {
-    commitment?: Omit<Commitment, 'processed'>;
+    commitment?: Exclude<Commitment, 'processed'>;
     encoding?: 'base58' | 'base64' | 'json' | 'jsonParsed';
 };
 export type TransactionLoaderArgs = TransactionLoaderArgsBase & { signature: Signature };

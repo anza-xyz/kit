@@ -380,7 +380,7 @@ export type TransactionForFullJsonParsed<TMaxSupportedTransactionVersion extends
               transaction: TransactionForFullTransactionJsonParsedBase & {
                   message: Readonly<{
                       /** Parsed accounts */
-                      accountKeys: readonly TransactionParsedAccountLegacy[];
+                      accountKeys: readonly TransactionParsedAccountVersioned[];
                   }>;
               };
               version: TransactionVersion;

@@ -77,7 +77,7 @@ type BlockNotificationsCommonConfig = Readonly<{
      * the default commitment is `"confirmed"` unless configured otherwise. Unmitigated by an API
      * layer on the client, the default commitment applied by the server is `"finalized"`.
      */
-    commitment?: Omit<Commitment, 'processed'>;
+    commitment?: Exclude<Commitment, 'processed'>;
     /**
      * Determines how the transaction property should be encoded in the response.
      *
