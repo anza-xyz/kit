@@ -66,8 +66,11 @@ type GetTransactionApiResponseBase = Readonly<{
     /** The slot during which this transaction was processed */
     slot: Slot;
     /**
-     * The 0-based position of this transaction within its block. Omitted by nodes that do not
-     * record it.
+     * The 0 based index of the transaction within its block.
+     *
+     * This field was added in Agave 4.0
+     * (see https://github.com/anza-xyz/agave/pull/9683) and is omitted by
+     * older versions of the RPC server.
      */
     transactionIndex?: number;
 }>;

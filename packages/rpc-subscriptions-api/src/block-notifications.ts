@@ -35,6 +35,11 @@ type BlockNotificationsNotificationBlock = Readonly<{
     blockTime: UnixTimestamp;
     /** the blockhash of this block */
     blockhash: Blockhash;
+    /**
+     * The number of partitions the epoch's stake rewards were distributed over. Only present on
+     * epoch-boundary blocks that carry partitioned rewards.
+     */
+    numRewardPartitions?: bigint;
     /** The slot index of this block's parent */
     parentSlot: Slot;
     /** The blockhash of this block's parent */

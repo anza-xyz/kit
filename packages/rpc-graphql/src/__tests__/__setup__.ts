@@ -3005,6 +3005,7 @@ export const mockBlockFull = {
     blockHeight: 257317189,
     blockTime: 1699618066,
     blockhash: 'bFotro8geZ9HJbE3SUJ77yQuCaECpRidocDapgM2BNW',
+    numRewardPartitions: 4,
     parentSlot: 257317188,
     previousBlockhash: '3Z3gk6nNq8qRq6JnV8o9Xh7s7P8Q4qY4v9dZ5XnJzGtM',
     rewards: mockRewards,

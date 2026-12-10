@@ -44,6 +44,12 @@ void (async () => {
             .send();
         block?.transactions[0].transaction.message.addressTableLookups satisfies readonly unknown[] | null | undefined;
     }
+    {
+        // `addressTableLookups` is not available on legacy jsonParsed messages.
+        const block = await rpc.getBlock(1n, { encoding: 'jsonParsed', transactionDetails: 'full' }).send();
+        // @ts-expect-error `addressTableLookups` only exists on versioned messages.
+        void block?.transactions[0].transaction.message.addressTableLookups;
+    }
 
     // [DESCRIBE] `commission` on fee and rent rewards.
     {

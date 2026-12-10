@@ -60,6 +60,25 @@ describe('block', () => {
                 },
             });
         });
+        it("can query a block's numRewardPartitions", async () => {
+            expect.assertions(1);
+            mockRpcTransport.mockResolvedValue(mockBlockFull);
+            const source = /* GraphQL */ `
+                query testQuery($slot: Slot!) {
+                    block(slot: $slot) {
+                        numRewardPartitions
+                    }
+                }
+            `;
+            const result = await rpcGraphQL.query(source, { slot });
+            expect(result).toMatchObject({
+                data: {
+                    block: {
+                        numRewardPartitions: 4n,
+                    },
+                },
+            });
+        });
         it('can query multiple fields on a block', async () => {
             expect.assertions(1);
             mockRpcTransport.mockResolvedValue(mockBlockFull);
