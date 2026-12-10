@@ -41,7 +41,8 @@ type ProgramNotificationsMemcmpFilterRawBytes = Readonly<{
     /**
      * The bytes to match, as an array of byte values (integers from 0 to 255).
      *
-     * Data is limited to a maximum of 128 bytes.
+     * Data is limited to a maximum of 128 bytes. A `Uint8Array` is not accepted, because it
+     * serializes to a JSON object rather than an array; convert it with `Array.from()` first.
      */
     bytes: readonly number[];
     /** The `encoding` option only applies to string `bytes`, so it is not accepted here */

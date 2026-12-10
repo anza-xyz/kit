@@ -112,6 +112,17 @@ const filterAddress = null as unknown as Address;
         // @ts-expect-error `encoding` only applies to string bytes.
         filter satisfies GetProgramAccountsMemcmpFilter;
     }
+    // It rejects a `Uint8Array` as the bytes, since it would not serialize as a JSON array.
+    {
+        const filter = {
+            memcmp: {
+                bytes: new Uint8Array([1, 2, 3]),
+                offset: 0n,
+            },
+        };
+        // @ts-expect-error `Uint8Array` serializes to an object, not an array; use `Array.from()`.
+        filter satisfies GetProgramAccountsMemcmpFilter;
+    }
 }
 
 // [DESCRIBE] The `tokenAccountState` filter on `getProgramAccounts`.
