@@ -87,7 +87,7 @@ export function buildTransactionLoaderArgSetFromResolveInfo(
          * commitment is `"confirmed"` unless configured otherwise. Unmitigated by an API layer on
          * the client, the default commitment applied by the server is `"finalized"`.
          */
-        commitment?: Omit<Commitment, 'processed'>;
+        commitment?: Exclude<Commitment, 'processed'>;
         /**
          * Prevents accessing stale data by enforcing that the RPC node has processed transactions
          * up to this slot

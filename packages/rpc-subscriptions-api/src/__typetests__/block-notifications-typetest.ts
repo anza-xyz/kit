@@ -94,7 +94,7 @@ rpcSubscriptions
 // First overload with configs
 // Rewards set to `false`
 rpcSubscriptions.blockNotifications('all', {
-    commitment: 'processed',
+    commitment: 'confirmed',
     encoding: 'base64',
     maxSupportedTransactionVersion: 0,
     showRewards: false,
@@ -102,7 +102,7 @@ rpcSubscriptions.blockNotifications('all', {
 }) satisfies PendingRpcSubscriptionsRequest<BlockNotificationsApiNotificationBase>;
 rpcSubscriptions
     .blockNotifications('all', {
-        commitment: 'processed',
+        commitment: 'confirmed',
         encoding: 'base64',
         maxSupportedTransactionVersion: 0,
         showRewards: false,
@@ -113,7 +113,7 @@ rpcSubscriptions
 >;
 // No rewards
 rpcSubscriptions.blockNotifications('all', {
-    commitment: 'processed',
+    commitment: 'confirmed',
     encoding: 'base64',
     maxSupportedTransactionVersion: 0,
     showRewards: false,
@@ -124,7 +124,7 @@ rpcSubscriptions.blockNotifications('all', {
 >;
 rpcSubscriptions
     .blockNotifications('all', {
-        commitment: 'processed',
+        commitment: 'confirmed',
         encoding: 'base64',
         maxSupportedTransactionVersion: 0,
         showRewards: false,
@@ -1589,3 +1589,20 @@ rpcSubscriptions
             BlockNotificationsApiNotificationWithTransactions<ExpectedTransactionForFullJsonLegacy>
     >
 >;
+
+// [DESCRIBE] The `commitment` config of blockNotifications.
+{
+    // Accepts `confirmed` and `finalized`.
+    rpcSubscriptions.blockNotifications('all', { commitment: 'confirmed' });
+    rpcSubscriptions.blockNotifications('all', { commitment: 'finalized' });
+}
+{
+    // Rejects `processed`, which the server does not support for this method.
+    // @ts-expect-error `processed` is not a supported commitment
+    rpcSubscriptions.blockNotifications('all', { commitment: 'processed' });
+}
+{
+    // Rejects arbitrary strings.
+    // @ts-expect-error not a commitment
+    rpcSubscriptions.blockNotifications('all', { commitment: 'banana' });
+}
