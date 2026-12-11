@@ -1,5 +1,24 @@
 # @solana/offchain-messages
 
+## 8.7.0
+
+### Patch Changes
+
+- [#2256](https://github.com/anza-xyz/kit/pull/2256) [`4af1c4c`](https://github.com/anza-xyz/kit/commit/4af1c4c6c456c218c031895e9f34abea024f75f7) Thanks [@lorisleiva](https://github.com/lorisleiva)! - Reject v1 offchain message envelopes whose required signatories are duplicated or not sorted, as required by the spec. Previously, only `getOffchainMessageV1Decoder` enforced this, while `getOffchainMessageEnvelopeDecoder`, `getOffchainMessageEnvelopeEncoder`, `verifyOffchainMessageEnvelope` and the signing helpers accepted such envelopes.
+
+- [#2233](https://github.com/anza-xyz/kit/pull/2233) [`2e7e995`](https://github.com/anza-xyz/kit/commit/2e7e9954b79c08b3966cafd7287f10d92fe215e1) Thanks [@lorisleiva](https://github.com/lorisleiva)! - Decode offchain message content losslessly and reject malformed UTF-8
+  
+  The v0 and v1 offchain message codecs now decode the message content exactly as it was signed. Null characters and a leading byte order mark are preserved rather than stripped, and content that is not valid UTF-8 throws a `SOLANA_ERROR__CODECS__INVALID_UTF8_BYTES` error rather than being decoded with replacement characters. Encoding content that contains a lone surrogate now throws a `SOLANA_ERROR__CODECS__INVALID_UTF8_STRING` error. As a result, `assertOffchainMessageV1Equal` no longer considers content that differs only by null characters or a byte order mark to be equal, and the v0 decoder now validates the message length, format and size limit against every byte that follows the preamble.
+- Updated dependencies [[`637dcb6`](https://github.com/anza-xyz/kit/commit/637dcb622b980d33bd19e496aa6e781ec0791b70), [`05b2eb2`](https://github.com/anza-xyz/kit/commit/05b2eb2f10292a0ebec03a1227e7651b24196596), [`7afb7b7`](https://github.com/anza-xyz/kit/commit/7afb7b7e41ee1eb4adb58f5c4874da64240a6bab), [`1196606`](https://github.com/anza-xyz/kit/commit/11966063ef0571cb025f24cc5ec06d4c4cc07585), [`0c4e92c`](https://github.com/anza-xyz/kit/commit/0c4e92c5d1e0339521721809efe82fac2a40d330), [`ba1d993`](https://github.com/anza-xyz/kit/commit/ba1d9937430aace66f341d3bb13253d2200bcd5b), [`494caaf`](https://github.com/anza-xyz/kit/commit/494caafc122bf2bb1c363182551f7b9107f3e0f4), [`f255414`](https://github.com/anza-xyz/kit/commit/f2554140a89b54f9a193209382a1bb6c0168b75b), [`4489106`](https://github.com/anza-xyz/kit/commit/448910651df74ce07bbd47bff023c19c037a32e1)]:
+  - @solana/errors@8.7.0
+  - @solana/codecs-numbers@8.7.0
+  - @solana/codecs-core@8.7.0
+  - @solana/codecs-data-structures@8.7.0
+  - @solana/addresses@8.7.0
+  - @solana/codecs-strings@8.7.0
+  - @solana/keys@8.7.0
+  - @solana/nominal-types@8.7.0
+
 ## 8.6.0
 
 ### Patch Changes
