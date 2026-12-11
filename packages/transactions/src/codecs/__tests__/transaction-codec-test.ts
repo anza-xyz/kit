@@ -416,6 +416,68 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     }),
                 );
             });
+
+            it('should throw when the header requires more signatures than there are static addresses', () => {
+                const messageBytes = new Uint8Array([
+                    /** NO VERSION BYTE */
+                    /** MESSAGE HEADER */
+                    3, // numSignerAccounts
+                    0, // numReadonlySignerAccount
+                    0, // numReadonlyNonSignerAccounts
+
+                    /** STATIC ADDRESSES */
+                    2, // Number of static accounts
+                    ...address1Bytes,
+                    ...address2Bytes,
+                ]) as ReadonlyUint8Array as TransactionMessageBytes;
+
+                const encodedTransaction = new Uint8Array([
+                    /** SIGNATURES */
+                    2, // num signatures
+                    ...signature1,
+                    ...signature2,
+
+                    /** MESSAGE */
+                    ...messageBytes,
+                ]);
+
+                expect(() => decoder.decode(encodedTransaction)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, { messageBytes }),
+                );
+            });
+
+            it('should throw when a signer address is duplicated', () => {
+                const messageBytes = new Uint8Array([
+                    /** NO VERSION BYTE */
+                    /** MESSAGE HEADER */
+                    2, // numSignerAccounts
+                    0, // numReadonlySignerAccount
+                    1, // numReadonlyNonSignerAccounts
+
+                    /** STATIC ADDRESSES */
+                    3, // Number of static accounts
+                    ...address1Bytes,
+                    ...address1Bytes,
+                    ...address3Bytes,
+
+                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
+                    ...new Uint8Array(100).fill(1),
+                ]) as ReadonlyUint8Array as TransactionMessageBytes;
+
+                const encodedTransaction = new Uint8Array([
+                    /** SIGNATURES */
+                    2, // num signatures
+                    ...new Uint8Array(64).fill(0), // the fee payer's signature is missing
+                    ...signature2,
+
+                    /** MESSAGE */
+                    ...messageBytes,
+                ]);
+
+                expect(() => decoder.decode(encodedTransaction)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, { messageBytes }),
+                );
+            });
         });
     });
 
@@ -715,6 +777,72 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                         signaturesLength: 2,
                         signerAddresses: [address1, address2, address3],
                     }),
+                );
+            });
+
+            it('should throw when the header requires more signatures than there are static addresses', () => {
+                const messageBytes = new Uint8Array([
+                    /** VERSION HEADER */
+                    128, // 0 + version mask
+
+                    /** MESSAGE HEADER */
+                    3, // numSignerAccounts
+                    0, // numReadonlySignerAccount
+                    0, // numReadonlyNonSignerAccounts
+
+                    /** STATIC ADDRESSES */
+                    2, // Number of static accounts
+                    ...address1Bytes,
+                    ...address2Bytes,
+                ]) as ReadonlyUint8Array as TransactionMessageBytes;
+
+                const encodedTransaction = new Uint8Array([
+                    /** SIGNATURES */
+                    2, // num signatures
+                    ...signature1,
+                    ...signature2,
+
+                    /** MESSAGE */
+                    ...messageBytes,
+                ]);
+
+                expect(() => decoder.decode(encodedTransaction)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, { messageBytes }),
+                );
+            });
+
+            it('should throw when a signer address is duplicated', () => {
+                const messageBytes = new Uint8Array([
+                    /** VERSION HEADER */
+                    128, // 0 + version mask
+
+                    /** MESSAGE HEADER */
+                    2, // numSignerAccounts
+                    0, // numReadonlySignerAccount
+                    1, // numReadonlyNonSignerAccounts
+
+                    /** STATIC ADDRESSES */
+                    3, // Number of static accounts
+                    ...address1Bytes,
+                    ...address1Bytes,
+                    ...address3Bytes,
+
+                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
+                    ...new Uint8Array(100).fill(1),
+                ]) as ReadonlyUint8Array as TransactionMessageBytes;
+
+                const encodedTransaction = new Uint8Array([
+                    /** SIGNATURES */
+                    2, // num signatures
+                    ...new Uint8Array(64).fill(0), // the fee payer's signature is missing
+                    ...signature2,
+
+                    /** MESSAGE */
+                    ...messageBytes,
+                ]);
+
+                expect(() => decoder.decode(encodedTransaction)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, { messageBytes }),
                 );
             });
         });
@@ -1075,6 +1203,98 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     },
                 };
                 expect(decoder.decode(encodedTransaction)).toStrictEqual(expectedTransaction);
+            });
+
+            it('should throw when the header requires more signatures than there are static addresses', () => {
+                // prettier-ignore
+                const messageBytes = new Uint8Array([
+                    /** VERSION HEADER */
+                    129, // 1 + version mask
+
+                    /** MESSAGE HEADER */
+                    3, // numSignerAccounts
+                    0, // numReadonlySignerAccount
+                    0, // numReadonlyNonSignerAccounts
+
+                    /** TRANSACTION CONFIG MASK */
+                    0, 0, 0, 0, // arbitrary
+
+                    /** LIFETIME SPECIFIER */
+                    ...new Uint8Array(32), // arbitrary
+
+                    /** NUM INSTRUCTIONS */
+                    1, // arbitrary
+
+                    /** NUM ACCOUNTS */
+                    2,
+
+                    /** STATIC ADDRESSES */
+                    ...address1Bytes,
+                    ...address2Bytes,
+
+                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
+                    ...new Uint8Array(100).fill(1),
+                ]) as ReadonlyUint8Array as TransactionMessageBytes;
+
+                const encodedTransaction = new Uint8Array([
+                    /** MESSAGE */
+                    ...messageBytes,
+
+                    /** SIGNATURES */
+                    ...signature1,
+                    ...signature2,
+                    ...signature3,
+                ]);
+
+                expect(() => decoder.decode(encodedTransaction)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, { messageBytes }),
+                );
+            });
+
+            it('should throw when a signer address is duplicated', () => {
+                // prettier-ignore
+                const messageBytes = new Uint8Array([
+                    /** VERSION HEADER */
+                    129, // 1 + version mask
+
+                    /** MESSAGE HEADER */
+                    2, // numSignerAccounts
+                    0, // numReadonlySignerAccount
+                    0, // numReadonlyNonSignerAccounts
+
+                    /** TRANSACTION CONFIG MASK */
+                    0, 0, 0, 0, // arbitrary
+
+                    /** LIFETIME SPECIFIER */
+                    ...new Uint8Array(32), // arbitrary
+
+                    /** NUM INSTRUCTIONS */
+                    1, // arbitrary
+
+                    /** NUM ACCOUNTS */
+                    3,
+
+                    /** STATIC ADDRESSES */
+                    ...address1Bytes,
+                    ...address1Bytes,
+                    ...address3Bytes,
+
+                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
+                    ...new Uint8Array(100).fill(1),
+                ]) as ReadonlyUint8Array as TransactionMessageBytes;
+
+                const encodedTransaction = new Uint8Array([
+                    /** MESSAGE */
+                    ...messageBytes,
+
+                    /** SIGNATURES */
+                    ...new Uint8Array(64).fill(0), // the fee payer's signature is missing
+                    ...signature2,
+                ]);
+
+                expect(() => decoder.decode(encodedTransaction)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, { messageBytes }),
+                );
             });
         });
     });

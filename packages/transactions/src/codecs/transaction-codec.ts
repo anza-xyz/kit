@@ -247,6 +247,12 @@ function decodePartiallyDecodedLegacyOrV0Transaction(transaction: PartiallyDecod
     ]);
     const [_txVersion, numRequiredSignatures, staticAddresses] = signerAddressesDecoder.decode(messageBytes);
 
+    // The header cannot require more signatures than there are static addresses. Without this check,
+    // `slice` would silently return fewer signer addresses than `numRequiredSignatures`.
+    if (numRequiredSignatures > staticAddresses.length) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, { messageBytes });
+    }
+
     const signerAddresses = staticAddresses.slice(0, numRequiredSignatures);
 
     // signer addresses and signatures must be the same length
@@ -260,7 +266,7 @@ function decodePartiallyDecodedLegacyOrV0Transaction(transaction: PartiallyDecod
     }
 
     // combine the signer addresses + signatures into the signatures map
-    const signaturesMap = makeSignaturesMap(signerAddresses, signatures);
+    const signaturesMap = makeSignaturesMap(messageBytes, signerAddresses, signatures);
 
     return {
         messageBytes: messageBytes as TransactionMessageBytes,
@@ -280,7 +286,7 @@ function decodePartiallyDecodedV1Transaction(transaction: PartiallyDecodedTransa
     - transaction config mask (4 bytes, not used here)
     - lifetime specifier (4 bytes, not used here)
     - num instructions (1 byte, not used here)
-    - num addresses (1 byte, not used here because we only need to read `numRequiredSignatures` addresses)
+    - num addresses (1 byte, we verify that it is at least `numRequiredSignatures`)
     - static addresses, with signers first. This is an array of addresses, with no prefix
     */
 
@@ -297,6 +303,13 @@ function decodePartiallyDecodedV1Transaction(transaction: PartiallyDecodedTransa
      */
     const staticAddressOffset = 1 + 3 + 4 + 32 + 1 + 1;
 
+    // The header cannot require more signatures than there are static addresses. Without this check,
+    // we would read signer addresses from the bytes that follow the static addresses.
+    const numStaticAddresses = messageBytes[staticAddressOffset - 1];
+    if (numStaticAddresses === undefined || numRequiredSignatures > numStaticAddresses) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, { messageBytes });
+    }
+
     const signerAddresses = getArrayDecoder(getAddressDecoder(), { size: numRequiredSignatures }).decode(
         messageBytes,
         staticAddressOffset,
@@ -310,7 +323,7 @@ function decodePartiallyDecodedV1Transaction(transaction: PartiallyDecodedTransa
         });
     }
 
-    const signaturesMap = makeSignaturesMap(signerAddresses, signatures);
+    const signaturesMap = makeSignaturesMap(messageBytes, signerAddresses, signatures);
 
     return {
         messageBytes: messageBytes as TransactionMessageBytes,
@@ -318,10 +331,18 @@ function decodePartiallyDecodedV1Transaction(transaction: PartiallyDecodedTransa
     };
 }
 
-function makeSignaturesMap(signerAddresses: Address[], signatures: ReadonlyUint8Array[]): SignaturesMap {
+function makeSignaturesMap(
+    messageBytes: ReadonlyUint8Array,
+    signerAddresses: Address[],
+    signatures: ReadonlyUint8Array[],
+): SignaturesMap {
     // combine the signer addresses + signatures into the signatures map
     const signaturesMap: SignaturesMap = {};
     signerAddresses.forEach((address, index) => {
+        // A duplicate signer would overwrite the signature of its earlier occurrence in the map.
+        if (Object.prototype.hasOwnProperty.call(signaturesMap, address)) {
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, { messageBytes });
+        }
         const signatureForAddress = signatures[index];
         if (signatureForAddress.every(b => b === 0)) {
             signaturesMap[address] = null;
