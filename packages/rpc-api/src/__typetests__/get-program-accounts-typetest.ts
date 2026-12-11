@@ -92,6 +92,39 @@ const filterAddress = null as unknown as Address;
     }
 }
 
+// [DESCRIBE] Raw byte arrays as `memcmp` bytes on `getProgramAccounts`.
+{
+    // It accepts an array of byte values with no `encoding`.
+    {
+        rpc.getProgramAccounts(programAddress, {
+            filters: [{ memcmp: { bytes: [1, 2, 3], offset: 0n } }],
+        }) satisfies PendingRpcRequest<unknown>;
+    }
+    // It rejects an `encoding` alongside an array of byte values.
+    {
+        const filter = {
+            memcmp: {
+                bytes: [1, 2, 3],
+                encoding: 'base58' as const,
+                offset: 0n,
+            },
+        };
+        // @ts-expect-error `encoding` only applies to string bytes.
+        filter satisfies GetProgramAccountsMemcmpFilter;
+    }
+    // It rejects a `Uint8Array` as the bytes, since it would not serialize as a JSON array.
+    {
+        const filter = {
+            memcmp: {
+                bytes: new Uint8Array([1, 2, 3]),
+                offset: 0n,
+            },
+        };
+        // @ts-expect-error `Uint8Array` serializes to an object, not an array; use `Array.from()`.
+        filter satisfies GetProgramAccountsMemcmpFilter;
+    }
+}
+
 // [DESCRIBE] The `tokenAccountState` filter on `getProgramAccounts`.
 {
     // It accepts the `tokenAccountState` filter alongside other filters.

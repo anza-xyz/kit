@@ -1,4 +1,4 @@
-import type { Address } from '@solana/addresses';
+import { type Address, getAddressEncoder } from '@solana/addresses';
 import { SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED, SolanaError } from '@solana/errors';
 import type { Rpc } from '@solana/rpc-spec';
 import type { Base58EncodedBytes, Commitment } from '@solana/rpc-types';
@@ -2056,6 +2056,38 @@ describe('getProgramAccounts', () => {
             // See scripts/fixtures/spl-token-token-account.json
             expect(pubkeys(withoutEncoding)).toContain('AyGCwnwxQMCqaU4ixReHt8h5W4dwmxU7eM3BEQBdWVca');
             expect(pubkeys(withoutEncoding)).toStrictEqual(pubkeys(withBase58Encoding));
+        });
+    });
+
+    describe('when called with a memcmp filter whose bytes are an array of byte values', () => {
+        it('returns the same accounts as the equivalent base58 filter', async () => {
+            expect.assertions(2);
+            // See scripts/fixtures/spl-token-mint-account.json
+            const mint =
+                'Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr' as Address<'Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr'>;
+            const program =
+                'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA' as Address<'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'>;
+
+            const [withRawBytes, withBase58Encoding] = await Promise.all([
+                rpc
+                    .getProgramAccounts(program, {
+                        dataSlice: { length: 0, offset: 0 },
+                        encoding: 'base64',
+                        filters: [{ memcmp: { bytes: Array.from(getAddressEncoder().encode(mint)), offset: 0n } }],
+                    })
+                    .send(),
+                rpc
+                    .getProgramAccounts(program, {
+                        dataSlice: { length: 0, offset: 0 },
+                        encoding: 'base64',
+                        filters: [{ memcmp: { bytes: mint, encoding: 'base58', offset: 0n } }],
+                    })
+                    .send(),
+            ]);
+            const pubkeys = (accounts: typeof withRawBytes) => accounts.map(({ pubkey }) => pubkey).sort();
+            // See scripts/fixtures/spl-token-token-account.json
+            expect(pubkeys(withRawBytes)).toContain('AyGCwnwxQMCqaU4ixReHt8h5W4dwmxU7eM3BEQBdWVca');
+            expect(pubkeys(withRawBytes)).toStrictEqual(pubkeys(withBase58Encoding));
         });
     });
 
