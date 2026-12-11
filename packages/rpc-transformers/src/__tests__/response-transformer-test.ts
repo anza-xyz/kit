@@ -56,6 +56,32 @@ describe('getDefaultResponseTransformerForSolanaRpc', () => {
             },
         );
     });
+    describe('given an object with an own `__proto__` key as input', () => {
+        const request = {} as RpcRequest;
+        it('preserves `__proto__` as an own property instead of replacing the prototype', () => {
+            const transformer = getDefaultResponseTransformerForSolanaRpc();
+            const input = JSON.parse('{"__proto__":{"injected":true,"n":1},"a":1}') as unknown;
+            const output = transformer({ result: input }, request) as Record<string, unknown>;
+            expect(Object.getPrototypeOf(output)).toBe(Object.prototype);
+            expect(output).not.toHaveProperty('injected');
+            expect(Object.keys(output)).toStrictEqual(['__proto__', 'a']);
+            expect(Object.getOwnPropertyDescriptor(output, '__proto__')).toStrictEqual({
+                configurable: true,
+                enumerable: true,
+                value: { injected: true, n: 1n },
+                writable: true,
+            });
+            expect(output.a).toBe(1n);
+        });
+        it('does not strip `Object.prototype` methods when `__proto__` is `null`', () => {
+            const transformer = getDefaultResponseTransformerForSolanaRpc();
+            const input = JSON.parse('{"__proto__":null,"a":1}') as unknown;
+            const output = transformer({ result: input }, request) as Record<string, unknown>;
+            expect(Object.getPrototypeOf(output)).toBe(Object.prototype);
+            expect(Object.getOwnPropertyDescriptor(output, '__proto__')?.value).toBeNull();
+            expect(String(output)).toBe('[object Object]');
+        });
+    });
     describe('given a JSON RPC error as input', () => {
         const request = {} as RpcRequest;
         const response = {
@@ -85,5 +111,14 @@ describe('getDefaultResponseTransformerForSolanaRpcSubscriptions', () => {
         });
         const request = { methodName: 'blockNotification', params: [] } as RpcRequest;
         expect(transformer({ slot: 1, version: 0 }, request)).toStrictEqual({ slot: 1n, version: 0 });
+    });
+    it('preserves an own `__proto__` key in a notification instead of replacing the prototype', () => {
+        const transformer = getDefaultResponseTransformerForSolanaRpcSubscriptions();
+        const request = { methodName: 'accountNotifications', params: [] } as RpcRequest;
+        const input = JSON.parse('{"value":{"__proto__":{"injected":true}}}') as unknown;
+        const output = transformer(input, request) as { value: Record<string, unknown> };
+        expect(Object.getPrototypeOf(output.value)).toBe(Object.prototype);
+        expect(output.value).not.toHaveProperty('injected');
+        expect(Object.getOwnPropertyDescriptor(output.value, '__proto__')?.value).toStrictEqual({ injected: true });
     });
 });
