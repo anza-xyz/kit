@@ -13,13 +13,13 @@ import { getArrayDecoder, getArrayEncoder, getBytesDecoder, getBytesEncoder } fr
 import { getU8Decoder, getU8Encoder } from '@solana/codecs-numbers';
 import {
     SOLANA_ERROR__OFFCHAIN_MESSAGE__NUM_REQUIRED_SIGNERS_CANNOT_BE_ZERO,
-    SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE,
     SolanaError,
 } from '@solana/errors';
 
 import { OffchainMessagePreambleV1 } from '../preamble-v1';
 import {
+    assertSignatoriesAreSortedAndUnique,
     createOffchainMessagePreambleDecoder,
     createOffchainMessagePreambleEncoder,
     getSignatoriesComparator,
@@ -34,15 +34,7 @@ export function getOffchainMessageV1PreambleDecoder(): VariableSizeDecoder<Offch
                 if (signatoryAddressesBytes.length === 0) {
                     throw new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__NUM_REQUIRED_SIGNERS_CANNOT_BE_ZERO);
                 }
-                const comparator = getSignatoriesComparator();
-                for (let ii = 0; ii < signatoryAddressesBytes.length - 1; ii++) {
-                    switch (comparator(signatoryAddressesBytes[ii], signatoryAddressesBytes[ii + 1])) {
-                        case 0:
-                            throw new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE);
-                        case 1:
-                            throw new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED);
-                    }
-                }
+                assertSignatoriesAreSortedAndUnique(signatoryAddressesBytes);
                 const addressDecoder = getAddressDecoder();
                 return signatoryAddressesBytes.map(addressBytes =>
                     Object.freeze({

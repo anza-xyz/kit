@@ -1,5 +1,6 @@
 import { Address, getAddressDecoder } from '@solana/addresses';
 import {
+    fixDecoderSize,
     FixedSizeDecoder,
     FixedSizeEncoder,
     offsetDecoder,
@@ -18,6 +19,8 @@ import {
 import { getU8Decoder, getU8Encoder } from '@solana/codecs-numbers';
 import {
     SOLANA_ERROR__OFFCHAIN_MESSAGE__NUM_REQUIRED_SIGNERS_CANNOT_BE_ZERO,
+    SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED,
+    SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__UNEXPECTED_VERSION,
     SOLANA_ERROR__OFFCHAIN_MESSAGE__VERSION_NUMBER_NOT_SUPPORTED,
     SolanaError,
@@ -79,13 +82,20 @@ export function decodeRequiredSignatoryAddresses(bytes: ReadonlyUint8Array): rea
         ['version', transformDecoder(getU8Decoder(), getVersionTransformer())],
         ['bytesAfterVersion', getBytesDecoder()],
     ).decode(bytes);
+    const addressDecoder = getAddressDecoder();
     return offsetDecoder(
-        transformDecoder(getArrayDecoder(getAddressDecoder(), { size: getU8Decoder() }), signatoryAddresses => {
-            if (signatoryAddresses.length === 0) {
-                throw new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__NUM_REQUIRED_SIGNERS_CANNOT_BE_ZERO);
-            }
-            return signatoryAddresses;
-        }),
+        transformDecoder(
+            getArrayDecoder(fixDecoderSize(getBytesDecoder(), 32), { size: getU8Decoder() }),
+            signatoryAddressesBytes => {
+                if (signatoryAddressesBytes.length === 0) {
+                    throw new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__NUM_REQUIRED_SIGNERS_CANNOT_BE_ZERO);
+                }
+                if (version === 1) {
+                    assertSignatoriesAreSortedAndUnique(signatoryAddressesBytes);
+                }
+                return signatoryAddressesBytes.map(addressBytes => addressDecoder.decode(addressBytes));
+            },
+        ),
         {
             preOffset: ({ preOffset }) =>
                 preOffset +
@@ -94,6 +104,22 @@ export function decodeRequiredSignatoryAddresses(bytes: ReadonlyUint8Array): rea
                     : 0),
         },
     ).decode(bytesAfterVersion);
+}
+
+/**
+ * Asserts that the given signatory address bytes are free of duplicates and sorted in ascending
+ * byte-wise order, as required of v1 offchain messages.
+ */
+export function assertSignatoriesAreSortedAndUnique(signatoryAddressesBytes: readonly ReadonlyUint8Array[]): void {
+    const comparator = getSignatoriesComparator();
+    for (let ii = 0; ii < signatoryAddressesBytes.length - 1; ii++) {
+        switch (comparator(signatoryAddressesBytes[ii], signatoryAddressesBytes[ii + 1])) {
+            case 0:
+                throw new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_UNIQUE);
+            case 1:
+                throw new SolanaError(SOLANA_ERROR__OFFCHAIN_MESSAGE__SIGNATORIES_MUST_BE_SORTED);
+        }
+    }
 }
 
 export function getSignatoriesComparator(): (a: ReadonlyUint8Array, b: ReadonlyUint8Array) => -1 | 0 | 1 {
