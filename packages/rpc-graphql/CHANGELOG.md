@@ -1,5 +1,34 @@
 # @solana/rpc-graphql
 
+## 8.7.0
+
+### Minor Changes
+
+- [#2226](https://github.com/anza-xyz/kit/pull/2226) [`b514a42`](https://github.com/anza-xyz/kit/commit/b514a420ca453e4a77fadf63882f9618420b6dbb) Thanks [@amilz](https://github.com/amilz)! - Add the optional `loadedAccountsDataSize` field to transaction meta returned by `getTransaction`, `getBlock`, `getTransactionsForAddress` and `blockNotifications`, and to the GraphQL `TransactionMeta` type. It reports the number of bytes of account data the runtime actually loaded while executing the transaction, and is kept as a `number`. Agave v5.0 and later send it; older validators, older ledger data and `transactionDetails: 'accounts'` responses omit it.
+
+- [#2244](https://github.com/anza-xyz/kit/pull/2244) [`1cd198a`](https://github.com/anza-xyz/kit/commit/1cd198a7d72cd27b95ad0bd74072e666569458b8) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Add response fields defined by the Solana RPC spec:
+  
+  - `apiVersion` on the context of every `SolanaRpcResponse`: the software version of the node that served the response, when reported.
+  - `transactionIndex` on `getTransaction`: the transaction's position within its block. It is kept as a `number`.
+  - `numRewardPartitions` on `getBlock` and `blockNotifications`, present on epoch-boundary blocks that carry partitioned rewards.
+  - `costUnits` on full transaction meta in `getBlock` (already present on `getTransaction`).
+  - `rewards` on transaction meta in `getBlock` with `transactionDetails: 'accounts'`.
+  - `addressTableLookups` on versioned `jsonParsed` messages in `getBlock`.
+  - `commission` on `Fee` and `Rent` rewards, which is `null` when present, so `commission` can be read on any `Reward` without narrowing. Because every reward type can now carry a `commission` property, `'commission' in reward` no longer narrows to `Staking` or `Voting` rewards. Narrow on `rewardType` instead.
+  - `getBlockProduction`'s response `range.lastSlot` is now typed as always present.
+  - The GraphQL schema gains `Block.numRewardPartitions`, `TransactionMeta.costUnits` and `Transaction.transactionIndex`.
+
+### Patch Changes
+
+- [#2253](https://github.com/anza-xyz/kit/pull/2253) [`8d2bf60`](https://github.com/anza-xyz/kit/commit/8d2bf603d7d93c405d8e7a09b20dc0368198059c) Thanks [@lorisleiva](https://github.com/lorisleiva)! - Preserve `__proto__` keys in RPC payloads as own properties instead of replacing the prototype of the traversed object
+
+- [#2186](https://github.com/anza-xyz/kit/pull/2186) [`4625b5a`](https://github.com/anza-xyz/kit/commit/4625b5a1a172a0b5f7a0d5424e866f545c208e42) Thanks [@erkancamli](https://github.com/erkancamli)! - Keep the reward `commissionBps` field (SIMD-0291) a `number` and add it, along with the `getInflationReward` `blockRewardAmount`, to the response types
+  
+  Agave sends a basis-point vote commission (`commissionBps`) on block and transaction rewards and on `getInflationReward`. It was missing from the `Reward` and `getInflationReward` types and was upcast to a `bigint` while its sibling `commission` stayed a `number`. `commissionBps` is now declared, kept a `number` across `getInflationReward`, `getBlock`, `getTransaction`, `getTransactionsForAddress` and `blockNotifications`, and exposed on the GraphQL `Reward` type. `getInflationReward` also declares `blockRewardAmount` as `Lamports | null`: Agave 4.5 (currently in beta) returns `null` when block revenue sharing is not enabled in the epoch, and earlier versions omit it.
+- Updated dependencies []:
+  - @solana/codecs-strings@8.7.0
+  - @solana/fast-stable-stringify@8.7.0
+
 ## 8.6.0
 
 ### Patch Changes
