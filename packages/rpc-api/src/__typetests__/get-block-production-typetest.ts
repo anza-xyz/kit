@@ -21,3 +21,12 @@ void (async () => {
         result.value.byIdentity satisfies Record<typeof identity, [leaderSlots: bigint, blocksProduced: bigint]>;
     }
 });
+
+void (async () => {
+    // [DESCRIBE] The range of a getBlockProduction response.
+    {
+        // Has a `lastSlot` that is always set.
+        const result = await rpc.getBlockProduction().send();
+        result.value.range.lastSlot satisfies bigint;
+    }
+});

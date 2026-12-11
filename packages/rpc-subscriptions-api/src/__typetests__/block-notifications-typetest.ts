@@ -1589,3 +1589,14 @@ rpcSubscriptions
             BlockNotificationsApiNotificationWithTransactions<ExpectedTransactionForFullJsonLegacy>
     >
 >;
+
+// [DESCRIBE] `numRewardPartitions` on block notifications.
+void (async () => {
+    // It is an optional bigint.
+    const notifications = await rpcSubscriptions
+        .blockNotifications('all')
+        .subscribe({ abortSignal: new AbortController().signal });
+    for await (const notification of notifications) {
+        notification.value.block?.numRewardPartitions satisfies bigint | undefined;
+    }
+})();

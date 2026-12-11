@@ -204,6 +204,11 @@ type TransactionForAccountsMetaBase = Readonly<{
      * recording was not yet enabled during this transaction
      */
     preTokenBalances?: readonly TokenBalance[];
+    /**
+     * Transaction-level rewards, or `null` if unavailable. Omitted when the block was requested
+     * with `rewards: false`.
+     */
+    rewards?: readonly Reward[] | null;
     /** @deprecated */
     status: TransactionStatus;
 }>;
@@ -250,6 +255,8 @@ export type TransactionForAccounts<TMaxSupportedTransactionVersion extends Trans
 type TransactionForFullMetaBase = Readonly<{
     /** Number of compute units consumed by the transaction */
     computeUnitsConsumed?: bigint;
+    /** Total cost-model units charged, when reported by the node. */
+    costUnits?: bigint;
     /**
      * The number of bytes of all accounts loaded by this transaction, as measured during
      * execution, when reported by the validator.
@@ -377,12 +384,13 @@ export type TransactionForFullJsonParsed<TMaxSupportedTransactionVersion extends
                         TransactionForFullMetaInnerInstructionsParsed &
                         TransactionForFullMetaLoadedAddresses)
                   | null;
-              transaction: TransactionForFullTransactionJsonParsedBase & {
-                  message: Readonly<{
-                      /** Parsed accounts */
-                      accountKeys: readonly TransactionParsedAccountLegacy[];
-                  }>;
-              };
+              transaction: TransactionForFullTransactionAddressTableLookups &
+                  TransactionForFullTransactionJsonParsedBase & {
+                      message: Readonly<{
+                          /** Parsed accounts */
+                          accountKeys: readonly TransactionParsedAccountLegacy[];
+                      }>;
+                  };
               version: TransactionVersion;
           }>;
 
@@ -425,11 +433,13 @@ type RewardBase = Readonly<{
 
 export type Reward =
     | (Readonly<{
+          /** Fee and rent rewards carry no commission, so this is `null` when present. */
+          commission?: null;
           /** The type of reward */
           rewardType: 'Fee' | 'Rent';
       }> &
           RewardBase)
-    // Commission is present only for voting and staking rewards
+    // Commission is set only for voting and staking rewards
     | (Readonly<{
           /** The vote account commission when the reward was credited */
           commission: number;

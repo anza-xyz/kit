@@ -6,6 +6,7 @@ export const blockTypeDefs = /* GraphQL */ `
         blockhash: Hash
         blockHeight: BigInt
         blockTime: BigInt
+        numRewardPartitions: BigInt
         parentSlot: Slot
         previousBlockhash: Hash
         rewards: [Reward]

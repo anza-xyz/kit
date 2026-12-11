@@ -2761,6 +2761,7 @@ export const mockTransactionVote = {
     blockTime: 1699617237,
     meta: {
         computeUnitsConsumed: 2100,
+        costUnits: 2200,
         err: null,
         fee: 10000,
         innerInstructions: [],
@@ -2779,6 +2780,7 @@ export const mockTransactionVote = {
         },
     },
     slot: 20210,
+    transactionIndex: 3,
     transaction: {
         message: {
             accountKeys: [
@@ -3003,6 +3005,7 @@ export const mockBlockFull = {
     blockHeight: 257317189,
     blockTime: 1699618066,
     blockhash: 'bFotro8geZ9HJbE3SUJ77yQuCaECpRidocDapgM2BNW',
+    numRewardPartitions: 4,
     parentSlot: 257317188,
     previousBlockhash: '3Z3gk6nNq8qRq6JnV8o9Xh7s7P8Q4qY4v9dZ5XnJzGtM',
     rewards: mockRewards,
