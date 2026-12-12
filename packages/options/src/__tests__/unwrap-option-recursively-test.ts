@@ -28,6 +28,11 @@ describe('unwrapOptionRecursively', () => {
         // TypedArrays.
         expect(unwrapOptionRecursively(new Uint8Array([1, 2, 3]))).toStrictEqual(new Uint8Array([1, 2, 3]));
 
+        // Dates.
+        const date = new Date(0);
+        expect(unwrapOptionRecursively(date)).toBe(date);
+        expect(unwrapOptionRecursively({ foo: some(date) })).toStrictEqual({ foo: date });
+
         // Functions.
         const fn = () => 42;
         expect(unwrapOptionRecursively(fn)).toStrictEqual(fn);
