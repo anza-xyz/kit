@@ -1,3 +1,5 @@
+import { SOLANA_ERROR__CODECS__INVALID_STRING_FOR_BASE, SolanaError } from '@solana/errors';
+
 import { getBase16Encoder } from '../base16';
 import { getBaseXResliceCodec } from '../baseX-reslice';
 
@@ -61,5 +63,21 @@ describe('getBaseXResliceCodec', () => {
     it('produces the same result when offset is negative greater than byteLength', () => {
         const bytes = b('ffffff');
         expect(base8.read(bytes, -(bytes.byteLength + 1))).toStrictEqual(base8.read(bytes, 0));
+    });
+
+    it('supports alphabets that contain regular expression characters', () => {
+        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+        const base64Url = getBaseXResliceCodec(alphabet, 6);
+
+        expect(base64Url.encode('-_-_')).toStrictEqual(b('fbffbf'));
+        expect(base64Url.decode(b('fbffbf'))).toBe('-_-_');
+
+        expect(() => base64Url.encode('AA:A')).toThrow(
+            new SolanaError(SOLANA_ERROR__CODECS__INVALID_STRING_FOR_BASE, {
+                alphabet,
+                base: 64,
+                value: 'AA:A',
+            }),
+        );
     });
 });
