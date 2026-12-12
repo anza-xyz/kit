@@ -58,6 +58,13 @@ describe('getPredicateDecoder', () => {
         const decoder = getPredicateDecoder<number>(() => false, decodeToOne, decodeToZero);
         expect(decoder.decode(new Uint8Array([42]))).toBe(0);
     });
+
+    it('passes the bytes from the given offset to the predicate', () => {
+        const predicate = jest.fn().mockReturnValue(true);
+        const decoder = getPredicateDecoder<number>(predicate, decodeToOne, decodeToZero);
+        decoder.read(new Uint8Array([1, 2, 3]), 1);
+        expect(predicate).toHaveBeenCalledWith(new Uint8Array([2, 3]));
+    });
 });
 
 describe('getPredicateCodec', () => {
@@ -102,5 +109,12 @@ describe('getPredicateCodec', () => {
             codecZero,
         );
         expect(codec.decode(new Uint8Array([42]))).toBe(0);
+    });
+
+    it('passes the bytes from the given offset to the decoder predicate', () => {
+        const decodePredicate = jest.fn().mockReturnValue(true);
+        const codec = getPredicateCodec(() => true /* encoder predicate */, decodePredicate, codecOne, codecZero);
+        codec.read(new Uint8Array([1, 2, 3]), 1);
+        expect(decodePredicate).toHaveBeenCalledWith(new Uint8Array([2, 3]));
     });
 });

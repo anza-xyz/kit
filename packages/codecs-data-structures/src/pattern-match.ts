@@ -148,7 +148,8 @@ export function getPatternMatchDecoder<TTo>(
 ): Decoder<TTo> {
     return getUnionDecoder(
         patterns.map(([, decoder]) => decoder),
-        (value: ReadonlyUint8Array) => {
+        (bytes: ReadonlyUint8Array, offset) => {
+            const value = bytes.subarray(offset);
             const index = patterns.findIndex(([predicate]) => predicate(value));
             if (index === -1) {
                 throw new SolanaError(SOLANA_ERROR__CODECS__INVALID_PATTERN_MATCH_BYTES, {
