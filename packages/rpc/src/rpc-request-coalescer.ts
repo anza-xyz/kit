@@ -40,6 +40,7 @@ export function getRpcTransportWithRequestCoalescing<TTransport extends RpcTrans
         if (deduplicationKey === undefined) {
             return await transport(request);
         }
+        signal?.throwIfAborted();
         if (!coalescedRequestsByDeduplicationKey) {
             queueMicrotask(() => {
                 coalescedRequestsByDeduplicationKey = undefined;
