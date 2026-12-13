@@ -77,9 +77,27 @@ This is convenient for command-line tools, scripts, and backend services that al
 
 ## Use a browser wallet signer
 
-A dedicated wallet signer plugin is on its way and will be documented here once it lands. It will use the [Wallet Standard](https://github.com/wallet-standard/wallet-standard) under the hood and expose a framework-agnostic reactive layer, so it can be used from any UI framework — not just React.
+In a browser app, the user's wallet is usually the signer. The `walletSigner(...)` plugin from [`@solana/kit-plugin-wallet`](https://www.npmjs.com/package/@solana/kit-plugin-wallet) discovers the installed wallets through the [Wallet Standard](https://github.com/wallet-standard/wallet-standard) and, once the user connects one, uses it as both the `payer` and the `identity` of the client.
 
-Until then, the [`@solana/react`](/api) hooks can produce a `TransactionSigner` from a connected wallet account, and you can install that signer on a Kit client with the `signer(...)`, `payer(...)`, or `identity(...)` plugins shown above.
+```ts
+import { createClient } from '@solana/kit';
+import { solanaDevnetRpc } from '@solana/kit-plugin-rpc';
+import { walletSigner } from '@solana/kit-plugin-wallet';
+
+const client = createClient()
+    .use(walletSigner({ chain: 'solana:devnet' }))
+    .use(solanaDevnetRpc());
+
+// Call this from a user action, such as a click on the wallet's name.
+async function connectWallet(name: string) {
+    const wallet = client.wallet.getState().wallets.find(w => w.name === name);
+    if (wallet) await client.wallet.connect(wallet);
+}
+```
+
+Until a wallet is connected, reading `client.payer` or `client.identity` throws. Use `walletPayer(...)` or `walletIdentity(...)` to fill only one of the two roles, for instance when a backend pays the fees.
+
+The plugin works with any UI framework. For React, install `@solana/react` too: `@solana/kit-plugin-wallet/react` exports hooks for the wallet list, the connection and the connected account. See the [plugin's README](https://github.com/anza-xyz/kit-plugins/tree/main/packages/kit-plugin-wallet) for the full API.
 
 ## Generate signers for tests
 
