@@ -33,6 +33,9 @@ type Config = Readonly<{
  * ```
  */
 export async function getTimeoutPromise({ abortSignal: callerAbortSignal, commitment }: Config) {
+    if (callerAbortSignal.aborted) {
+        throw new DOMException(callerAbortSignal.reason, 'AbortError');
+    }
     const abortController = new AbortController();
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {

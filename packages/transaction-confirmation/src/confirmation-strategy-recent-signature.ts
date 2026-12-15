@@ -1,7 +1,7 @@
 import { getSolanaErrorFromTransactionError } from '@solana/errors';
 import { AbortController } from '@solana/event-target-impl';
 import type { Signature } from '@solana/keys';
-import { safeRace } from '@solana/promises';
+import { getAbortablePromise, safeRace } from '@solana/promises';
 import type { GetSignatureStatusesApi, Rpc } from '@solana/rpc';
 import type { RpcSubscriptions, SignatureNotificationsApi } from '@solana/rpc-subscriptions';
 import { type Commitment, commitmentComparator } from '@solana/rpc-types';
@@ -80,50 +80,61 @@ export function createRecentSignatureConfirmationPromiseFactory<
         commitment,
         signature,
     }) {
+        callerAbortSignal.throwIfAborted();
         const abortController = new AbortController();
         function handleAbort() {
-            abortController.abort();
+            abortController.abort(callerAbortSignal.reason);
         }
         callerAbortSignal.addEventListener('abort', handleAbort, { signal: abortController.signal });
-        /**
-         * STEP 1: Set up a subscription for status changes to a signature.
-         */
-        const signatureStatusNotifications = await rpcSubscriptions
-            .signatureNotifications(signature, { commitment })
-            .subscribe({ abortSignal: abortController.signal });
-        const signatureDidCommitPromise = (async () => {
-            for await (const signatureStatusNotification of signatureStatusNotifications) {
-                if (signatureStatusNotification.value.err) {
-                    throw getSolanaErrorFromTransactionError(signatureStatusNotification.value.err);
-                } else {
-                    return;
+        try {
+            /**
+             * STEP 1: Set up a subscription for status changes to a signature.
+             */
+            const signatureStatusNotifications = await rpcSubscriptions
+                .signatureNotifications(signature, { commitment })
+                .subscribe({ abortSignal: abortController.signal });
+            callerAbortSignal.throwIfAborted();
+            const signatureDidCommitPromise = (async () => {
+                for await (const signatureStatusNotification of signatureStatusNotifications) {
+                    callerAbortSignal.throwIfAborted();
+                    if (signatureStatusNotification.value.err) {
+                        throw getSolanaErrorFromTransactionError(signatureStatusNotification.value.err);
+                    } else {
+                        return;
+                    }
                 }
-            }
-        })();
-        /**
-         * STEP 2: Having subscribed for updates, make a one-shot request for the current status.
-         *         This will only yield a result if the signature is still in the status cache.
-         */
-        const signatureStatusLookupPromise = (async () => {
-            const { value: signatureStatusResults } = await rpc
-                .getSignatureStatuses([signature])
-                .send({ abortSignal: abortController.signal });
-            const signatureStatus = signatureStatusResults[0];
-            if (signatureStatus?.err) {
-                throw getSolanaErrorFromTransactionError(signatureStatus.err);
-            } else if (
-                signatureStatus?.confirmationStatus &&
-                commitmentComparator(signatureStatus.confirmationStatus, commitment) >= 0
-            ) {
-                return;
-            } else {
+                callerAbortSignal.throwIfAborted();
                 await new Promise(() => {
                     /* never resolve */
                 });
-            }
-        })();
-        try {
-            return await safeRace([signatureDidCommitPromise, signatureStatusLookupPromise]);
+            })();
+            /**
+             * STEP 2: Having subscribed for updates, make a one-shot request for the current status.
+             *         This will only yield a result if the signature is still in the status cache.
+             */
+            const signatureStatusLookupPromise = (async () => {
+                const { value: signatureStatusResults } = await rpc
+                    .getSignatureStatuses([signature])
+                    .send({ abortSignal: abortController.signal });
+                callerAbortSignal.throwIfAborted();
+                const signatureStatus = signatureStatusResults[0];
+                if (signatureStatus?.err) {
+                    throw getSolanaErrorFromTransactionError(signatureStatus.err);
+                } else if (
+                    signatureStatus?.confirmationStatus &&
+                    commitmentComparator(signatureStatus.confirmationStatus, commitment) >= 0
+                ) {
+                    return;
+                } else {
+                    await new Promise(() => {
+                        /* never resolve */
+                    });
+                }
+            })();
+            return await getAbortablePromise(
+                safeRace([signatureDidCommitPromise, signatureStatusLookupPromise]),
+                callerAbortSignal,
+            );
         } finally {
             abortController.abort();
         }

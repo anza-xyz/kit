@@ -84,7 +84,7 @@ export function createBlockHeightExceedencePromiseFactory<
         callerAbortSignal.throwIfAborted();
         const abortController = new AbortController();
         const handleAbort = () => {
-            abortController.abort();
+            abortController.abort(callerAbortSignal.reason);
         };
         callerAbortSignal.addEventListener('abort', handleAbort, { signal: abortController.signal });
         async function getBlockHeightAndDifferenceBetweenSlotHeightAndBlockHeight() {
@@ -107,6 +107,7 @@ export function createBlockHeightExceedencePromiseFactory<
             if (currentBlockHeight <= lastValidBlockHeight) {
                 let lastKnownDifferenceBetweenSlotHeightAndBlockHeight = differenceBetweenSlotHeightAndBlockHeight;
                 for await (const slotNotification of slotNotifications) {
+                    callerAbortSignal.throwIfAborted();
                     const { slot } = slotNotification;
                     if (slot - lastKnownDifferenceBetweenSlotHeightAndBlockHeight > lastValidBlockHeight) {
                         // Before making a final decision, recheck the actual block height.

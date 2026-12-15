@@ -2,7 +2,7 @@ import type { Address } from '@solana/addresses';
 import { getBase58Decoder, getBase64Encoder } from '@solana/codecs-strings';
 import { SOLANA_ERROR__INVALID_NONCE, SOLANA_ERROR__NONCE_ACCOUNT_NOT_FOUND, SolanaError } from '@solana/errors';
 import { AbortController } from '@solana/event-target-impl';
-import { safeRace } from '@solana/promises';
+import { getAbortablePromise, safeRace } from '@solana/promises';
 import type { GetAccountInfoApi, Rpc } from '@solana/rpc';
 import type { AccountNotificationsApi, RpcSubscriptions } from '@solana/rpc-subscriptions';
 import type { Base64EncodedDataResponse, Commitment } from '@solana/rpc-types';
@@ -90,70 +90,81 @@ export function createNonceInvalidationPromiseFactory<TCluster extends 'devnet' 
         commitment,
         currentNonceValue: expectedNonceValue,
         nonceAccountAddress,
-    }) {
+    }): Promise<never> {
+        callerAbortSignal.throwIfAborted();
         const abortController = new AbortController();
         function handleAbort() {
-            abortController.abort();
+            abortController.abort(callerAbortSignal.reason);
         }
         callerAbortSignal.addEventListener('abort', handleAbort, { signal: abortController.signal });
-        /**
-         * STEP 1: Set up a subscription for nonce account changes.
-         */
-        const accountNotifications = await rpcSubscriptions
-            .accountNotifications(nonceAccountAddress, { commitment, encoding: 'base64' })
-            .subscribe({ abortSignal: abortController.signal });
-        const base58Decoder = getBase58Decoder();
-        const base64Encoder = getBase64Encoder();
-        function getNonceFromAccountData([base64EncodedBytes]: Base64EncodedDataResponse): Nonce {
-            const data = base64Encoder.encode(base64EncodedBytes);
-            const nonceValueBytes = data.slice(NONCE_VALUE_OFFSET, NONCE_VALUE_OFFSET + 32);
-            return base58Decoder.decode(nonceValueBytes) as Nonce;
-        }
-        const nonceAccountDidAdvancePromise = (async () => {
-            for await (const accountNotification of accountNotifications) {
-                const nonceValue = getNonceFromAccountData(accountNotification.value.data);
+        try {
+            /**
+             * STEP 1: Set up a subscription for nonce account changes.
+             */
+            const accountNotifications = await rpcSubscriptions
+                .accountNotifications(nonceAccountAddress, { commitment, encoding: 'base64' })
+                .subscribe({ abortSignal: abortController.signal });
+            callerAbortSignal.throwIfAborted();
+            const base58Decoder = getBase58Decoder();
+            const base64Encoder = getBase64Encoder();
+            function getNonceFromAccountData([base64EncodedBytes]: Base64EncodedDataResponse): Nonce {
+                const data = base64Encoder.encode(base64EncodedBytes);
+                const nonceValueBytes = data.slice(NONCE_VALUE_OFFSET, NONCE_VALUE_OFFSET + 32);
+                return base58Decoder.decode(nonceValueBytes) as Nonce;
+            }
+            const nonceAccountDidAdvancePromise = (async (): Promise<never> => {
+                for await (const accountNotification of accountNotifications) {
+                    callerAbortSignal.throwIfAborted();
+                    const nonceValue = getNonceFromAccountData(accountNotification.value.data);
+                    if (nonceValue !== expectedNonceValue) {
+                        throw new SolanaError(SOLANA_ERROR__INVALID_NONCE, {
+                            actualNonceValue: nonceValue,
+                            expectedNonceValue,
+                        });
+                    }
+                }
+                callerAbortSignal.throwIfAborted();
+                return await new Promise<never>(() => {
+                    /* never resolve */
+                });
+            })();
+            /**
+             * STEP 2: Having subscribed for updates, make a one-shot request for the current nonce
+             *         value to check if it has already been advanced.
+             */
+            const nonceIsAlreadyInvalidPromise = (async (): Promise<never> => {
+                const { value: nonceAccount } = await rpc
+                    .getAccountInfo(nonceAccountAddress, {
+                        commitment,
+                        dataSlice: { length: 32, offset: NONCE_VALUE_OFFSET },
+                        encoding: 'base58',
+                    })
+                    .send({ abortSignal: abortController.signal });
+                callerAbortSignal.throwIfAborted();
+                if (!nonceAccount) {
+                    throw new SolanaError(SOLANA_ERROR__NONCE_ACCOUNT_NOT_FOUND, {
+                        nonceAccountAddress,
+                    });
+                }
+                const nonceValue =
+                    // This works because we asked for the exact slice of data representing the nonce
+                    // value, and furthermore asked for it in `base58` encoding.
+                    nonceAccount.data[0] as unknown as Nonce;
                 if (nonceValue !== expectedNonceValue) {
                     throw new SolanaError(SOLANA_ERROR__INVALID_NONCE, {
                         actualNonceValue: nonceValue,
                         expectedNonceValue,
                     });
+                } else {
+                    return await new Promise<never>(() => {
+                        /* never resolve */
+                    });
                 }
-            }
-        })();
-        /**
-         * STEP 2: Having subscribed for updates, make a one-shot request for the current nonce
-         *         value to check if it has already been advanced.
-         */
-        const nonceIsAlreadyInvalidPromise = (async () => {
-            const { value: nonceAccount } = await rpc
-                .getAccountInfo(nonceAccountAddress, {
-                    commitment,
-                    dataSlice: { length: 32, offset: NONCE_VALUE_OFFSET },
-                    encoding: 'base58',
-                })
-                .send({ abortSignal: abortController.signal });
-            if (!nonceAccount) {
-                throw new SolanaError(SOLANA_ERROR__NONCE_ACCOUNT_NOT_FOUND, {
-                    nonceAccountAddress,
-                });
-            }
-            const nonceValue =
-                // This works because we asked for the exact slice of data representing the nonce
-                // value, and furthermore asked for it in `base58` encoding.
-                nonceAccount.data[0] as unknown as Nonce;
-            if (nonceValue !== expectedNonceValue) {
-                throw new SolanaError(SOLANA_ERROR__INVALID_NONCE, {
-                    actualNonceValue: nonceValue,
-                    expectedNonceValue,
-                });
-            } else {
-                await new Promise(() => {
-                    /* never resolve */
-                });
-            }
-        })();
-        try {
-            return await safeRace([nonceAccountDidAdvancePromise, nonceIsAlreadyInvalidPromise]);
+            })();
+            return await getAbortablePromise(
+                safeRace([nonceAccountDidAdvancePromise, nonceIsAlreadyInvalidPromise]),
+                callerAbortSignal,
+            );
         } finally {
             abortController.abort();
         }
