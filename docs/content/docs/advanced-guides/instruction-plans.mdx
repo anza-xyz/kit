@@ -194,6 +194,8 @@ type MessagePacker = {
 
 Most of your custom logic will live in the `packMessageToCapacity` function whose purpose is to pack the provided message with as many instruction datas as possible or throw when it isn't achievable. The `done` function lets us know if there is any instruction data left to pack. See [`MessagePacker`](/api/type-aliases/MessagePacker) for more information.
 
+The parent plan determines whether the order of the packed instructions matters. Inside a sequential plan, they are packed in order, so an instruction is never placed in an earlier transaction than the one before it. If they can be executed in any order, such as `write` instructions with explicit offsets, wrap the message packer in a parallel plan to let the planner use any space left in earlier transactions.
+
 ### Combining plans
 
 It is worth noting that more complex operations can be created by combining plans together. For instance, the following plan will:

@@ -1874,6 +1874,209 @@ describe('createTransactionPlanner', () => {
         });
 
         /**
+         *  [MessagePacker] ───────────▶ [Seq]
+         *   ├── I1: 50%                  ├── [Tx: I1]
+         *   ├── I2: 80%                  ├── [Tx: I2]
+         *   └── I3: 25%                  └── [Tx: I3]
+         */
+        it('keeps message packer instructions in order when packing them from scratch', async () => {
+            expect.assertions(1);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction, singleTransactionPlan, txPercent } = getHelpers(createTransactionMessage);
+            const planner = createTransactionPlanner({ createTransactionMessage });
+
+            const instruction1 = instruction('I1', txPercent(50));
+            const instruction2 = instruction('I2', txPercent(80));
+            const instruction3 = instruction('I3', txPercent(25));
+            const messagePacker = getMessagePackerInstructionPlanFromInstructions([
+                instruction1,
+                instruction2,
+                instruction3,
+            ]);
+
+            await expect(planner(messagePacker)).resolves.toEqual(
+                sequentialTransactionPlan([
+                    singleTransactionPlan([instruction1]),
+                    singleTransactionPlan([instruction2]),
+                    singleTransactionPlan([instruction3]),
+                ]),
+            );
+        });
+
+        /**
+         *  [Seq] ─────────────────────▶ [Seq]
+         *   │                            │
+         *   ├── [A: 20%]                 ├── [Tx: A + I1]
+         *   └── [MessagePacker]          ├── [Tx: I2]
+         *        ├── I1: 50%             └── [Tx: I3]
+         *        ├── I2: 80%
+         *        └── I3: 25%
+         *
+         * I3 would fit in the first transaction, but placing it there would execute it before I2.
+         */
+        it('does not move message packer instructions into earlier sequential candidates', async () => {
+            expect.assertions(1);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction, singleTransactionPlan, txPercent } = getHelpers(createTransactionMessage);
+            const planner = createTransactionPlanner({ createTransactionMessage });
+
+            const instructionA = instruction('A', txPercent(20));
+            const instruction1 = instruction('I1', txPercent(50));
+            const instruction2 = instruction('I2', txPercent(80));
+            const instruction3 = instruction('I3', txPercent(25));
+            const messagePacker = getMessagePackerInstructionPlanFromInstructions([
+                instruction1,
+                instruction2,
+                instruction3,
+            ]);
+
+            await expect(
+                planner(sequentialInstructionPlan([singleInstructionPlan(instructionA), messagePacker])),
+            ).resolves.toEqual(
+                sequentialTransactionPlan([
+                    singleTransactionPlan([instructionA, instruction1]),
+                    singleTransactionPlan([instruction2]),
+                    singleTransactionPlan([instruction3]),
+                ]),
+            );
+        });
+
+        /**
+         *  [Par] ─────────────────────▶ [Par]
+         *   │                            │
+         *   ├── [X: 50%]                 ├── [Tx: X]
+         *   └── [Seq]                    └── [Seq]
+         *        ├── [A: 20%]                 ├── [Tx: A + I1]
+         *        └── [MessagePacker]          ├── [Tx: I2]
+         *             ├── I1: 50%             └── [Tx: I3]
+         *             ├── I2: 80%
+         *             └── I3: 25%
+         */
+        it('does not move message packer instructions into earlier sequential candidates inside a parallel plan', async () => {
+            expect.assertions(1);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction, singleTransactionPlan, txPercent } = getHelpers(createTransactionMessage);
+            const planner = createTransactionPlanner({ createTransactionMessage });
+
+            const instructionX = instruction('X', txPercent(50));
+            const instructionA = instruction('A', txPercent(20));
+            const instruction1 = instruction('I1', txPercent(50));
+            const instruction2 = instruction('I2', txPercent(80));
+            const instruction3 = instruction('I3', txPercent(25));
+            const messagePacker = getMessagePackerInstructionPlanFromInstructions([
+                instruction1,
+                instruction2,
+                instruction3,
+            ]);
+
+            await expect(
+                planner(
+                    parallelInstructionPlan([
+                        singleInstructionPlan(instructionX),
+                        sequentialInstructionPlan([singleInstructionPlan(instructionA), messagePacker]),
+                    ]),
+                ),
+            ).resolves.toEqual(
+                parallelTransactionPlan([
+                    singleTransactionPlan([instructionX]),
+                    sequentialTransactionPlan([
+                        singleTransactionPlan([instructionA, instruction1]),
+                        singleTransactionPlan([instruction2]),
+                        singleTransactionPlan([instruction3]),
+                    ]),
+                ]),
+            );
+        });
+
+        /**
+         *  [Seq] ─────────────────────────▶ [Seq]
+         *   │                                │
+         *   ├── [Seq]                        ├── [Tx: A + I1]
+         *   │    ├── [A: 20%]                ├── [Tx: I2]
+         *   │    └── [MessagePacker]         └── [Tx: I3 + C]
+         *   │         ├── I1: 50%
+         *   │         ├── I2: 80%
+         *   │         └── I3: 25%
+         *   └── [C: 50%]
+         */
+        it('lets subsequent plans fill gaps in the last transaction of an ordered message packer', async () => {
+            expect.assertions(1);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction, singleTransactionPlan, txPercent } = getHelpers(createTransactionMessage);
+            const planner = createTransactionPlanner({ createTransactionMessage });
+
+            const instructionA = instruction('A', txPercent(20));
+            const instruction1 = instruction('I1', txPercent(50));
+            const instruction2 = instruction('I2', txPercent(80));
+            const instruction3 = instruction('I3', txPercent(25));
+            const instructionC = instruction('C', txPercent(50));
+            const messagePacker = getMessagePackerInstructionPlanFromInstructions([
+                instruction1,
+                instruction2,
+                instruction3,
+            ]);
+
+            await expect(
+                planner(
+                    sequentialInstructionPlan([
+                        sequentialInstructionPlan([singleInstructionPlan(instructionA), messagePacker]),
+                        singleInstructionPlan(instructionC),
+                    ]),
+                ),
+            ).resolves.toEqual(
+                sequentialTransactionPlan([
+                    singleTransactionPlan([instructionA, instruction1]),
+                    singleTransactionPlan([instruction2]),
+                    singleTransactionPlan([instruction3, instructionC]),
+                ]),
+            );
+        });
+
+        /**
+         *  [Seq] ─────────────────────▶ [Seq]
+         *   │                            │
+         *   ├── [A: 20%]                 ├── [Tx: A + I1 + I3]
+         *   └── [Par]                    └── [Tx: I2]
+         *        └── [MessagePacker]
+         *             ├── I1: 50%
+         *             ├── I2: 80%
+         *             └── I3: 25%
+         *
+         * Wrapping the message packer in a parallel plan signals that its instructions may run in
+         * any order, so I3 can fill the gap left in the first transaction.
+         */
+        it('lets parallel message packer instructions fill gaps in earlier sequential candidates', async () => {
+            expect.assertions(1);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction, singleTransactionPlan, txPercent } = getHelpers(createTransactionMessage);
+            const planner = createTransactionPlanner({ createTransactionMessage });
+
+            const instructionA = instruction('A', txPercent(20));
+            const instruction1 = instruction('I1', txPercent(50));
+            const instruction2 = instruction('I2', txPercent(80));
+            const instruction3 = instruction('I3', txPercent(25));
+            const messagePacker = getMessagePackerInstructionPlanFromInstructions([
+                instruction1,
+                instruction2,
+                instruction3,
+            ]);
+
+            await expect(
+                planner(
+                    sequentialInstructionPlan([
+                        singleInstructionPlan(instructionA),
+                        parallelInstructionPlan([messagePacker]),
+                    ]),
+                ),
+            ).resolves.toEqual(
+                sequentialTransactionPlan([
+                    singleTransactionPlan([instructionA, instruction1, instruction3]),
+                    singleTransactionPlan([instruction2]),
+                ]),
+            );
+        });
+
+        /**
          *  [Par] ─────────────────────────▶ [Tx: A + B(1, 50%) + C]
          *   │
          *   ├── [A: 25%]

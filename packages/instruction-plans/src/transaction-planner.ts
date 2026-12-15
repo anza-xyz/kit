@@ -321,6 +321,9 @@ async function traverseMessagePacker(
             const message = await createNewMessage(context, packMessageToCapacity);
             const newPlan: MutableSingleTransactionPlan = { kind: 'single', message, planType: 'transactionPlan' };
             transactionPlans.push(newPlan);
+            if (context.parent?.kind !== 'parallel') {
+                candidates.splice(0, candidates.length, newPlan);
+            }
         }
     }
 
