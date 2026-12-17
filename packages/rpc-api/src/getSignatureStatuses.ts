@@ -1,5 +1,6 @@
 import type { Signature } from '@solana/keys';
 import type { Commitment, Slot, SolanaRpcResponse, TransactionError } from '@solana/rpc-types';
+import type { TransactionId } from '@solana/transactions';
 
 /** @deprecated */
 type TransactionStatusOk = Readonly<{
@@ -45,10 +46,10 @@ export type GetSignatureStatusesApi = {
      */
     getSignatureStatuses(
         /**
-         * An array of transaction signatures to confirm, as base-58 encoded strings (up to a
-         * maximum of 256)
+         * An array of transaction signatures to confirm, as base-58 encoded strings, or
+         * {@link TransactionId}s of v2 transactions (up to a maximum of 256)
          */
-        signatures: readonly Signature[],
+        signatures: readonly (Signature | TransactionId)[],
         config?: Readonly<{
             /**
              * Look up statuses as of the highest slot that has reached this level of commitment.

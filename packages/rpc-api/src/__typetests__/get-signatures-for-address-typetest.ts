@@ -2,6 +2,7 @@ import type { Address } from '@solana/addresses';
 import type { Signature } from '@solana/keys';
 import type { PendingRpcRequest, Rpc } from '@solana/rpc-spec';
 import type { Commitment, Slot, TransactionError, UnixTimestamp } from '@solana/rpc-types';
+import type { TransactionId } from '@solana/transactions';
 
 import type { GetSignaturesForAddressApi } from '../getSignaturesForAddress';
 
@@ -21,7 +22,7 @@ type GetSignaturesForAddressElement = Awaited<
     // It exposes the documented core fields on each element
     {
         const element = null as unknown as GetSignaturesForAddressElement;
-        element.signature satisfies Signature;
+        element.signature satisfies Signature | TransactionId;
         element.slot satisfies Slot;
         element.blockTime satisfies UnixTimestamp | null;
         element.confirmationStatus satisfies Commitment | null;

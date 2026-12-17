@@ -162,7 +162,7 @@ log.info(
  * STEP 3: SEND AND CONFIRM THE TRANSACTION
  * A v2 transaction isn't identified by its fee payer's signature, which might not be a 64-byte
  * Ed25519 signature at all. `getSignatureFromTransaction` returns the ID that the RPC uses for v2
- * transactions instead: a hash of the message.
+ * transactions instead: a hash of the message, as 64 hex characters.
  */
 const transactionId = getSignatureFromTransaction(signedTransaction);
 log.info({ transactionId }, '[step 3] Sending the transaction');

@@ -129,6 +129,32 @@ describe('v2 transactions', () => {
         await expectTransactionInHistory(getSignatureFromTransaction(transaction), transaction);
     });
 
+    describe('transaction IDs', () => {
+        it('identifies a v2 transaction by the ID that the RPC returns for it', async () => {
+            expect.assertions(6);
+            const feePayer = await generateMlDsa44Signer();
+            const recipient = await generateAddress();
+            await fund(feePayer.address);
+
+            const message = await createV2TransactionMessage(feePayer, [
+                getTransferSolInstruction(feePayer.address, recipient, 10_000_000n),
+            ]);
+            const transaction = await signTransactionMessageWithSigners(message);
+            assertIsTransactionWithBlockhashLifetime(transaction);
+            const transactionId = getSignatureFromTransaction(transaction);
+
+            await expect(
+                rpc.sendTransaction(getBase64EncodedWireTransaction(transaction), { encoding: 'base64' }).send(),
+            ).resolves.toBe(transactionId);
+            // The validator drops the resent duplicate, so this only waits for the confirmation.
+            await sendAndConfirmTransaction(transaction, { commitment: 'confirmed', skipPreflight: true });
+
+            const history = await rpc.getSignaturesForAddress(recipient, { commitment: 'confirmed' }).send();
+            expect(history.map(({ signature }) => signature)).toStrictEqual([transactionId]);
+            await expectTransactionInHistory(transactionId, transaction);
+        });
+    });
+
     describe('signature verification', () => {
         let feePayer: MlDsa44Signer;
         let recipient: Address;

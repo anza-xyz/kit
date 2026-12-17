@@ -7,6 +7,7 @@ import type {
     UnixTimestamp,
 } from '@solana/rpc-types';
 import type { TransactionVersion } from '@solana/transaction-messages';
+import type { TransactionId } from '@solana/transactions';
 
 import type {
     TransactionAddressTableLookups,
@@ -146,7 +147,7 @@ export type GetTransactionApi = {
      *
      * @param signature A 64 byte Ed25519 signature, encoded as a base-58 string, that uniquely
      * identifies a transaction by virtue of being the first or only signature in its list of
-     * signatures.
+     * signatures, or the {@link TransactionId} of a v2 transaction.
      *
      * Materializes the transaction as structured {@link TransactionJson} which the server will
      * attempt to further process using account parsers and parsers specific to the transaction
@@ -158,7 +159,7 @@ export type GetTransactionApi = {
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
     getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
-        signature: Signature,
+        signature: Signature | TransactionId,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
                 encoding: 'jsonParsed';
@@ -169,7 +170,7 @@ export type GetTransactionApi = {
      *
      * @param signature A 64 byte Ed25519 signature, encoded as a base-58 string, that uniquely
      * identifies a transaction by virtue of being the first or only signature in its list of
-     * signatures.
+     * signatures, or the {@link TransactionId} of a v2 transaction.
      *
      * Materializes the transaction as a tuple whose first element is the bytes of the wire
      * transaction as a base64-encoded string.
@@ -178,7 +179,7 @@ export type GetTransactionApi = {
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
     getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
-        signature: Signature,
+        signature: Signature | TransactionId,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
                 encoding: 'base64';
@@ -189,7 +190,7 @@ export type GetTransactionApi = {
      *
      * @param signature A 64 byte Ed25519 signature, encoded as a base-58 string, that uniquely
      * identifies a transaction by virtue of being the first or only signature in its list of
-     * signatures.
+     * signatures, or the {@link TransactionId} of a v2 transaction.
      *
      * Materializes the transaction as a tuple whose first element is the bytes of the wire
      * transaction as a base58-encoded string.
@@ -198,7 +199,7 @@ export type GetTransactionApi = {
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
     getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
-        signature: Signature,
+        signature: Signature | TransactionId,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
                 encoding: 'base58';
@@ -209,7 +210,7 @@ export type GetTransactionApi = {
      *
      * @param signature A 64 byte Ed25519 signature, encoded as a base-58 string, that uniquely
      * identifies a transaction by virtue of being the first or only signature in its list of
-     * signatures.
+     * signatures, or the {@link TransactionId} of a v2 transaction.
      *
      * Materializes the transaction as structured {@link TransactionJson}.
      *
@@ -217,7 +218,7 @@ export type GetTransactionApi = {
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
     getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
-        signature: Signature,
+        signature: Signature | TransactionId,
         config?: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
                 encoding?: 'json';

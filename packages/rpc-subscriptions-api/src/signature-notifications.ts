@@ -1,5 +1,6 @@
 import type { Signature } from '@solana/keys';
 import type { Commitment, SolanaRpcResponse, TransactionError } from '@solana/rpc-types';
+import type { TransactionId } from '@solana/transactions';
 
 type SignatureNotificationsApiNotificationReceived = SolanaRpcResponse<Readonly<'receivedSignature'>>;
 
@@ -40,12 +41,13 @@ export type SignatureNotificationsApi = {
      * {@link GetSignatureStatusesApi.getSignatureStatuses | getSignatureStatuses} method of the RPC
      * API.
      *
-     * @param signature Transaction signature as base-58 encoded string
+     * @param signature Transaction signature as base-58 encoded string, or the
+     * {@link TransactionId} of a v2 transaction
      *
      * @see https://solana.com/docs/rpc/websocket/signaturesubscribe
      */
     signatureNotifications(
-        signature: Signature,
+        signature: Signature | TransactionId,
         config: Readonly<{
             enableReceivedNotification: true;
         }> &
@@ -60,12 +62,13 @@ export type SignatureNotificationsApi = {
      * {@link GetSignatureStatusesApi.getSignatureStatuses | getSignatureStatuses} method of the RPC
      * API.
      *
-     * @param signature Transaction signature as base-58 encoded string
+     * @param signature Transaction signature as base-58 encoded string, or the
+     * {@link TransactionId} of a v2 transaction
      *
      * @see https://solana.com/docs/rpc/websocket/signaturesubscribe
      */
     signatureNotifications(
-        signature: Signature,
+        signature: Signature | TransactionId,
         config?: Readonly<{
             enableReceivedNotification?: false;
         }> &
@@ -84,12 +87,13 @@ export type SignatureNotificationsApi = {
      * {@link GetSignatureStatusesApi.getSignatureStatuses | getSignatureStatuses} method of the RPC
      * API.
      *
-     * @param signature Transaction signature as base-58 encoded string
+     * @param signature Transaction signature as base-58 encoded string, or the
+     * {@link TransactionId} of a v2 transaction
      *
      * @see https://solana.com/docs/rpc/websocket/signaturesubscribe
      */
     signatureNotifications(
-        signature: Signature,
+        signature: Signature | TransactionId,
         config?: SignatureNotificationsApiConfigBase,
     ): SignatureNotificationsApiNotificationProcessed | SignatureNotificationsApiNotificationReceived;
 };

@@ -1,6 +1,6 @@
 import type { Signature } from '@solana/keys';
 import type { Commitment, Slot } from '@solana/rpc-types';
-import type { Base64EncodedWireTransaction } from '@solana/transactions';
+import type { Base64EncodedWireTransaction, TransactionId } from '@solana/transactions';
 
 type SendTransactionConfig = Readonly<{
     /**
@@ -30,7 +30,8 @@ type SendTransactionConfig = Readonly<{
     skipPreflight?: boolean;
 }>;
 
-type SendTransactionResponse = Signature;
+/** The transaction's signature, or its {@link TransactionId} if it is a v2 transaction. */
+type SendTransactionResponse = Signature | TransactionId;
 
 export type SendTransactionApi = {
     /** @deprecated Set `encoding` to `'base64'` when calling this method */

@@ -3,6 +3,7 @@ import type { Address } from '@solana/addresses';
 import type { Signature } from '@solana/keys';
 import type { PendingRpcSubscriptionsRequest, RpcSubscriptions } from '@solana/rpc-subscriptions-spec';
 import type { SolanaRpcResponse, TransactionError } from '@solana/rpc-types';
+import type { TransactionId } from '@solana/transactions';
 
 import type { LogsNotificationsApi } from '../logs-notifications';
 
@@ -12,7 +13,7 @@ type TNotification = SolanaRpcResponse<
     Readonly<{
         err: TransactionError | null;
         logs: readonly string[] | null;
-        signature: Signature;
+        signature: Signature | TransactionId;
     }>
 >;
 rpcSubscriptions.logsNotifications('all') satisfies PendingRpcSubscriptionsRequest<TNotification>;

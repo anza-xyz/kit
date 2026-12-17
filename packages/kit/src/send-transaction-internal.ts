@@ -10,6 +10,7 @@ import {
     getBase64EncodedWireTransaction,
     SendableTransaction,
     Transaction,
+    TransactionId,
     TransactionWithDurableNonceLifetime,
 } from '@solana/transactions';
 
@@ -77,7 +78,7 @@ export async function sendTransaction_INTERNAL_ONLY_DO_NOT_EXPORT({
     rpc,
     transaction,
     ...sendTransactionConfig
-}: SendTransactionBaseConfig): Promise<Signature> {
+}: SendTransactionBaseConfig): Promise<Signature | TransactionId> {
     const base64EncodedWireTransaction = getBase64EncodedWireTransaction(transaction);
     return await rpc
         .sendTransaction(base64EncodedWireTransaction, {
@@ -94,7 +95,7 @@ export async function sendAndConfirmDurableNonceTransaction_INTERNAL_ONLY_DO_NOT
     rpc,
     transaction,
     ...sendTransactionConfig
-}: SendAndConfirmDurableNonceTransactionConfig): Promise<Signature> {
+}: SendAndConfirmDurableNonceTransactionConfig): Promise<Signature | TransactionId> {
     const transactionSignature = await sendTransaction_INTERNAL_ONLY_DO_NOT_EXPORT({
         ...sendTransactionConfig,
         abortSignal,
@@ -117,7 +118,7 @@ export async function sendAndConfirmTransactionWithBlockhashLifetime_INTERNAL_ON
     rpc,
     transaction,
     ...sendTransactionConfig
-}: SendAndConfirmTransactionWithBlockhashLifetimeConfig): Promise<Signature> {
+}: SendAndConfirmTransactionWithBlockhashLifetimeConfig): Promise<Signature | TransactionId> {
     const transactionSignature = await sendTransaction_INTERNAL_ONLY_DO_NOT_EXPORT({
         ...sendTransactionConfig,
         abortSignal,
