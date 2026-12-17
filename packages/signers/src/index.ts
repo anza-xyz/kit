@@ -65,6 +65,8 @@
  * - The {@link NoopSigner} which does not sign anything and is mostly useful for testing purposes
  *   or for indicating that an account will be signed in a different environment (e.g. sending a
  *   transaction to your server so it can sign it).
+ * - The {@link TypedSigner} which signs v2 transactions with a signature scheme other than Ed25519,
+ *   such as ML-DSA-44, using a signing function you provide.
  *
  * Additionally, this package allows {@link TransactionSigner | TransactionSigners} to be stored
  * inside the account meta of an instruction. This allows us to create instructions by passing
@@ -93,5 +95,6 @@ export * from './transaction-partial-signer';
 export * from './transaction-sending-signer';
 export * from './transaction-signer';
 export * from './transaction-with-single-sending-signer';
+export * from './typed-signer';
 export * from './types';
 export * from './write-keypair-signer';

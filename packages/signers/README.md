@@ -451,6 +451,44 @@ const [myMessageSignatures] = await myNoopSigner.signMessages([myMessage]); // <
 const [myTransactionSignatures] = await myNoopSigner.signTransactions([myTransaction]); // <- Empty signature dictionary.
 ```
 
+## Creating typed signers (experimental)
+
+v2 transactions ([SIMD-0759](https://github.com/solana-foundation/solana-improvement-documents/pull/759)) can be signed with signature schemes other than Ed25519, such as the post-quantum ML-DSA-44. A typed signer's address is derived from its scheme and public key, and its signatures are stored in the transaction as typed signatures that also carry its public key.
+
+Kit doesn't implement these signature schemes itself, so you bring your own signing function.
+
+### Types
+
+#### `TypedSigner<TAddress>`
+
+A `TransactionPartialSigner` for a typed signer, which also exposes its `scheme`, `publicKey` and the `bump` used to derive its address. It can only sign v2 transactions.
+
+### Functions
+
+#### `createTypedSigner()`
+
+Creates a `TypedSigner` from a signature scheme, a public key and a function that signs message bytes with the matching private key. Here's an ML-DSA-44 signer using [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) paying for a v2 transaction.
+
+```ts
+import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
+import { createTypedSigner } from '@solana/signers';
+import { ML_DSA_44_SIGNATURE_SCHEME } from '@solana/transactions';
+
+const { publicKey, secretKey } = ml_dsa44.keygen();
+const myTypedSigner = await createTypedSigner({
+    publicKey,
+    scheme: ML_DSA_44_SIGNATURE_SCHEME,
+    sign: message => ml_dsa44.sign(message, secretKey),
+});
+
+const myTransactionMessage = pipe(
+    createTransactionMessage({ version: 2 }),
+    m => setTransactionMessageFeePayerSigner(myTypedSigner, m),
+    // Add a lifetime, config and instructions.
+);
+const myTransaction = await signTransactionMessageWithSigners(myTransactionMessage);
+```
+
 ## Storing transaction signers inside instruction account metas
 
 This package defines an alternative definition for account metas that allows us to store `TransactionSigners` inside them. This means each instruction can keep track of its own set of signers and, by extension, so can transactions.
