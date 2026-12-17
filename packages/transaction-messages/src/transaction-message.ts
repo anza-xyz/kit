@@ -10,7 +10,7 @@ type BaseTransactionMessage<
     version: TVersion;
 }>;
 
-export const MAX_SUPPORTED_TRANSACTION_VERSION = 1;
+export const MAX_SUPPORTED_TRANSACTION_VERSION = 2;
 
 type InstructionWithoutLookupTables<TProgramAddress extends string = string> = Instruction<
     TProgramAddress,
@@ -23,5 +23,18 @@ type V1TransactionMessage = BaseTransactionMessage<1, InstructionWithoutLookupTa
         /** A set of optional configuration values for the transaction */
         config?: V1TransactionConfig;
     }>;
-export type TransactionMessage = LegacyTransactionMessage | V0TransactionMessage | V1TransactionMessage;
-export type TransactionVersion = 'legacy' | 0 | 1;
+/**
+ * A v2 transaction message (SIMD-0759). Its message format is identical to that of a v1 message;
+ * v2 transactions differ from v1 only in how their signatures are encoded on the wire.
+ */
+type V2TransactionMessage = BaseTransactionMessage<2, InstructionWithoutLookupTables> &
+    Readonly<{
+        /** A set of optional configuration values for the transaction */
+        config?: V1TransactionConfig;
+    }>;
+export type TransactionMessage =
+    | LegacyTransactionMessage
+    | V0TransactionMessage
+    | V1TransactionMessage
+    | V2TransactionMessage;
+export type TransactionVersion = 'legacy' | 0 | 1 | 2;

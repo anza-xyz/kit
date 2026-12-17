@@ -9,7 +9,11 @@ import {
     LegacyCompiledTransactionMessage,
 } from './legacy/message';
 import { compileTransactionMessage as compileV0TransactionMessage, V0CompiledTransactionMessage } from './v0/message';
-import { compileTransactionMessage as compileV1TransactionMessage, V1CompiledTransactionMessage } from './v1/message';
+import {
+    compileTransactionMessage as compileV1TransactionMessage,
+    V1CompiledTransactionMessage,
+    V2CompiledTransactionMessage,
+} from './v1/message';
 
 /**
  * A transaction message in a form suitable for encoding for execution on the network.
@@ -21,9 +25,15 @@ import { compileTransactionMessage as compileV1TransactionMessage, V1CompiledTra
 export type CompiledTransactionMessage =
     | LegacyCompiledTransactionMessage
     | V0CompiledTransactionMessage
-    | V1CompiledTransactionMessage;
+    | V1CompiledTransactionMessage
+    | V2CompiledTransactionMessage;
 
-export type { LegacyCompiledTransactionMessage, V0CompiledTransactionMessage, V1CompiledTransactionMessage };
+export type {
+    LegacyCompiledTransactionMessage,
+    V0CompiledTransactionMessage,
+    V1CompiledTransactionMessage,
+    V2CompiledTransactionMessage,
+};
 
 export type CompiledTransactionMessageWithLifetime = Readonly<{
     /**
@@ -63,6 +73,11 @@ export function compileTransactionMessage<
     transactionMessage: TTransactionMessage,
 ): ForwardTransactionMessageLifetime<V1CompiledTransactionMessage, TTransactionMessage>;
 export function compileTransactionMessage<
+    TTransactionMessage extends TransactionMessage & TransactionMessageWithFeePayer & { version: 2 },
+>(
+    transactionMessage: TTransactionMessage,
+): ForwardTransactionMessageLifetime<V2CompiledTransactionMessage, TTransactionMessage>;
+export function compileTransactionMessage<
     TTransactionMessage extends TransactionMessage & TransactionMessageWithFeePayer,
 >(
     transactionMessage: TTransactionMessage,
@@ -79,7 +94,7 @@ export function compileTransactionMessage<
         return compileLegacyTransactionMessage(transactionMessage) as ReturnType;
     } else if (version === 0) {
         return compileV0TransactionMessage(transactionMessage) as ReturnType;
-    } else if (version === 1) {
+    } else if (version === 1 || version === 2) {
         return compileV1TransactionMessage(transactionMessage) as ReturnType;
     } else {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {

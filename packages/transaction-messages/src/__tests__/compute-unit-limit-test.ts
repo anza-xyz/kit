@@ -15,8 +15,8 @@ const COMPUTE_UNIT_LIMIT_A = 200_000;
 const COMPUTE_UNIT_LIMIT_B = 400_000;
 
 describe('setTransactionMessageComputeUnitLimit', () => {
-    describe('given a v1 transaction', () => {
-        const baseTx: TransactionMessage & { version: 1 } = { instructions: [], version: 1 };
+    describe.each([1, 2] as const)('given a v%s transaction', version => {
+        const baseTx: TransactionMessage & { version: 1 | 2 } = { instructions: [], version };
 
         it('sets the compute unit limit on the transaction', () => {
             const txWithLimit = setTransactionMessageComputeUnitLimit(COMPUTE_UNIT_LIMIT_A, baseTx);
@@ -176,17 +176,17 @@ describe('setTransactionMessageComputeUnitLimit', () => {
 });
 
 describe('getTransactionMessageComputeUnitLimit', () => {
-    describe('given a v1 transaction', () => {
+    describe.each([1, 2] as const)('given a v%s transaction', version => {
         it('returns undefined without config', () => {
-            const tx: TransactionMessage = { instructions: [], version: 1 };
+            const tx: TransactionMessage = { instructions: [], version };
             expect(getTransactionMessageComputeUnitLimit(tx)).toBeUndefined();
         });
 
         it('returns the value from config', () => {
-            const tx: TransactionMessage & { version: 1 } = {
+            const tx: TransactionMessage & { version: 1 | 2 } = {
                 config: { computeUnitLimit: COMPUTE_UNIT_LIMIT_A },
                 instructions: [],
-                version: 1,
+                version,
             };
             expect(getTransactionMessageComputeUnitLimit(tx)).toBe(COMPUTE_UNIT_LIMIT_A);
         });
@@ -221,41 +221,43 @@ describe('setTransactionMessageComputeUnitLimit validation', () => {
         });
     }
 
-    describe.each([{ version: 'legacy' as const }, { version: 0 as const }, { version: 1 as const }])(
-        'given a $version transaction',
-        ({ version }) => {
-            const baseTx = { instructions: [], version } as TransactionMessage;
+    describe.each([
+        { version: 'legacy' as const },
+        { version: 0 as const },
+        { version: 1 as const },
+        { version: 2 as const },
+    ])('given a $version transaction', ({ version }) => {
+        const baseTx = { instructions: [], version } as TransactionMessage;
 
-            it('throws when the compute unit limit exceeds the maximum', () => {
-                expect(() => setTransactionMessageComputeUnitLimit(MAX_COMPUTE_UNIT_LIMIT + 1, baseTx)).toThrow(
-                    expectOutOfRange(MAX_COMPUTE_UNIT_LIMIT + 1),
-                );
-            });
-
-            it('throws when the compute unit limit is negative', () => {
-                expect(() => setTransactionMessageComputeUnitLimit(-1, baseTx)).toThrow(expectOutOfRange(-1));
-            });
-
-            it('accepts the maximum compute unit limit', () => {
-                expect(() => setTransactionMessageComputeUnitLimit(MAX_COMPUTE_UNIT_LIMIT, baseTx)).not.toThrow();
-            });
-
-            it.each([NaN, Infinity, -Infinity, 1.5, 200_000.7])(
-                'throws when the compute unit limit is %p',
-                (computeUnitLimit: number) => {
-                    expect(() => setTransactionMessageComputeUnitLimit(computeUnitLimit, baseTx)).toThrow(
-                        expectOutOfRange(computeUnitLimit),
-                    );
-                },
+        it('throws when the compute unit limit exceeds the maximum', () => {
+            expect(() => setTransactionMessageComputeUnitLimit(MAX_COMPUTE_UNIT_LIMIT + 1, baseTx)).toThrow(
+                expectOutOfRange(MAX_COMPUTE_UNIT_LIMIT + 1),
             );
+        });
 
-            it('accepts a zero compute unit limit', () => {
-                expect(() => setTransactionMessageComputeUnitLimit(0, baseTx)).not.toThrow();
-            });
+        it('throws when the compute unit limit is negative', () => {
+            expect(() => setTransactionMessageComputeUnitLimit(-1, baseTx)).toThrow(expectOutOfRange(-1));
+        });
 
-            it('does not throw when clearing the compute unit limit', () => {
-                expect(() => setTransactionMessageComputeUnitLimit(undefined, baseTx)).not.toThrow();
-            });
-        },
-    );
+        it('accepts the maximum compute unit limit', () => {
+            expect(() => setTransactionMessageComputeUnitLimit(MAX_COMPUTE_UNIT_LIMIT, baseTx)).not.toThrow();
+        });
+
+        it.each([NaN, Infinity, -Infinity, 1.5, 200_000.7])(
+            'throws when the compute unit limit is %p',
+            (computeUnitLimit: number) => {
+                expect(() => setTransactionMessageComputeUnitLimit(computeUnitLimit, baseTx)).toThrow(
+                    expectOutOfRange(computeUnitLimit),
+                );
+            },
+        );
+
+        it('accepts a zero compute unit limit', () => {
+            expect(() => setTransactionMessageComputeUnitLimit(0, baseTx)).not.toThrow();
+        });
+
+        it('does not throw when clearing the compute unit limit', () => {
+            expect(() => setTransactionMessageComputeUnitLimit(undefined, baseTx)).not.toThrow();
+        });
+    });
 });

@@ -4,6 +4,7 @@ import { setTransactionMessageConfig, V1TransactionConfig } from '../v1-transact
 type LegacyTransactionMessage = Extract<TransactionMessage, { version: 'legacy' }>;
 type V0TransactionMessage = Extract<TransactionMessage, { version: 0 }>;
 type V1TransactionMessage = Extract<TransactionMessage, { version: 1 }>;
+type V2TransactionMessage = Extract<TransactionMessage, { version: 2 }>;
 
 // [DESCRIBE] setTransactionMessageConfig
 {
@@ -14,6 +15,13 @@ type V1TransactionMessage = Extract<TransactionMessage, { version: 1 }>;
         const message = null as unknown as V1TransactionMessage;
         const result = setTransactionMessageConfig(mockConfig, message);
         result satisfies V1TransactionMessage;
+    }
+
+    // It accepts v2 messages
+    {
+        const message = null as unknown as V2TransactionMessage;
+        const result = setTransactionMessageConfig(mockConfig, message);
+        result satisfies V2TransactionMessage;
     }
 
     // It preserves input message type

@@ -5,6 +5,7 @@ import { CompiledTransactionMessage, CompiledTransactionMessageWithLifetime } fr
 import { getMessageCodec, getMessageDecoder, getMessageEncoder } from '../message';
 
 type V1CompiledTransactionMessage = CompiledTransactionMessage & { version: 1 };
+type V2CompiledTransactionMessage = CompiledTransactionMessage & { version: 2 };
 
 describe.each([getMessageCodec, getMessageEncoder])('V1 Transaction message encoder %p', encoderFactory => {
     let encoder: Encoder<
@@ -302,7 +303,9 @@ describe.each([getMessageCodec, getMessageEncoder])('V1 Transaction message enco
 });
 
 describe.each([getMessageCodec, getMessageDecoder])('V1 Transaction message decoder %p', decoderFactory => {
-    let decoder: Decoder<CompiledTransactionMessageWithLifetime & V1CompiledTransactionMessage>;
+    let decoder: Decoder<
+        CompiledTransactionMessageWithLifetime & (V1CompiledTransactionMessage | V2CompiledTransactionMessage)
+    >;
     beforeEach(() => {
         decoder = decoderFactory();
     });

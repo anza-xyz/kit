@@ -49,6 +49,12 @@ function getEnvelopeShapeFromMessageBytes(messageBytes: ReadonlyUint8Array): Env
     }
 
     const version = getTransactionVersionDecoder().decode(messageBytes);
+    if (version === 2) {
+        // The v2 envelope (typed signatures) is not supported yet.
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+            unsupportedVersion: version,
+        });
+    }
     return version === 1 ? 'messageFirst' : 'signaturesFirst';
 }
 
@@ -245,7 +251,14 @@ function decodePartiallyDecodedLegacyOrV0Transaction(transaction: PartiallyDecod
         // read static addresses
         getArrayDecoder(getAddressDecoder(), { size: getShortU16Decoder() }),
     ]);
-    const [_txVersion, numRequiredSignatures, staticAddresses] = signerAddressesDecoder.decode(messageBytes);
+    const [txVersion, numRequiredSignatures, staticAddresses] = signerAddressesDecoder.decode(messageBytes);
+
+    // v2 messages must use the v2 envelope (typed signatures), which is not supported yet.
+    if (txVersion === 2) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+            unsupportedVersion: txVersion,
+        });
+    }
 
     // The header cannot require more signatures than there are static addresses. Without this check,
     // `slice` would silently return fewer signer addresses than `numRequiredSignatures`.

@@ -35,6 +35,7 @@ import { areV1ConfigsEqual, isV1ConfigEmpty } from './v1-transaction-config';
 export function getTransactionMessageComputeUnitLimit(transactionMessage: TransactionMessage): number | undefined {
     switch (transactionMessage.version) {
         case 1:
+        case 2:
             return transactionMessage.config?.computeUnitLimit;
         default:
             return getTransactionMessageComputeUnitLimitUsingInstruction(transactionMessage);
@@ -80,6 +81,7 @@ export function setTransactionMessageComputeUnitLimit<TTransactionMessage extend
     }
     switch (transactionMessage.version) {
         case 1:
+        case 2:
             return setTransactionMessageComputeUnitLimitUsingConfig(
                 computeUnitLimit,
                 transactionMessage,
@@ -90,7 +92,7 @@ export function setTransactionMessageComputeUnitLimit<TTransactionMessage extend
 }
 
 function setTransactionMessageComputeUnitLimitUsingConfig<
-    TTransactionMessage extends TransactionMessage & { version: 1 },
+    TTransactionMessage extends TransactionMessage & { version: 1 | 2 },
 >(computeUnitLimit: number | undefined, transactionMessage: TTransactionMessage): TTransactionMessage {
     const mergedConfig = { ...(transactionMessage.config ?? {}), computeUnitLimit };
     const nextConfig = isV1ConfigEmpty(mergedConfig) ? undefined : Object.freeze(mergedConfig);

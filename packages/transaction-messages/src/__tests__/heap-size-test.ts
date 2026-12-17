@@ -19,8 +19,8 @@ const HEAP_SIZE_B = 65_536; // 64 KiB
 const PRIORITY_FEE_LAMPORTS_A = 5_000n;
 
 describe('setTransactionMessageHeapSize', () => {
-    describe('given a v1 transaction', () => {
-        const baseTx: TransactionMessage & { version: 1 } = { instructions: [], version: 1 };
+    describe.each([1, 2] as const)('given a v%s transaction', version => {
+        const baseTx: TransactionMessage & { version: 1 | 2 } = { instructions: [], version };
 
         it('sets the heap size on the transaction', () => {
             const txWithHeapSize = setTransactionMessageHeapSize(HEAP_SIZE_A, baseTx);
@@ -176,17 +176,17 @@ describe('setTransactionMessageHeapSize', () => {
 });
 
 describe('getTransactionMessageHeapSize', () => {
-    describe('given a v1 transaction', () => {
+    describe.each([1, 2] as const)('given a v%s transaction', version => {
         it('returns undefined without config', () => {
-            const tx: TransactionMessage = { instructions: [], version: 1 };
+            const tx: TransactionMessage = { instructions: [], version };
             expect(getTransactionMessageHeapSize(tx)).toBeUndefined();
         });
 
         it('returns the value from config', () => {
-            const tx: TransactionMessage & { version: 1 } = {
+            const tx: TransactionMessage & { version: 1 | 2 } = {
                 config: { heapSize: HEAP_SIZE_A },
                 instructions: [],
-                version: 1,
+                version,
             };
             expect(getTransactionMessageHeapSize(tx)).toBe(HEAP_SIZE_A);
         });
@@ -224,44 +224,46 @@ describe('setTransactionMessageHeapSize validation', () => {
         });
     }
 
-    describe.each([{ version: 'legacy' as const }, { version: 0 as const }, { version: 1 as const }])(
-        'given a $version transaction',
-        ({ version }) => {
-            const baseTx = { instructions: [], version } as TransactionMessage;
+    describe.each([
+        { version: 'legacy' as const },
+        { version: 0 as const },
+        { version: 1 as const },
+        { version: 2 as const },
+    ])('given a $version transaction', ({ version }) => {
+        const baseTx = { instructions: [], version } as TransactionMessage;
 
-            it('throws when the heap size is below the minimum', () => {
-                expect(() => setTransactionMessageHeapSize(MIN_HEAP_SIZE - 1024, baseTx)).toThrow(
-                    expectInvalid(MIN_HEAP_SIZE - 1024),
-                );
-            });
+        it('throws when the heap size is below the minimum', () => {
+            expect(() => setTransactionMessageHeapSize(MIN_HEAP_SIZE - 1024, baseTx)).toThrow(
+                expectInvalid(MIN_HEAP_SIZE - 1024),
+            );
+        });
 
-            it('throws when the heap size is above the maximum', () => {
-                expect(() => setTransactionMessageHeapSize(MAX_HEAP_SIZE + 1024, baseTx)).toThrow(
-                    expectInvalid(MAX_HEAP_SIZE + 1024),
-                );
-            });
+        it('throws when the heap size is above the maximum', () => {
+            expect(() => setTransactionMessageHeapSize(MAX_HEAP_SIZE + 1024, baseTx)).toThrow(
+                expectInvalid(MAX_HEAP_SIZE + 1024),
+            );
+        });
 
-            it('throws when the heap size is not a multiple of 1 KiB', () => {
-                expect(() => setTransactionMessageHeapSize(MIN_HEAP_SIZE + 1, baseTx)).toThrow(
-                    expectInvalid(MIN_HEAP_SIZE + 1),
-                );
-            });
+        it('throws when the heap size is not a multiple of 1 KiB', () => {
+            expect(() => setTransactionMessageHeapSize(MIN_HEAP_SIZE + 1, baseTx)).toThrow(
+                expectInvalid(MIN_HEAP_SIZE + 1),
+            );
+        });
 
-            it.each([NaN, Infinity, -Infinity, 32_768.5])('throws when the heap size is %p', (heapSize: number) => {
-                expect(() => setTransactionMessageHeapSize(heapSize, baseTx)).toThrow(expectInvalid(heapSize));
-            });
+        it.each([NaN, Infinity, -Infinity, 32_768.5])('throws when the heap size is %p', (heapSize: number) => {
+            expect(() => setTransactionMessageHeapSize(heapSize, baseTx)).toThrow(expectInvalid(heapSize));
+        });
 
-            it('accepts the minimum heap size', () => {
-                expect(() => setTransactionMessageHeapSize(MIN_HEAP_SIZE, baseTx)).not.toThrow();
-            });
+        it('accepts the minimum heap size', () => {
+            expect(() => setTransactionMessageHeapSize(MIN_HEAP_SIZE, baseTx)).not.toThrow();
+        });
 
-            it('accepts the maximum heap size', () => {
-                expect(() => setTransactionMessageHeapSize(MAX_HEAP_SIZE, baseTx)).not.toThrow();
-            });
+        it('accepts the maximum heap size', () => {
+            expect(() => setTransactionMessageHeapSize(MAX_HEAP_SIZE, baseTx)).not.toThrow();
+        });
 
-            it('does not throw when clearing the heap size', () => {
-                expect(() => setTransactionMessageHeapSize(undefined, baseTx)).not.toThrow();
-            });
-        },
-    );
+        it('does not throw when clearing the heap size', () => {
+            expect(() => setTransactionMessageHeapSize(undefined, baseTx)).not.toThrow();
+        });
+    });
 });

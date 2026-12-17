@@ -56,6 +56,16 @@ describe('compileTransactionMessage', () => {
         expect(message).toHaveProperty('version', 1);
     });
 
+    it('returns with version 2 when compiling a v2 message', () => {
+        const tx: TransactionMessage & TransactionMessageWithFeePayer & { version: 2 } = {
+            feePayer: { address: 'abc' as Address },
+            instructions: [],
+            version: 2,
+        };
+        const message = compileTransactionMessage(tx);
+        expect(message).toHaveProperty('version', 2);
+    });
+
     it('sets `header` to the return value of `getCompiledMessageHeader`', () => {
         const expectedCompiledMessageHeader = {
             numReadonlyNonSignerAccounts: 0,

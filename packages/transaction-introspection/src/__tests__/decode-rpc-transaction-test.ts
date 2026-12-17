@@ -230,6 +230,29 @@ describe('decodeTransactionFromRpcResponse', () => {
         expect(result.compiledMessage).not.toHaveProperty('addressTableLookups');
     });
 
+    it('throws SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED for a JSON (v2) response', () => {
+        const rpcTx = {
+            meta: null,
+            transaction: {
+                message: {
+                    accountKeys: ['fee-payer' as Address],
+                    header: {
+                        numReadonlySignedAccounts: 0,
+                        numReadonlyUnsignedAccounts: 0,
+                        numRequiredSignatures: 1,
+                    },
+                    instructions: [],
+                    recentBlockhash: '11111111111111111111111111111111',
+                },
+                signatures: [],
+            },
+            version: 2,
+        } as unknown as GetTransactionApiResponseJson<2>;
+        expect(() => decodeTransactionFromRpcResponse(rpcTx)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, { unsupportedVersion: 2 }),
+        );
+    });
+
     it('decodes a JSON (v1) response into a synthesized V1CompiledTransactionMessage', () => {
         const innerData = '3Bxs411Dtc7pkFQj'; // arbitrary base58
         const rpcTx = {

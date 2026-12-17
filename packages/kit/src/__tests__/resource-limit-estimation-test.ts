@@ -59,6 +59,12 @@ const MOCK_V1_MESSAGE: TransactionMessage & TransactionMessageWithFeePayer & { v
     version: 1,
 };
 
+const MOCK_V2_MESSAGE: TransactionMessage & TransactionMessageWithFeePayer & { version: 2 } = {
+    feePayer: { address: '7U8VWgTUucttJPt5Bbkt48WknWqRGBfstBt8qqLHnfPT' as Address },
+    instructions: [],
+    version: 2,
+};
+
 describe('estimateResourceLimitsFactory', () => {
     let sendSimulateTransactionRequest: jest.Mock;
     let rpc: Rpc<SimulateTransactionApi>;
@@ -227,6 +233,14 @@ describe('estimateResourceLimitsFactory', () => {
         );
     });
 
+    it('throws when the RPC omits loadedAccountsDataSize for a v2 message', async () => {
+        expect.assertions(1);
+        sendSimulateTransactionRequest.mockResolvedValue({ value: { unitsConsumed: 42n } });
+        await expect(estimateResourceLimitsFactory({ rpc })(MOCK_V2_MESSAGE)).rejects.toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__FAILED_TO_ESTIMATE_LOADED_ACCOUNTS_DATA_SIZE_LIMIT),
+        );
+    });
+
     it('caps the estimated compute units to u32 max', async () => {
         expect.assertions(1);
         sendSimulateTransactionRequest.mockResolvedValue({ value: { unitsConsumed: 5_000_000_000n } });
@@ -288,6 +302,15 @@ describe('estimateAndSetResourceLimitsFactory', () => {
         const mockEstimator = jest.fn().mockResolvedValue({ computeUnitLimit: 42, loadedAccountsDataSizeLimit: 1234 });
         const estimateAndSet = estimateAndSetResourceLimitsFactory(mockEstimator);
         const result = await estimateAndSet(MOCK_V1_MESSAGE);
+        expect(getTransactionMessageComputeUnitLimit(result)).toBe(42);
+        expect(getTransactionMessageLoadedAccountsDataSizeLimit(result)).toBe(1234);
+    });
+
+    it('sets both limits on a v2 message when none exist', async () => {
+        expect.assertions(2);
+        const mockEstimator = jest.fn().mockResolvedValue({ computeUnitLimit: 42, loadedAccountsDataSizeLimit: 1234 });
+        const estimateAndSet = estimateAndSetResourceLimitsFactory(mockEstimator);
+        const result = await estimateAndSet(MOCK_V2_MESSAGE);
         expect(getTransactionMessageComputeUnitLimit(result)).toBe(42);
         expect(getTransactionMessageLoadedAccountsDataSizeLimit(result)).toBe(1234);
     });
@@ -363,6 +386,12 @@ describe('fillTransactionMessageProvisoryResourceLimits', () => {
 
     it('sets both limits to 0 on a v1 message when none exist', () => {
         const result = fillTransactionMessageProvisoryResourceLimits(MOCK_V1_MESSAGE);
+        expect(getTransactionMessageComputeUnitLimit(result)).toBe(0);
+        expect(getTransactionMessageLoadedAccountsDataSizeLimit(result)).toBe(0);
+    });
+
+    it('sets both limits to 0 on a v2 message when none exist', () => {
+        const result = fillTransactionMessageProvisoryResourceLimits(MOCK_V2_MESSAGE);
         expect(getTransactionMessageComputeUnitLimit(result)).toBe(0);
         expect(getTransactionMessageLoadedAccountsDataSizeLimit(result)).toBe(0);
     });

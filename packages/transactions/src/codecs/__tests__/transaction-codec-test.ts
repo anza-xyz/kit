@@ -120,6 +120,21 @@ describe.each([getTransactionEncoder, getTransactionCodec])('Transaction encoder
             }),
         );
     });
+
+    it('should throw for a v2 transaction, whose envelope is not supported yet', () => {
+        const messageBytes = new Uint8Array([130, 1, 0, 0]) as ReadonlyUint8Array as TransactionMessageBytes;
+
+        const transaction: Transaction = {
+            messageBytes,
+            signatures: {},
+        };
+
+        expect(() => encoder.encode(transaction)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: 2,
+            }),
+        );
+    });
 });
 
 describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder %p', decoderFactory => {

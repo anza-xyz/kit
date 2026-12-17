@@ -13,8 +13,8 @@ const PRIORITY_FEE_LAMPORTS_A = 5_000n;
 const PRIORITY_FEE_LAMPORTS_B = 10_000n;
 
 describe('setTransactionMessagePriorityFeeLamports', () => {
-    describe('given a v1 transaction', () => {
-        const baseTx: TransactionMessage & { version: 1 } = { instructions: [], version: 1 };
+    describe.each([1, 2] as const)('given a v%s transaction', version => {
+        const baseTx: TransactionMessage & { version: 1 | 2 } = { instructions: [], version };
 
         it('sets the priority fee lamports on the transaction', () => {
             const txWithFee = setTransactionMessagePriorityFeeLamports(PRIORITY_FEE_LAMPORTS_A, baseTx);
@@ -89,17 +89,17 @@ describe('setTransactionMessagePriorityFeeLamports', () => {
 });
 
 describe('getTransactionMessagePriorityFeeLamports', () => {
-    describe('given a v1 transaction', () => {
+    describe.each([1, 2] as const)('given a v%s transaction', version => {
         it('returns undefined without config', () => {
-            const tx: TransactionMessage & { version: 1 } = { instructions: [], version: 1 };
+            const tx: TransactionMessage & { version: 1 | 2 } = { instructions: [], version };
             expect(getTransactionMessagePriorityFeeLamports(tx)).toBeUndefined();
         });
 
         it('returns the value from config', () => {
-            const tx: TransactionMessage & { version: 1 } = {
+            const tx: TransactionMessage & { version: 1 | 2 } = {
                 config: { priorityFeeLamports: PRIORITY_FEE_LAMPORTS_A },
                 instructions: [],
-                version: 1,
+                version,
             };
             expect(getTransactionMessagePriorityFeeLamports(tx)).toBe(PRIORITY_FEE_LAMPORTS_A);
         });

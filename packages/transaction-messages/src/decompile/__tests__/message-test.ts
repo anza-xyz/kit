@@ -99,14 +99,42 @@ describe('decompileTransactionMessage', () => {
         expect(decompileV1TransactionMessage).toHaveBeenCalledWith(tx, config);
     });
 
-    it('throws for unsupported v2 transaction', () => {
-        const tx = {
+    it('uses the v1 decompiler for v2 messages', () => {
+        const mockTransactionMessage = { version: 2 } as unknown as ReturnType<typeof decompileV1TransactionMessage>;
+        jest.mocked(decompileV1TransactionMessage).mockReturnValue(mockTransactionMessage);
+
+        const tx: CompiledTransactionMessage & CompiledTransactionMessageWithLifetime & { version: 2 } = {
+            configMask: 0,
+            configValues: [],
+            header: {
+                numReadonlyNonSignerAccounts: 0,
+                numReadonlySignerAccounts: 0,
+                numSignerAccounts: 0,
+            },
+            instructionHeaders: [],
+            instructionPayloads: [],
+            lifetimeToken: '',
+            numInstructions: 0,
+            numStaticAccounts: 0,
+            staticAccounts: [],
             version: 2,
+        };
+
+        const config: DecompileTransactionMessageConfig = { lastValidBlockHeight: 123n };
+
+        expect(decompileTransactionMessage(tx, config)).toBe(mockTransactionMessage);
+        expect(decompileV1TransactionMessage).toHaveBeenCalledTimes(1);
+        expect(decompileV1TransactionMessage).toHaveBeenCalledWith(tx, config);
+    });
+
+    it('throws for unsupported v3 transaction', () => {
+        const tx = {
+            version: 3,
         } as unknown as CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
         expect(() => decompileTransactionMessage(tx)).toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-                unsupportedVersion: 2,
+                unsupportedVersion: 3,
             }),
         );
     });

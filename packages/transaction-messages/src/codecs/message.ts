@@ -35,6 +35,8 @@ export function getCompiledTransactionMessageEncoder(): VariableSizeEncoder<
             [(m: Value) => m.version === 'legacy', getLegacyMessageEncoder()],
             [(m: Value) => m.version === 0, getV0MessageEncoder()],
             [(m: Value) => m.version === 1, getV1MessageEncoder()],
+            // The v2 message format is identical to v1; only the signature encoding differs.
+            [(m: Value) => m.version === 2, getV1MessageEncoder()],
         ]),
         value => {
             // check version is valid before encoding, so we don't get the generic pattern match error
@@ -67,7 +69,7 @@ export function getCompiledTransactionMessageDecoder(): VariableSizeDecoder<
             return getPatternMatchDecoder([
                 [() => version === 'legacy', getLegacyMessageDecoder() as ReturnType],
                 [() => version === 0, getV0MessageDecoder() as ReturnType],
-                [() => version === 1, getV1MessageDecoder() as ReturnType],
+                [() => version === 1 || version === 2, getV1MessageDecoder() as ReturnType],
             ]).read(bytes, offset);
         },
     });

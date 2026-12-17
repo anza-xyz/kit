@@ -51,6 +51,10 @@ export function decompileTransactionMessage(
     config?: DecompileTransactionMessageConfig,
 ): TransactionMessage & TransactionMessageWithFeePayer & TransactionMessageWithLifetime & { version: 1 };
 export function decompileTransactionMessage(
+    compiledTransactionMessage: CompiledTransactionMessage & CompiledTransactionMessageWithLifetime & { version: 2 },
+    config?: DecompileTransactionMessageConfig,
+): TransactionMessage & TransactionMessageWithFeePayer & TransactionMessageWithLifetime & { version: 2 };
+export function decompileTransactionMessage(
     compiledTransactionMessage: CompiledTransactionMessage & CompiledTransactionMessageWithLifetime,
     config?: DecompileTransactionMessageConfig,
 ): TransactionMessage & TransactionMessageWithFeePayer & TransactionMessageWithLifetime;
@@ -64,7 +68,7 @@ export function decompileTransactionMessage(
         return decompileLegacyTransactionMessage(compiledTransactionMessage, config);
     } else if (version === 0) {
         return decompileV0TransactionMessage(compiledTransactionMessage, config);
-    } else if (version === 1) {
+    } else if (version === 1 || version === 2) {
         return decompileV1TransactionMessage(compiledTransactionMessage, config);
     } else {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
