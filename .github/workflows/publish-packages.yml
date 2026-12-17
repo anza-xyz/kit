@@ -18,6 +18,7 @@ on:
     branches:
       - main
       - backport/**
+      - experimental/**
 
 permissions:
   contents: read
@@ -38,7 +39,7 @@ jobs:
       id-token: write
       pull-requests: write
     runs-on: ubuntu-latest
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/experimental/')
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,6 +109,42 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PUBLISH_TAG: canary
+
+      - name: Stop Test Validator
+        if: always() && steps.start-test-validator.outcome == 'success'
+        run: kill ${{ steps.start-test-validator.outputs.pid }}
+
+  build-and-publish-experimental-to-npm:
+    permissions:
+      id-token: write
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/experimental/') && !github.event.created
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Dependencies
+        uses: ./.github/workflows/actions/install-dependencies
+
+      - name: Setup Solana Test Validator
+        id: start-test-validator
+        uses: ./.github/workflows/actions/setup-validator
+
+      - name: Run Build Step
+        run: pnpm build
+
+      - name: Publish Experimental Releases
+        run: |
+          if [ -n "$(find .changeset -name '*.md')" ]; then
+            pnpm changeset version --snapshot experimental
+            pnpm changeset:publish
+          else
+            echo "No changesets found, skipping experimental publish"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH_TAG: experimental
 
       - name: Stop Test Validator
         if: always() && steps.start-test-validator.outcome == 'success'

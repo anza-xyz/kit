@@ -8,6 +8,9 @@ import minimist from 'minimist';
 import { getCurrentLinkedVersion } from './current-linked-version.js';
 import { getPriorRelease } from './prior-release.js';
 
+// Must have publish tag latest, including on dry runs
+if (process.env.PUBLISH_TAG !== 'latest') process.exit(0);
+
 const config = minimist(process.argv.slice(2), {
     boolean: 'dry-run',
 });
