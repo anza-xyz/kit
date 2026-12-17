@@ -8,7 +8,12 @@ import {
     createRecentSignatureConfirmationPromiseFactory,
     TransactionWithLastValidBlockHeight,
 } from '@solana/transaction-confirmation';
-import { getSignatureFromTransaction, SendableTransaction, Transaction } from '@solana/transactions';
+import {
+    getSignatureFromTransaction,
+    SendableTransaction,
+    Transaction,
+    TransactionMessageBytes,
+} from '@solana/transactions';
 
 import { sendAndConfirmTransactionFactory } from '../send-and-confirm-transaction';
 
@@ -33,6 +38,7 @@ const DELAYED_SIGNATURE_INTERVAL = 1000;
 describe('sendAndConfirmTransactionFactory', () => {
     const MOCK_BLOCKHASH_TRANSACTION = {
         lifetimeConstraint: { lastValidBlockHeight: 1000n },
+        messageBytes: new Uint8Array([0x80]) as unknown as TransactionMessageBytes,
         signatures: {
             ['1234' as Address]: new Uint8Array(64).fill(1) as SignatureBytes,
         },

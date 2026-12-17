@@ -1660,6 +1660,9 @@ importers:
 
   packages/transactions:
     dependencies:
+      '@noble/hashes':
+        specifier: ^1.8.0
+        version: 1.8.0
       '@solana/addresses':
         specifier: workspace:*
         version: link:../addresses
