@@ -65,10 +65,13 @@ const ML_DSA_SIGNER = await createTypedSigner({
     publicKey: mlDsaKeys.publicKey,
     scheme: ML_DSA_44_SIGNATURE_SCHEME,
     /**
-     * Kit passes the message as a `ReadonlyUint8Array`. `@noble/post-quantum` only accepts a mutable
-     * `Uint8Array`, but doesn't modify the message, so the cast is safe and avoids copying it.
+     * Kit calls this with the transaction message and a context to bind into the signature. For
+     * ML-DSA-44, the context is the signer's address, which makes the signature valid only for that
+     * address. Kit passes both as a `ReadonlyUint8Array`. `@noble/post-quantum` only accepts a
+     * mutable `Uint8Array`, but doesn't modify its inputs, so the casts are safe and avoid copies.
      */
-    sign: message => ml_dsa44.sign(message as Uint8Array, mlDsaKeys.secretKey),
+    sign: (message, context) =>
+        ml_dsa44.sign(message as Uint8Array, mlDsaKeys.secretKey, { context: context as Uint8Array }),
 });
 /**
  * An Ed25519 signer's address is its public key, but an ML-DSA-44 public key is 1,312 bytes long.

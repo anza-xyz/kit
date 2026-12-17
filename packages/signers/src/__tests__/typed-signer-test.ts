@@ -1,6 +1,6 @@
 import '@solana/test-matchers/toBeFrozenObject';
 
-import { Address } from '@solana/addresses';
+import { Address, getAddressEncoder } from '@solana/addresses';
 import { ReadonlyUint8Array } from '@solana/codecs-core';
 import {
     SOLANA_ERROR__SIGNER__TYPED_SIGNER_CANNOT_SIGN_TRANSACTION_VERSION,
@@ -45,7 +45,7 @@ function getMockTransaction(firstMessageByte: number) {
 describe('createTypedSigner', () => {
     const publicKey = new Uint8Array(ML_DSA_44_PUBLIC_KEY_LENGTH).fill(7);
     const signature = new Uint8Array(ML_DSA_44_SIGNATURE_LENGTH).fill(9);
-    let sign: jest.Mock<ReadonlyUint8Array, [ReadonlyUint8Array]>;
+    let sign: jest.Mock<ReadonlyUint8Array, [ReadonlyUint8Array, ReadonlyUint8Array]>;
     let signer: TypedSigner;
     beforeEach(async () => {
         sign = jest.fn().mockReturnValue(signature);
@@ -88,7 +88,7 @@ describe('createTypedSigner', () => {
         const signatureDictionaries = await signer.signTransactions(transactions);
 
         expect(sign).toHaveBeenCalledTimes(2);
-        expect(sign).toHaveBeenCalledWith(transactions[0].messageBytes);
+        expect(sign).toHaveBeenCalledWith(transactions[0].messageBytes, getAddressEncoder().encode(signer.address));
         const expectedTypedSignature = encodeTypedSignature({
             bump: signer.bump,
             publicKey,
@@ -99,6 +99,14 @@ describe('createTypedSigner', () => {
         expect(signatureDictionaries[1]).toStrictEqual({ [signer.address]: expectedTypedSignature });
         expect(signatureDictionaries[0]).toBeFrozenObject();
         expect(signatureDictionaries[1]).toBeFrozenObject();
+    });
+
+    it("passes the signer's address as the signing context", async () => {
+        expect.assertions(2);
+        await signer.signTransactions([getMockTransaction(0x82)]);
+        const [[, context]] = sign.mock.calls;
+        expect(context).toStrictEqual(getAddressEncoder().encode(signer.address));
+        expect(context).toHaveLength(32);
     });
 
     it('accepts a signing function that returns a promise', async () => {
@@ -163,7 +171,7 @@ describe('createTypedSigner', () => {
 
         const transaction = await signTransactionMessageWithSigners(transactionMessage);
 
-        expect(sign).toHaveBeenCalledWith(transaction.messageBytes);
+        expect(sign).toHaveBeenCalledWith(transaction.messageBytes, getAddressEncoder().encode(signer.address));
         const typedSignature = transaction.signatures[signer.address] as unknown as TypedSignatureBytes;
         expect(typedSignature).toStrictEqual(
             encodeTypedSignature({ bump: signer.bump, publicKey, scheme: ML_DSA_44_SIGNATURE_SCHEME, signature }),

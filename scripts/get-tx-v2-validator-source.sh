@@ -7,4 +7,4 @@
 # size limit. The commit is currently the head of https://github.com/anza-xyz/agave-block-production/pull/131, which
 # GitHub serves from the fork even before it merges. Once that pull request lands, pin a commit from the fork's
 # `postquantum_transactions` branch instead.
-echo "https://github.com/anza-xyz/agave-block-production bbe0a4abaeda3e1f81b6cc1b9ae751cdb5343e9b"
+echo "https://github.com/anza-xyz/agave-block-production 4a6dd2f873daba301e5e67733742a0cde7295a42"

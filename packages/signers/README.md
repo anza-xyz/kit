@@ -467,7 +467,7 @@ A `TransactionPartialSigner` for a typed signer, which also exposes its `scheme`
 
 #### `createTypedSigner()`
 
-Creates a `TypedSigner` from a signature scheme, a public key and a function that signs message bytes with the matching private key. Here's an ML-DSA-44 signer using [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) paying for a v2 transaction.
+Creates a `TypedSigner` from a signature scheme, a public key and a function that signs message bytes with the matching private key. Kit calls that function with the transaction message and a context that the signature must bind: for ML-DSA-44, the FIPS 204 context string, which is the signer's address. Here's an ML-DSA-44 signer using [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) paying for a v2 transaction.
 
 ```ts
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
@@ -478,7 +478,7 @@ const { publicKey, secretKey } = ml_dsa44.keygen();
 const myTypedSigner = await createTypedSigner({
     publicKey,
     scheme: ML_DSA_44_SIGNATURE_SCHEME,
-    sign: message => ml_dsa44.sign(message, secretKey),
+    sign: (message, context) => ml_dsa44.sign(message, secretKey, { context }),
 });
 
 const myTransactionMessage = pipe(

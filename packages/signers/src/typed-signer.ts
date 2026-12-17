@@ -1,4 +1,4 @@
-import { ProgramDerivedAddressBump } from '@solana/addresses';
+import { getAddressEncoder, ProgramDerivedAddressBump } from '@solana/addresses';
 import { ReadonlyUint8Array } from '@solana/codecs-core';
 import { SOLANA_ERROR__SIGNER__TYPED_SIGNER_CANNOT_SIGN_TRANSACTION_VERSION, SolanaError } from '@solana/errors';
 import { SignatureBytes } from '@solana/keys';
@@ -31,8 +31,14 @@ export type CreateTypedSignerInput = Readonly<{
     /**
      * Signs the given transaction message bytes with the signer's private key and returns the raw
      * signature, without the scheme identifier, bump or public key.
+     *
+     * The `context` must be bound into the signature as the signature scheme specifies. For
+     * ML-DSA-44, it is the FIPS 204 context string, which is the signer's 32-byte address.
      */
-    sign: (message: ReadonlyUint8Array) => Promise<ReadonlyUint8Array> | ReadonlyUint8Array;
+    sign: (
+        message: ReadonlyUint8Array,
+        context: ReadonlyUint8Array,
+    ) => Promise<ReadonlyUint8Array> | ReadonlyUint8Array;
 }>;
 
 /**
@@ -67,6 +73,10 @@ export type TypedSigner<TAddress extends string = string> = Readonly<{
  * the scheme and public key, and wraps each signature in a typed signature (see
  * {@link encodeTypedSignature}) that can be stored in a v2 transaction.
  *
+ * Kit calls your signing function with the transaction message bytes and a context to bind into
+ * the signature. For ML-DSA-44, this is the FIPS 204 context string, set to the signer's address so
+ * that a signature is only valid for the address it was made for.
+ *
  * @param input - The signature scheme, public key and signing function of the signer.
  * @return A promise for the typed signer.
  *
@@ -87,7 +97,7 @@ export type TypedSigner<TAddress extends string = string> = Readonly<{
  * const signer = await createTypedSigner({
  *     publicKey,
  *     scheme: ML_DSA_44_SIGNATURE_SCHEME,
- *     sign: message => ml_dsa44.sign(message, secretKey),
+ *     sign: (message, context) => ml_dsa44.sign(message, secretKey, { context }),
  * });
  *
  * const transactionMessage = pipe(
@@ -113,6 +123,8 @@ export type TypedSigner<TAddress extends string = string> = Readonly<{
 export async function createTypedSigner({ publicKey, scheme, sign }: CreateTypedSignerInput): Promise<TypedSigner> {
     const [address, bump] = await getTypedSignerAddress({ publicKey, scheme });
     const versionDecoder = getTransactionVersionDecoder();
+    // ML-DSA-44 signatures use the signer's address as their FIPS 204 context string.
+    const context = getAddressEncoder().encode(address);
 
     const out: TypedSigner = {
         address,
@@ -129,7 +141,7 @@ export async function createTypedSigner({ publicKey, scheme, sign }: CreateTyped
                             version,
                         });
                     }
-                    const signature = await sign(transaction.messageBytes);
+                    const signature = await sign(transaction.messageBytes, context);
                     const typedSignature = encodeTypedSignature({ bump, publicKey, scheme, signature });
                     // Until Kit has a structured signature type, a typed signature is stored in
                     // the signatures map in place of the 64-byte signature of an Ed25519 signer.
