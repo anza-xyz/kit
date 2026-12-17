@@ -1,0 +1,26 @@
+{
+    "name": "@solana/test-tx-v2-e2e",
+    "version": "0.0.0",
+    "private": true,
+    "description": "End-to-end tests for experimental v2 transactions (SIMD-0759) against a v2-capable test validator",
+    "type": "module",
+    "scripts": {
+        "pretest:e2e": "turbo --output-logs=errors-only compile:js compile:typedefs",
+        "style:fix": "pnpm eslint --fix src && pnpm prettier --log-level warn --ignore-unknown --write ./*",
+        "test:e2e": "NODE_OPTIONS=\"--no-experimental-webstorage\" TERM_OVERRIDE=\"${TURBO_HASH:+dumb}\" TERM=${TERM_OVERRIDE:-$TERM} jest -c ./jest-e2e.config.js --rootDir .",
+        "test:lint": "TERM_OVERRIDE=\"${TURBO_HASH:+dumb}\" TERM=${TERM_OVERRIDE:-$TERM} jest -c ../../node_modules/@solana/test-config/jest-lint.config.js --rootDir . --silent",
+        "test:prettier": "TERM_OVERRIDE=\"${TURBO_HASH:+dumb}\" TERM=${TERM_OVERRIDE:-$TERM} jest -c ../../node_modules/@solana/test-config/jest-prettier.config.js --rootDir . --silent",
+        "test:typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@solana/kit": "workspace:*"
+    },
+    "devDependencies": {
+        "@noble/post-quantum": "^0.8.0",
+        "@solana/test-config": "workspace:*",
+        "jest-dev-server": "^10.0.0"
+    },
+    "engines": {
+        "node": ">=20.19.0"
+    }
+}

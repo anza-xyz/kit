@@ -1,0 +1,68 @@
+name: v2 transaction end-to-end tests
+
+# Runs the experimental v2 transaction (SIMD-0759) tests against a test validator built from an Agave development
+# branch. The main test suite keeps using the pinned Agave release.
+on:
+  pull_request:
+    branches:
+      - experimental/**
+  push:
+    branches:
+      - experimental/**
+
+permissions:
+  contents: read
+
+env:
+  # Among other things, opts out of Turborepo telemetry
+  # See https://consoledonottrack.com/
+  DO_NOT_TRACK: '1'
+  # Enables Turborepo Remote Caching.
+  TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+
+jobs:
+  tx-v2-e2e:
+    runs-on: ubuntu-latest
+    name: v2 transaction end-to-end tests
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Dependencies
+        uses: ./.github/workflows/actions/install-dependencies
+
+      - name: Get Test Validator Source
+        id: get-test-validator-source
+        run: echo "commit=$(./scripts/get-tx-v2-validator-source.sh | cut -d ' ' -f 2)" >> $GITHUB_OUTPUT
+
+      # The build takes a long time, so the installed binary is cached for each Agave commit. It's saved straight after
+      # the build rather than at the end of the job, so failing tests don't throw it away.
+      - name: Restore Test Validator
+        id: cache-test-validator
+        uses: actions/cache/restore@v4
+        with:
+          path: .agave-tx-v2/bin
+          key: ${{ runner.os }}-tx-v2-test-validator-${{ steps.get-test-validator-source.outputs.commit }}
+
+      - name: Install Test Validator Build Dependencies
+        if: steps.cache-test-validator.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake libclang-dev libprotobuf-dev libssl-dev libudev-dev llvm make pkg-config protobuf-compiler zlib1g-dev
+
+      - name: Build Test Validator
+        if: steps.cache-test-validator.outputs.cache-hit != 'true'
+        run: pnpm test:setup:tx-v2
+
+      - name: Save Test Validator
+        if: steps.cache-test-validator.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .agave-tx-v2/bin
+          key: ${{ steps.cache-test-validator.outputs.cache-primary-key }}
+
+      # The test suite starts the validator itself.
+      - name: Run End-to-End Tests
+        run: pnpm --filter @solana/test-tx-v2-e2e test:e2e

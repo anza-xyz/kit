@@ -8,7 +8,8 @@
         "lint": "turbo run --concurrency=${TURBO_CONCURRENCY:-95.84%} test:lint",
         "style:fix": "turbo  run --concurrency=${TURBO_CONCURRENCY:-95.84%} style:fix && pnpm prettier --log-level warn --ignore-unknown --write '{.,!packages}/*'",
         "test": "turbo run --concurrency=${TURBO_CONCURRENCY:-95.84%} test:unit:browser test:unit:node",
-        "test:setup": "./scripts/setup-test-validator.sh"
+        "test:setup": "./scripts/setup-test-validator.sh",
+        "test:setup:tx-v2": "./scripts/setup-tx-v2-test-validator.sh"
     },
     "devDependencies": {
         "@changesets/cli": "^3.0.2",
