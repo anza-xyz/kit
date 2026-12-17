@@ -336,6 +336,28 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0
 
+  examples/v2-transactions:
+    dependencies:
+      '@noble/post-quantum':
+        specifier: ^0.8.0
+        version: 0.8.0
+      '@solana-program/system':
+        specifier: ^0.16.0
+        version: 0.16.0(@solana/kit@packages+kit)
+      '@solana/example-utils':
+        specifier: workspace:*
+        version: link:../utils
+      '@solana/kit':
+        specifier: workspace:*
+        version: link:../../packages/kit
+    devDependencies:
+      start-server-and-test:
+        specifier: ^3.0.13
+        version: 3.0.13
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+
   packages/accounts:
     dependencies:
       '@solana/addresses':
