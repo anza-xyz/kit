@@ -1,5 +1,6 @@
 import {
     Address,
+    assertIsSendableTransaction,
     assertIsTransactionWithBlockhashLifetime,
     generateKeyPairSigner,
     getBase64EncodedWireTransaction,
@@ -101,6 +102,27 @@ describe('v2 transactions', () => {
         assertIsTransactionWithBlockhashLifetime(transaction);
         expect(Object.keys(transaction.signatures)).toStrictEqual([feePayer.address, sender.address]);
         expect(getTransactionSize(transaction)).toBeLessThanOrEqual(getTransactionSizeLimit(transaction));
+        await sendAndConfirmTransaction(transaction, { commitment: 'confirmed' });
+
+        await expect(getBalance(recipient)).resolves.toBe(5_000_000n);
+        await expectTransactionInHistory(getSignatureFromTransaction(transaction), transaction);
+    });
+
+    it('sends and confirms a transaction larger than 4,096 bytes with two ML-DSA-44 signers', async () => {
+        expect.assertions(6);
+        const feePayer = await generateMlDsa44Signer();
+        const sender = await generateMlDsa44Signer();
+        const recipient = await generateAddress();
+        await Promise.all([fund(feePayer.address), fund(sender.address)]);
+
+        const message = await createV2TransactionMessage(feePayer, [
+            getTransferSolInstruction(sender, recipient, 5_000_000n),
+        ]);
+        const transaction = await signTransactionMessageWithSigners(message);
+        assertIsTransactionWithBlockhashLifetime(transaction);
+        // Two ML-DSA-44 typed signatures alone take 7,468 bytes, which only fit within the SIMD-0742 size limit.
+        expect(getTransactionSize(transaction)).toBeGreaterThan(2 * 3_734);
+        assertIsSendableTransaction(transaction);
         await sendAndConfirmTransaction(transaction, { commitment: 'confirmed' });
 
         await expect(getBalance(recipient)).resolves.toBe(5_000_000n);

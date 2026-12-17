@@ -38,8 +38,8 @@ export type SetTransactionWithinSizeLimitFromTransactionMessage<
 /**
  * Returns the maximum size in bytes allowed for the given transaction.
  *
- * The size limit depends on the transaction version: version 1 transactions
- * allow up to {@link V1_TRANSACTION_SIZE_LIMIT} bytes, while legacy and v0
+ * The size limit depends on the transaction version: version 1 and version 2
+ * transactions allow up to {@link V1_TRANSACTION_SIZE_LIMIT} bytes, while legacy and v0
  * transactions are capped at {@link LEGACY_TRANSACTION_SIZE_LIMIT} bytes.
  *
  * @param transaction - The transaction whose size limit to retrieve.
