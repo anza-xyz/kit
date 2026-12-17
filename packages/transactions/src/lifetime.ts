@@ -193,7 +193,7 @@ export async function getTransactionLifetimeConstraintFromCompiledTransactionMes
         }
     }
 
-    if (version === 1) {
+    if (version === 1 || version === 2) {
         const firstInstructionHeader = compiledTransactionMessage.instructionHeaders[0];
         const firstInstructionPayload = compiledTransactionMessage.instructionPayloads[0];
         const { staticAccounts } = compiledTransactionMessage;

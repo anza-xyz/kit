@@ -226,6 +226,7 @@ import {
     SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_VALUE_KIND,
     SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE,
     SOLANA_ERROR__TRANSACTION__INVALID_NONCE_ACCOUNT_INDEX,
+    SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_CANNOT_PAY_FEES,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_MUST_NOT_BE_WRITABLE,
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
@@ -237,6 +238,8 @@ import {
     SOLANA_ERROR__TRANSACTION__TOO_MANY_ACCOUNTS_IN_INSTRUCTION,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_INSTRUCTIONS,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_SIGNER_ADDRESSES,
+    SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
+    SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__VERSION_ZERO_MUST_BE_ENCODED_WITH_SIGNATURES_FIRST,
@@ -1017,6 +1020,11 @@ export type SolanaErrorContext = ReadonlyContextValue<
                 nonceAccountIndex: number;
                 numberOfStaticAccounts: number;
             };
+            [SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH]: {
+                actualLength: number;
+                expectedLength: number;
+                scheme: number;
+            };
             [SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_CANNOT_PAY_FEES]: {
                 programAddress: string;
             };
@@ -1058,6 +1066,12 @@ export type SolanaErrorContext = ReadonlyContextValue<
             [SOLANA_ERROR__TRANSACTION__TOO_MANY_SIGNER_ADDRESSES]: {
                 actualCount: number;
                 maxAllowed: number;
+            };
+            [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED]: {
+                scheme: number;
+            };
+            [SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES]: {
+                numUnexpectedBytes: number;
             };
             [SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED]: {
                 unsupportedVersion: number;

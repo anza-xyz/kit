@@ -59,8 +59,10 @@ export function getTransactionSizeLimit(transaction: Transaction): number {
     const firstByte = transaction.messageBytes[0];
     // Legacy messages have no version byte — their first byte is the number of required
     // signatures, which has the version flag (high bit) unset.
-    const isVersionOne = (firstByte & VERSION_FLAG_MASK) !== 0 && (firstByte & VERSION_NUMBER_MASK) === 1;
-    return isVersionOne ? V1_TRANSACTION_SIZE_LIMIT : LEGACY_TRANSACTION_SIZE_LIMIT;
+    const version = firstByte & VERSION_NUMBER_MASK;
+    // v2 transactions share the v1 size limit (SIMD-0759).
+    const usesV1SizeLimit = (firstByte & VERSION_FLAG_MASK) !== 0 && (version === 1 || version === 2);
+    return usesV1SizeLimit ? V1_TRANSACTION_SIZE_LIMIT : LEGACY_TRANSACTION_SIZE_LIMIT;
 }
 
 /**

@@ -18,3 +18,4 @@ export * from './transaction-message-size';
 export * from './transaction-size';
 export * from './transaction-size-limits';
 export * from './transaction';
+export * from './typed-signatures';

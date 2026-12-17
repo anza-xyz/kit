@@ -36,7 +36,10 @@ export function getTransactionMessageSize(
 export function getTransactionMessageSizeLimit(
     transactionMessage: TransactionMessage & TransactionMessageWithFeePayer,
 ): number {
-    return transactionMessage.version === 1 ? V1_TRANSACTION_SIZE_LIMIT : LEGACY_TRANSACTION_SIZE_LIMIT;
+    // v2 transactions share the v1 size limit (SIMD-0759).
+    return transactionMessage.version === 1 || transactionMessage.version === 2
+        ? V1_TRANSACTION_SIZE_LIMIT
+        : LEGACY_TRANSACTION_SIZE_LIMIT;
 }
 
 /**
