@@ -9,10 +9,12 @@ import {
     createTransactionMessage,
     createTypedSigner,
     encodeTypedSignature,
+    getAddressEncoder,
     Instruction,
     lamports,
     ML_DSA_44_SIGNATURE_SCHEME,
     pipe,
+    ReadonlyUint8Array,
     setTransactionMessageConfig,
     setTransactionMessageFeePayerSigner,
     setTransactionMessageLifetimeUsingBlockhash,
@@ -75,14 +77,26 @@ export async function generateMlDsa44Signer(): Promise<MlDsa44Signer> {
     const signer = await createTypedSigner({
         publicKey,
         scheme: ML_DSA_44_SIGNATURE_SCHEME,
-        sign: message => ml_dsa44.sign(message as Uint8Array, secretKey),
+        sign: (message, context) => ml_dsa44.sign(message as Uint8Array, secretKey, { context: context as Uint8Array }),
     });
     return { ...signer, secretKey };
 }
 
-/** Signs a transaction with an ML-DSA-44 signer but encodes the typed signature with the given bump. */
-export function getMlDsa44SignatureWithBump(signer: MlDsa44Signer, transaction: Transaction, bump: number) {
-    const signature = ml_dsa44.sign(new Uint8Array(transaction.messageBytes), signer.secretKey);
+/**
+ * Signs a transaction with an ML-DSA-44 signer outside of `createTypedSigner`, so that tests can produce invalid typed
+ * signatures. By default, it uses the signer's canonical bump and its address as the signing context.
+ */
+export function getMlDsa44Signature(
+    signer: MlDsa44Signer,
+    transaction: Transaction,
+    { bump = signer.bump, context = getAddressEncoder().encode(signer.address) } = {} as Readonly<{
+        bump?: number;
+        context?: ReadonlyUint8Array;
+    }>,
+) {
+    const signature = ml_dsa44.sign(new Uint8Array(transaction.messageBytes), signer.secretKey, {
+        context: new Uint8Array(context),
+    });
     const typedSignature = encodeTypedSignature({
         bump,
         publicKey: signer.publicKey,

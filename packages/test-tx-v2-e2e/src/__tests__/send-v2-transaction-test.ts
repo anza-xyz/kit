@@ -21,7 +21,7 @@ import {
     createV2TransactionMessage,
     fund,
     generateMlDsa44Signer,
-    getMlDsa44SignatureWithBump,
+    getMlDsa44Signature,
     getTransferSolInstruction,
     MlDsa44Signer,
     rpc,
@@ -161,10 +161,25 @@ describe('v2 transactions', () => {
                 ...transaction,
                 signatures: {
                     ...transaction.signatures,
-                    [feePayer.address]: getMlDsa44SignatureWithBump(feePayer, transaction, (feePayer.bump + 255) % 256),
+                    [feePayer.address]: getMlDsa44Signature(feePayer, transaction, {
+                        bump: (feePayer.bump + 255) % 256,
+                    }),
                 },
             };
             await expectSignatureFailure(tampered);
+        });
+
+        it("rejects an ML-DSA-44 signature that doesn't use the signer's address as its context", async () => {
+            expect.assertions(1);
+            const transaction = await createSignedTransfer(1_000_000n);
+            const withoutContext = {
+                ...transaction,
+                signatures: {
+                    ...transaction.signatures,
+                    [feePayer.address]: getMlDsa44Signature(feePayer, transaction, { context: new Uint8Array() }),
+                },
+            };
+            await expectSignatureFailure(withoutContext);
         });
 
         it('rejects an ML-DSA-44 signature over a different message', async () => {
