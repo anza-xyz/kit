@@ -265,4 +265,19 @@ describe('createBlockHeightExceedencePromiseFactory', () => {
         resolveSlotSubscription({ slot: 101n });
         await expect(blockHeightExceedencePromise).rejects.toThrow(/operation was aborted/);
     });
+    it('forwards the abort reason when the caller aborts', () => {
+        const abortController = new AbortController();
+        const abortReason = new Error('custom abort reason');
+        getBlockHeightExceedencePromise({
+            abortSignal: abortController.signal,
+            lastValidBlockHeight: 100n,
+        }).catch(() => {});
+        abortController.abort(abortReason);
+        expect(createSubscriptionIterable).toHaveBeenCalledWith({
+            abortSignal: expect.objectContaining({ aborted: true, reason: abortReason }),
+        });
+        expect(getEpochInfoRequestSender).toHaveBeenCalledWith({
+            abortSignal: expect.objectContaining({ aborted: true, reason: abortReason }),
+        });
+    });
 });

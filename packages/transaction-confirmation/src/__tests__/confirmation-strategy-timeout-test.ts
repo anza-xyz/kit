@@ -91,4 +91,30 @@ describe('getTimeoutPromise', () => {
         const cleanupSignal = (addEventListenerSpy.mock.calls[0][2] as { signal: AbortSignal }).signal;
         expect(cleanupSignal.aborted).toBe(true);
     });
+    it('throws immediately if started aborted', async () => {
+        expect.assertions(2);
+        const abortController = new AbortController();
+        const addEventListenerSpy = jest.spyOn(abortController.signal, 'addEventListener');
+        abortController.abort();
+        await expect(
+            getTimeoutPromise({
+                abortSignal: abortController.signal,
+                commitment: 'finalized',
+            }),
+        ).rejects.toThrow(/operation was aborted/);
+        expect(addEventListenerSpy).not.toHaveBeenCalled();
+    });
+    it('throws immediately with the signal reason if started aborted', async () => {
+        expect.assertions(2);
+        const abortController = new AbortController();
+        const addEventListenerSpy = jest.spyOn(abortController.signal, 'addEventListener');
+        abortController.abort('o no');
+        await expect(
+            getTimeoutPromise({
+                abortSignal: abortController.signal,
+                commitment: 'finalized',
+            }),
+        ).rejects.toMatchObject({ message: 'o no', name: 'AbortError' });
+        expect(addEventListenerSpy).not.toHaveBeenCalled();
+    });
 });
