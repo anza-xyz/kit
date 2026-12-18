@@ -4,6 +4,7 @@ import {
     SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_LIMIT_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS,
     SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE,
+    SOLANA_ERROR__TRANSACTION__LOADED_ACCOUNTS_DATA_SIZE_LIMIT_OUT_OF_RANGE,
     SolanaError,
 } from '@solana/errors';
 
@@ -306,6 +307,18 @@ describe('setTransactionMessageConfig validation', () => {
             }),
         );
     });
+
+    it.each([0, 1.5, 67_108_865])(
+        'rejects a loaded accounts data size limit of %p bytes',
+        loadedAccountsDataSizeLimit => {
+            expect(() => setTransactionMessageConfig({ loadedAccountsDataSizeLimit }, baseTx)).toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__LOADED_ACCOUNTS_DATA_SIZE_LIMIT_OUT_OF_RANGE, {
+                    loadedAccountsDataSizeLimit,
+                    maxLoadedAccountsDataSizeLimit: 64 * 1024 * 1024,
+                }),
+            );
+        },
+    );
 
     it('throws when the heap size is not a multiple of 1 KiB', () => {
         expect(() => setTransactionMessageConfig({ heapSize: 40_000 }, baseTx)).toThrow(

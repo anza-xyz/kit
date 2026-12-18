@@ -1,6 +1,7 @@
 import {
     SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_LIMIT_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE,
+    SOLANA_ERROR__TRANSACTION__LOADED_ACCOUNTS_DATA_SIZE_LIMIT_OUT_OF_RANGE,
     SolanaError,
 } from '@solana/errors';
 
@@ -62,6 +63,27 @@ export function assertIsValidHeapSize(heapSize: number): void {
             maxHeapSize: MAX_HEAP_SIZE,
             minHeapSize: MIN_HEAP_SIZE,
             multipleOf: HEAP_SIZE_MULTIPLE_OF,
+        });
+    }
+}
+
+const MAX_LOADED_ACCOUNTS_DATA_SIZE_LIMIT = 64 * 1024 * 1024;
+
+/**
+ * Checks that the runtime can honor the requested limit without clamping it to 64 MiB.
+ *
+ * @param loadedAccountsDataSizeLimit - The requested limit in bytes.
+ * @throws {SolanaError} If the limit is not a whole number of bytes from 1 through 67,108,864.
+ */
+export function assertIsValidLoadedAccountsDataSizeLimit(loadedAccountsDataSizeLimit: number): void {
+    if (
+        !Number.isInteger(loadedAccountsDataSizeLimit) ||
+        loadedAccountsDataSizeLimit < 1 ||
+        loadedAccountsDataSizeLimit > MAX_LOADED_ACCOUNTS_DATA_SIZE_LIMIT
+    ) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__LOADED_ACCOUNTS_DATA_SIZE_LIMIT_OUT_OF_RANGE, {
+            loadedAccountsDataSizeLimit,
+            maxLoadedAccountsDataSizeLimit: MAX_LOADED_ACCOUNTS_DATA_SIZE_LIMIT,
         });
     }
 }

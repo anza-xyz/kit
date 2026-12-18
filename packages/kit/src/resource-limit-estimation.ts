@@ -267,7 +267,11 @@ export function fillTransactionMessageProvisoryResourceLimits<TTransactionMessag
         result = setTransactionMessageComputeUnitLimit(PROVISORY_LIMIT, result);
     }
     if (result.version === 1 && getTransactionMessageLoadedAccountsDataSizeLimit(result) === undefined) {
-        result = setTransactionMessageLoadedAccountsDataSizeLimit(PROVISORY_LIMIT, result);
+        // Reserve the field with zero so the estimator can distinguish it from every valid explicit limit.
+        result = Object.freeze({
+            ...result,
+            config: Object.freeze({ ...result.config, loadedAccountsDataSizeLimit: PROVISORY_LIMIT }),
+        }) as TTransactionMessage;
     }
     return result;
 }
