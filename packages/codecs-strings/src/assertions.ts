@@ -27,7 +27,7 @@ import {
  * ```
  */
 export function assertValidBaseString(alphabet: string, testValue: string, givenValue = testValue) {
-    if (!testValue.match(new RegExp(`^[${alphabet}]*$`))) {
+    if (!testValue.match(new RegExp(`^[${alphabet.replace(/[\\\]^-]/g, '\\$&')}]*$`))) {
         throw new SolanaError(SOLANA_ERROR__CODECS__INVALID_STRING_FOR_BASE, {
             alphabet,
             base: alphabet.length,

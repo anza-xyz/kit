@@ -164,7 +164,8 @@ function partitionLeadingZeroes(
     value: string,
     zeroCharacter: string,
 ): [leadingZeros: string, tailChars: string | undefined] {
-    const [leadingZeros, tailChars] = value.split(new RegExp(`((?!${zeroCharacter}).*)`));
+    const escapedZeroCharacter = zeroCharacter.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+    const [leadingZeros, tailChars] = value.split(new RegExp(`((?!${escapedZeroCharacter}).*)`));
     return [leadingZeros, tailChars];
 }
 
