@@ -1,6 +1,7 @@
 import type { Address } from '@solana/addresses';
 import type { Signature } from '@solana/keys';
 import type { Commitment, Slot, TransactionError, UnixTimestamp } from '@solana/rpc-types';
+import type { TransactionId } from '@solana/transactions';
 
 type GetSignaturesForAddressTransaction = Readonly<{
     /** estimated production time of when transaction was processed. null if not available. */
@@ -11,8 +12,11 @@ type GetSignaturesForAddressTransaction = Readonly<{
     err: TransactionError | null;
     /** Memo associated with the transaction, null if no memo is present */
     memo: string | null;
-    /** transaction signature as base-58 encoded string */
-    signature: Signature;
+    /**
+     * transaction signature as base-58 encoded string, or the {@link TransactionId} of a v2
+     * transaction
+     */
+    signature: Signature | TransactionId;
     /** The slot that contains the block with the transaction */
     slot: Slot;
     /**
@@ -35,7 +39,7 @@ type GetSignaturesForAddressConfig = Readonly<{
      *
      * @defaultValue When omitted, the search starts from the top of the latest confirmed block.
      */
-    before?: Signature;
+    before?: Signature | TransactionId;
     /**
      * Fetch the signatures as of the highest slot that has reached this level of commitment.
      *
@@ -62,7 +66,7 @@ type GetSignaturesForAddressConfig = Readonly<{
      * @defaultValue When omitted, search will proceed until the limit (if supplied) or until 1,000
      * signatures have been found.
      */
-    until?: Signature;
+    until?: Signature | TransactionId;
 }>;
 
 export type GetSignaturesForAddressApi = {
@@ -78,7 +82,7 @@ export type GetSignaturesForAddressApi = {
         address: Address,
         config?: GetSignaturesForAddressConfig &
             Readonly<{
-                before: Signature;
+                before: Signature | TransactionId;
             }>,
     ): GetSignaturesForAddressApiResponse;
     /**

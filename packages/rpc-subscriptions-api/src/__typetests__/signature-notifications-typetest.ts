@@ -2,6 +2,7 @@
 import type { Signature } from '@solana/keys';
 import type { PendingRpcSubscriptionsRequest, RpcSubscriptions } from '@solana/rpc-subscriptions-spec';
 import type { SolanaRpcResponse, TransactionError } from '@solana/rpc-types';
+import type { TransactionId } from '@solana/transactions';
 
 import type { SignatureNotificationsApi } from '../signature-notifications';
 
@@ -109,3 +110,8 @@ void (async () => {
         >;
     }
 }
+
+// It accepts a v2 transaction ID.
+rpcSubscriptions.signatureNotifications(
+    'xxxxx' as TransactionId,
+) satisfies PendingRpcSubscriptionsRequest<TNotificationProcessed>;

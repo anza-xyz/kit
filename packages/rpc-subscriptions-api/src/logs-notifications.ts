@@ -1,6 +1,7 @@
 import type { Address } from '@solana/addresses';
 import type { Signature } from '@solana/keys';
 import type { Commitment, SolanaRpcResponse, TransactionError } from '@solana/rpc-types';
+import type { TransactionId } from '@solana/transactions';
 
 type LogsNotificationsApiNotification = SolanaRpcResponse<
     Readonly<{
@@ -8,8 +9,11 @@ type LogsNotificationsApiNotification = SolanaRpcResponse<
         err: TransactionError | null;
         /** Array of log messages the transaction instructions output during execution. */
         logs: readonly string[];
-        /** Transaction signature as base-58 encoded string */
-        signature: Signature;
+        /**
+         * Transaction signature as base-58 encoded string, or the {@link TransactionId} of a v2
+         * transaction
+         */
+        signature: Signature | TransactionId;
     }>
 >;
 

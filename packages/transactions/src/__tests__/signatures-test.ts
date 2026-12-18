@@ -44,15 +44,15 @@ describe('getSignatureFromTransaction', () => {
     });
     describe('given a v2 transaction', () => {
         // A v2 transaction message accepted by the SIMD-0759 reference validator, for which
-        // `sendTransaction` returned the transaction ID below.
+        // `sendTransaction` returned the transaction ID below (as the base58 index key `2tFwuVup…`, which is this
+        // hash followed by 32 `0xff` bytes, before the RPC switched to hex IDs).
         const V2_MESSAGE_BYTES = new Uint8Array(
             Buffer.from(
                 'ggEAAQwAAAACv2ssifmc6gb4Lc2FOhkNE96G5hps8skr1Xbvr84V6QEDJKEv92o3EgaJv3gaSj5C53uQPfziTHpUil8LSn36ICz0SHN4RALXBu8XHMRQhrITMBhtYw6UxC4kKPDjTgG62wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECcAAAAAAQACAgwAAAECAAAAgJaYAAAAAAA=',
                 'base64',
             ),
         ) as ReadonlyUint8Array as TransactionMessageBytes;
-        const V2_TRANSACTION_ID =
-            '2tFwuVupZuiy5cUnecvLgNDZN83uZToUYsBs58oti2jS811JXDFW2rhmSyyMLZWRC7UiHPkfTmqWMZ6DBk51bqS6';
+        const V2_TRANSACTION_ID = '5e383dd9fc263b336ee30067bead1955379db7430ec85f495ec71fee9ba20b27';
 
         it('returns the hash of the message as the transaction ID, not the fee payer signature', () => {
             const transaction: Transaction = {
