@@ -98,6 +98,38 @@ const V1_TRANSACTION_OVER_V1_LIMIT = compileTransaction(
     ),
 );
 
+const SMALL_V2_TRANSACTION_MESSAGE = pipe(
+    createTransactionMessage({ version: 2 }),
+    m => setTransactionMessageLifetimeUsingBlockhash(MOCK_BLOCKHASH, m),
+    m => setTransactionMessageFeePayer(address('22222222222222222222222222222222222222222222'), m),
+);
+
+// A v2 transaction whose size exceeds the legacy limit but is within the v1 and v2 limit.
+const V2_TRANSACTION_OVER_LEGACY_LIMIT = compileTransaction(
+    pipe(SMALL_V2_TRANSACTION_MESSAGE, m =>
+        appendTransactionMessageInstruction(
+            {
+                data: new Uint8Array(LEGACY_TRANSACTION_SIZE_LIMIT + 1),
+                programAddress: address('33333333333333333333333333333333333333333333'),
+            },
+            m,
+        ),
+    ),
+);
+
+// A v2 transaction whose size exceeds the v1 and v2 limit.
+const V2_TRANSACTION_OVER_V1_LIMIT = compileTransaction(
+    pipe(SMALL_V2_TRANSACTION_MESSAGE, m =>
+        appendTransactionMessageInstruction(
+            {
+                data: new Uint8Array(V1_TRANSACTION_SIZE_LIMIT + 1),
+                programAddress: address('33333333333333333333333333333333333333333333'),
+            },
+            m,
+        ),
+    ),
+);
+
 describe('getTransactionSize', () => {
     it('gets the size of a transaction', () => {
         expect(getTransactionSize(SMALL_TRANSACTION)).toBe(136);
@@ -122,6 +154,12 @@ describe('getTransactionSizeLimit', () => {
             V1_TRANSACTION_SIZE_LIMIT,
         );
     });
+
+    it('returns the v1 size limit for a v2 transaction', () => {
+        expect(getTransactionSizeLimit(compileTransaction(SMALL_V2_TRANSACTION_MESSAGE))).toBe(
+            V1_TRANSACTION_SIZE_LIMIT,
+        );
+    });
 });
 
 describe('isTransactionWithinSizeLimit', () => {
@@ -143,6 +181,14 @@ describe('isTransactionWithinSizeLimit', () => {
 
     it('returns false for a v1 transaction whose size exceeds the v1 limit', () => {
         expect(isTransactionWithinSizeLimit(V1_TRANSACTION_OVER_V1_LIMIT)).toBe(false);
+    });
+
+    it('returns true for a v2 transaction whose size exceeds the legacy limit but is within the v1 limit', () => {
+        expect(isTransactionWithinSizeLimit(V2_TRANSACTION_OVER_LEGACY_LIMIT)).toBe(true);
+    });
+
+    it('returns false for a v2 transaction whose size exceeds the v1 limit', () => {
+        expect(isTransactionWithinSizeLimit(V2_TRANSACTION_OVER_V1_LIMIT)).toBe(false);
     });
 });
 
@@ -176,7 +222,16 @@ describe('assertIsTransactionWithinSizeLimit', () => {
     it('throws for a v1 transaction whose size exceeds the v1 limit', () => {
         expect(() => assertIsTransactionWithinSizeLimit(V1_TRANSACTION_OVER_V1_LIMIT)).toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, {
-                transactionSize: 4271,
+                transactionSize: 8367,
+                transactionSizeLimit: V1_TRANSACTION_SIZE_LIMIT,
+            }),
+        );
+    });
+
+    it('throws for a v2 transaction whose size exceeds the v1 limit', () => {
+        expect(() => assertIsTransactionWithinSizeLimit(V2_TRANSACTION_OVER_V1_LIMIT)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, {
+                transactionSize: getTransactionSize(V2_TRANSACTION_OVER_V1_LIMIT),
                 transactionSizeLimit: V1_TRANSACTION_SIZE_LIMIT,
             }),
         );

@@ -44,6 +44,12 @@ const SMALL_V1_TRANSACTION_MESSAGE = pipe(
     m => setTransactionMessageFeePayer(address('22222222222222222222222222222222222222222222'), m),
 );
 
+const SMALL_V2_TRANSACTION_MESSAGE = pipe(
+    createTransactionMessage({ version: 2 }),
+    m => setTransactionMessageLifetimeUsingBlockhash(MOCK_BLOCKHASH, m),
+    m => setTransactionMessageFeePayer(address('22222222222222222222222222222222222222222222'), m),
+);
+
 describe('getTransactionMessageSizeLimit', () => {
     it('returns LEGACY_TRANSACTION_SIZE_LIMIT for a legacy transaction message', () => {
         const legacyMessage = pipe(createTransactionMessage({ version: 'legacy' }), m =>
@@ -58,6 +64,10 @@ describe('getTransactionMessageSizeLimit', () => {
 
     it('returns V1_TRANSACTION_SIZE_LIMIT for a v1 transaction message', () => {
         expect(getTransactionMessageSizeLimit(SMALL_V1_TRANSACTION_MESSAGE)).toBe(V1_TRANSACTION_SIZE_LIMIT);
+    });
+
+    it('returns V1_TRANSACTION_SIZE_LIMIT for a v2 transaction message', () => {
+        expect(getTransactionMessageSizeLimit(SMALL_V2_TRANSACTION_MESSAGE)).toBe(V1_TRANSACTION_SIZE_LIMIT);
     });
 });
 
@@ -105,6 +115,19 @@ describe('isTransactionMessageWithinSizeLimit', () => {
         );
         expect(isTransactionMessageWithinSizeLimit(v1MessageOverV1Limit)).toBe(false);
     });
+
+    it('returns false for a v2 message whose size exceeds the v1 limit', () => {
+        const v2MessageOverV1Limit = pipe(SMALL_V2_TRANSACTION_MESSAGE, m =>
+            appendTransactionMessageInstruction(
+                {
+                    data: new Uint8Array(V1_TRANSACTION_SIZE_LIMIT + 1),
+                    programAddress: address('33333333333333333333333333333333333333333333'),
+                },
+                m,
+            ),
+        );
+        expect(isTransactionMessageWithinSizeLimit(v2MessageOverV1Limit)).toBe(false);
+    });
 });
 
 describe('assertIsTransactionMessageWithinSizeLimit', () => {
@@ -146,7 +169,7 @@ describe('assertIsTransactionMessageWithinSizeLimit', () => {
         );
         expect(() => assertIsTransactionMessageWithinSizeLimit(v1MessageOverV1Limit)).toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, {
-                transactionSize: 4271,
+                transactionSize: 8367,
                 transactionSizeLimit: V1_TRANSACTION_SIZE_LIMIT,
             }),
         );
