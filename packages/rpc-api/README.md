@@ -36,6 +36,28 @@ These types represent the RPC methods available on a specific Solana cluster.
 
 For instance, the test clusters support the `RequestAirdropApi` while mainnet does not.
 
+### `GetBlockApi` and `GetTransactionApi`
+
+Use `instructionDataEncoding: 'base64'` to request raw instruction bytes as `[data, 'base64']` while keeping the transaction in JSON. Omitting the option or passing `'base58'` keeps the existing string format.
+
+```ts
+const block = await rpc.getBlock(slot, { instructionDataEncoding: 'base64', maxSupportedTransactionVersion: 0 }).send();
+const tx = await rpc.getTransaction(signature, { encoding: 'jsonParsed', instructionDataEncoding: 'base64' }).send();
+for (const instruction of tx?.transaction.message.instructions ?? []) {
+    if ('data' in instruction) {
+        if (!Array.isArray(instruction.data) || instruction.data[1] !== 'base64') {
+            throw new Error('Expected base64 instruction data from the RPC endpoint.');
+        }
+        const [base64] = instruction.data;
+        console.log(base64);
+    }
+}
+```
+
+The option applies to compiled and partially decoded instructions, including inner instructions. Fully parsed instructions keep their existing fields. Servers ignore the option for binary transactions and for `getBlock` requests with `transactionDetails` other than `'full'`.
+
+Check that your endpoint supports the option before using it. Some older servers reject the request or silently return base58 strings. Kit passes the response through without checking the encoding.
+
 ### `GetLeaderScheduleApi`
 
 On RPC nodes that support `keyByVoteAccount` (Agave 4.4 and later), pass `true` to key the leader schedule by vote account address instead of validator identity:

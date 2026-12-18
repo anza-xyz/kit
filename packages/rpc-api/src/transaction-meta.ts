@@ -3,6 +3,8 @@ import type {
     Base58EncodedBytes,
     Base64EncodedDataResponse,
     Blockhash,
+    EncodedInstructionData,
+    InstructionDataEncoding,
     Lamports,
     Reward,
     TokenBalance,
@@ -134,34 +136,35 @@ export type InstructionWithStackHeight = Readonly<{
 /**
  * The input data supplied to an invoked program.
  */
-export type InstructionWithData = Readonly<{
+export type InstructionWithData<TEncoding extends InstructionDataEncoding = 'base58'> = Readonly<{
     /** The input to the invoked program */
-    data: Base58EncodedBytes;
+    data: EncodedInstructionData<TEncoding>;
 }>;
 
 /**
  * An instruction as it appears in a non-parsed (`json`) transaction message, referencing accounts
  * and the program by their index into the message's account list.
  */
-export type TransactionInstruction = InstructionWithData &
-    Partial<InstructionWithStackHeight> &
-    Readonly<{
-        /**
-         * An ordered list of indices that indicate which accounts in the transaction message's
-         * accounts list are loaded by this instruction.
-         */
-        accounts: readonly number[];
-        /**
-         * The index of the address in the transaction message's accounts list associated with the
-         * program to invoke.
-         */
-        programIdIndex: number;
-    }>;
+export type TransactionInstruction<TEncoding extends InstructionDataEncoding = 'base58'> =
+    InstructionWithData<TEncoding> &
+        Partial<InstructionWithStackHeight> &
+        Readonly<{
+            /**
+             * An ordered list of indices that indicate which accounts in the transaction message's
+             * accounts list are loaded by this instruction.
+             */
+            accounts: readonly number[];
+            /**
+             * The index of the address in the transaction message's accounts list associated with the
+             * program to invoke.
+             */
+            programIdIndex: number;
+        }>;
 
 /**
  * A confirmed transaction whose message is materialized as structured JSON (the `json` encoding).
  */
-export type TransactionJson = Readonly<{
+export type TransactionJson<TEncoding extends InstructionDataEncoding = 'base58'> = Readonly<{
     message: {
         /** An ordered list of addresses belonging to the accounts loaded by this transaction */
         accountKeys: readonly Address[];
@@ -194,7 +197,7 @@ export type TransactionJson = Readonly<{
              */
             numRequiredSignatures: number;
         };
-        instructions: readonly TransactionInstruction[];
+        instructions: readonly TransactionInstruction<TEncoding>[];
     };
 }> &
     TransactionBase;
@@ -203,14 +206,15 @@ export type TransactionJson = Readonly<{
  * An instruction in a `jsonParsed` transaction whose owning program has no instruction parser, so
  * it materializes as a list of accounts, a program address, and base58-encoded instruction data.
  */
-export type PartiallyDecodedTransactionInstruction = InstructionWithData &
-    Partial<InstructionWithStackHeight> &
-    Readonly<{
-        /** An ordered list of addresses belonging to the accounts loaded by this instruction */
-        accounts: readonly Address[];
-        /** The address of the program to invoke */
-        programId: Address;
-    }>;
+export type PartiallyDecodedTransactionInstruction<TEncoding extends InstructionDataEncoding = 'base58'> =
+    InstructionWithData<TEncoding> &
+        Partial<InstructionWithStackHeight> &
+        Readonly<{
+            /** An ordered list of addresses belonging to the accounts loaded by this instruction */
+            accounts: readonly Address[];
+            /** The address of the program to invoke */
+            programId: Address;
+        }>;
 
 /**
  * An instruction in a `jsonParsed` transaction whose owning program's instruction parser succeeded,
@@ -255,13 +259,13 @@ export type ParsedAccount = Readonly<{
  * A confirmed transaction whose message has been processed by account and instruction parsers (the
  * `jsonParsed` encoding).
  */
-export type TransactionJsonParsed = Readonly<{
+export type TransactionJsonParsed<TEncoding extends InstructionDataEncoding = 'base58'> = Readonly<{
     message: {
         /**
          * An ordered list of parsed accounts belonging to the accounts loaded by this transaction
          */
         accountKeys: readonly ParsedAccount[];
-        instructions: readonly (ParsedTransactionInstruction | PartiallyDecodedTransactionInstruction)[];
+        instructions: readonly (ParsedTransactionInstruction | PartiallyDecodedTransactionInstruction<TEncoding>)[];
     };
 }> &
     TransactionBase;
@@ -295,18 +299,18 @@ export type InnerInstructions<TInstructionType> = Readonly<{
 /**
  * The inner-instruction metadata of a non-parsed (`json`/`base58`/`base64`) transaction.
  */
-export type TransactionMetaInnerInstructionsNotParsed = Readonly<{
+export type TransactionMetaInnerInstructionsNotParsed<TEncoding extends InstructionDataEncoding = 'base58'> = Readonly<{
     /** A list of instructions called by programs via cross-program invocation (CPI) */
-    innerInstructions?: readonly InnerInstructions<TransactionInstruction>[] | null;
+    innerInstructions?: readonly InnerInstructions<TransactionInstruction<TEncoding>>[] | null;
 }>;
 
 /**
  * The inner-instruction metadata of a `jsonParsed` transaction.
  */
-export type TransactionMetaInnerInstructionsParsed = Readonly<{
+export type TransactionMetaInnerInstructionsParsed<TEncoding extends InstructionDataEncoding = 'base58'> = Readonly<{
     /** A list of instructions called by programs via cross-program invocation (CPI) */
     innerInstructions?:
-        | readonly InnerInstructions<ParsedTransactionInstruction | PartiallyDecodedTransactionInstruction>[]
+        | readonly InnerInstructions<ParsedTransactionInstruction | PartiallyDecodedTransactionInstruction<TEncoding>>[]
         | null;
 }>;
 

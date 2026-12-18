@@ -31,9 +31,21 @@ type InstructionWithStackHeight = Readonly<{
     stackHeight: number; // FIXME(https://github.com/anza-xyz/agave/issues/5732) Should be `1` instead of `null` at base of stack
 }>;
 
-type InstructionWithData = Readonly<{
+/**
+ * Encodings for raw instruction data in JSON responses from `getBlock` and `getTransaction`.
+ */
+export type InstructionDataEncoding = 'base58' | 'base64';
+
+/**
+ * Raw instruction bytes as a base58 string by default, or a tagged tuple when base64 is requested.
+ */
+export type EncodedInstructionData<TEncoding extends InstructionDataEncoding = 'base58'> = TEncoding extends 'base64'
+    ? Base64EncodedDataResponse
+    : Base58EncodedBytes;
+
+type InstructionWithData<TEncoding extends InstructionDataEncoding> = Readonly<{
     /** The input to the invoked program */
-    data: Base58EncodedBytes;
+    data: EncodedInstructionData<TEncoding>;
 }>;
 
 type ParsedTransactionInstruction = Partial<InstructionWithStackHeight> &
@@ -54,14 +66,15 @@ type ParsedTransactionInstruction = Partial<InstructionWithStackHeight> &
         programId: Address;
     }>;
 
-type PartiallyDecodedTransactionInstruction = InstructionWithData &
-    Partial<InstructionWithStackHeight> &
-    Readonly<{
-        /** An ordered list of addresses belonging to the accounts loaded by this instruction */
-        accounts: readonly Address[];
-        /** The address of the program to invoke */
-        programId: Address;
-    }>;
+type PartiallyDecodedTransactionInstruction<TEncoding extends InstructionDataEncoding> =
+    InstructionWithData<TEncoding> &
+        Partial<InstructionWithStackHeight> &
+        Readonly<{
+            /** An ordered list of addresses belonging to the accounts loaded by this instruction */
+            accounts: readonly Address[];
+            /** The address of the program to invoke */
+            programId: Address;
+        }>;
 
 type ReturnData = {
     /** A tuple whose first element is the bytes of the return data as a base64-encoded string. */
@@ -70,7 +83,7 @@ type ReturnData = {
     programId: Address;
 };
 
-type TransactionInstruction = InstructionWithData &
+type TransactionInstruction<TEncoding extends InstructionDataEncoding> = InstructionWithData<TEncoding> &
     Partial<InstructionWithStackHeight> &
     Readonly<{
         /**
@@ -271,25 +284,33 @@ type TransactionForFullMetaBase = Readonly<{
 }> &
     TransactionForAccountsMetaBase;
 
-export type TransactionForFullMetaInnerInstructionsUnparsed = Readonly<{
-    /** A list of instructions called by programs via cross-program invocation (CPI) */
-    innerInstructions: readonly Readonly<{
-        /** The index of the instruction in the transaction */
-        index: number;
-        /** The instructions */
-        instructions: readonly TransactionInstruction[];
-    }>[];
-}>;
+/**
+ * Compiled inner instructions in transaction metadata.
+ */
+export type TransactionForFullMetaInnerInstructionsUnparsed<TEncoding extends InstructionDataEncoding = 'base58'> =
+    Readonly<{
+        /** A list of instructions called by programs via cross-program invocation (CPI) */
+        innerInstructions: readonly Readonly<{
+            /** The index of the instruction in the transaction */
+            index: number;
+            /** The instructions */
+            instructions: readonly TransactionInstruction<TEncoding>[];
+        }>[];
+    }>;
 
-export type TransactionForFullMetaInnerInstructionsParsed = Readonly<{
-    /** A list of instructions called by programs via cross-program invocation (CPI) */
-    innerInstructions: readonly Readonly<{
-        /** The index of the instruction in the transaction */
-        index: number;
-        /** The instructions */
-        instructions: readonly (ParsedTransactionInstruction | PartiallyDecodedTransactionInstruction)[];
-    }>[];
-}>;
+/**
+ * Parsed and partially decoded inner instructions in transaction metadata.
+ */
+export type TransactionForFullMetaInnerInstructionsParsed<TEncoding extends InstructionDataEncoding = 'base58'> =
+    Readonly<{
+        /** A list of instructions called by programs via cross-program invocation (CPI) */
+        innerInstructions: readonly Readonly<{
+            /** The index of the instruction in the transaction */
+            index: number;
+            /** The instructions */
+            instructions: readonly (ParsedTransactionInstruction | PartiallyDecodedTransactionInstruction<TEncoding>)[];
+        }>[];
+    }>;
 
 // According to the RPC docs: "Transaction addresses loaded from address lookup tables.
 // Undefined if maxSupportedTransactionVersion is not set in request params, or if jsonParsed
@@ -359,68 +380,79 @@ export type TransactionForFullBase64<TMaxSupportedTransactionVersion extends Tra
 
 // JsonParsed
 
-type TransactionForFullTransactionJsonParsedBase = Readonly<{
+type TransactionForFullTransactionJsonParsedBase<TEncoding extends InstructionDataEncoding> = Readonly<{
     message: Readonly<{
-        instructions: readonly (ParsedTransactionInstruction | PartiallyDecodedTransactionInstruction)[];
+        instructions: readonly (ParsedTransactionInstruction | PartiallyDecodedTransactionInstruction<TEncoding>)[];
     }> &
         TransactionMessageBase;
 }> &
     TransactionWithSignatures;
 
-export type TransactionForFullJsonParsed<TMaxSupportedTransactionVersion extends TransactionVersion | void> =
-    TMaxSupportedTransactionVersion extends void
-        ? Readonly<{
-              meta: (TransactionForFullMetaBase & TransactionForFullMetaInnerInstructionsParsed) | null;
-              transaction: TransactionForFullTransactionJsonParsedBase & {
+/**
+ * A full transaction returned by `getBlock` with `jsonParsed` encoding.
+ */
+export type TransactionForFullJsonParsed<
+    TMaxSupportedTransactionVersion extends TransactionVersion | void,
+    TEncoding extends InstructionDataEncoding = 'base58',
+> = TMaxSupportedTransactionVersion extends void
+    ? Readonly<{
+          meta: (TransactionForFullMetaBase & TransactionForFullMetaInnerInstructionsParsed<TEncoding>) | null;
+          transaction: TransactionForFullTransactionJsonParsedBase<TEncoding> & {
+              message: Readonly<{
+                  /** Parsed accounts */
+                  accountKeys: readonly TransactionParsedAccountLegacy[];
+              }>;
+          };
+      }>
+    : Readonly<{
+          meta:
+              | (TransactionForFullMetaBase &
+                    TransactionForFullMetaInnerInstructionsParsed<TEncoding> &
+                    TransactionForFullMetaLoadedAddresses)
+              | null;
+          transaction: TransactionForFullTransactionAddressTableLookups &
+              TransactionForFullTransactionJsonParsedBase<TEncoding> & {
                   message: Readonly<{
                       /** Parsed accounts */
                       accountKeys: readonly TransactionParsedAccountLegacy[];
                   }>;
               };
-          }>
-        : Readonly<{
-              meta:
-                  | (TransactionForFullMetaBase &
-                        TransactionForFullMetaInnerInstructionsParsed &
-                        TransactionForFullMetaLoadedAddresses)
-                  | null;
-              transaction: TransactionForFullTransactionAddressTableLookups &
-                  TransactionForFullTransactionJsonParsedBase & {
-                      message: Readonly<{
-                          /** Parsed accounts */
-                          accountKeys: readonly TransactionParsedAccountLegacy[];
-                      }>;
-                  };
-              version: TransactionVersion;
-          }>;
+          version: TransactionVersion;
+      }>;
 
 // Json
 
-type TransactionForFullTransactionJsonBase = Readonly<{
+type TransactionForFullTransactionJsonBase<TEncoding extends InstructionDataEncoding> = Readonly<{
     message: Readonly<{
         /** An ordered list of addresses belonging to the accounts loaded by this transaction */
         accountKeys: readonly Address[];
-        instructions: readonly TransactionInstruction[];
+        instructions: readonly TransactionInstruction<TEncoding>[];
     }> &
         TransactionMessageBase;
 }> &
     TransactionWithSignatures;
 
-export type TransactionForFullJson<TMaxSupportedTransactionVersion extends TransactionVersion | void> =
-    TMaxSupportedTransactionVersion extends void
-        ? Readonly<{
-              meta: (TransactionForFullMetaBase & TransactionForFullMetaInnerInstructionsUnparsed) | null;
-              transaction: TransactionForFullTransactionJsonBase;
-          }>
-        : Readonly<{
-              meta:
-                  | (TransactionForFullMetaBase &
-                        TransactionForFullMetaInnerInstructionsUnparsed &
-                        TransactionForFullMetaLoadedAddresses)
-                  | null;
-              transaction: TransactionForFullTransactionAddressTableLookups & TransactionForFullTransactionJsonBase;
-              version: TransactionVersion;
-          }>;
+/**
+ * A full transaction returned by `getBlock` with `json` encoding.
+ */
+export type TransactionForFullJson<
+    TMaxSupportedTransactionVersion extends TransactionVersion | void,
+    TEncoding extends InstructionDataEncoding = 'base58',
+> = TMaxSupportedTransactionVersion extends void
+    ? Readonly<{
+          meta: (TransactionForFullMetaBase & TransactionForFullMetaInnerInstructionsUnparsed<TEncoding>) | null;
+          transaction: TransactionForFullTransactionJsonBase<TEncoding>;
+      }>
+    : Readonly<{
+          meta:
+              | (TransactionForFullMetaBase &
+                    TransactionForFullMetaInnerInstructionsUnparsed<TEncoding> &
+                    TransactionForFullMetaLoadedAddresses)
+              | null;
+          transaction: TransactionForFullTransactionAddressTableLookups &
+              TransactionForFullTransactionJsonBase<TEncoding>;
+          version: TransactionVersion;
+      }>;
 
 type RewardBase = Readonly<{
     /** The number of reward {@link Lamports} credited or debited to the account */
