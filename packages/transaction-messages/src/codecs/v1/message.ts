@@ -10,7 +10,11 @@ import {
 import { getArrayDecoder, getArrayEncoder, getStructDecoder, getStructEncoder } from '@solana/codecs-data-structures';
 import { getU8Decoder, getU8Encoder, getU32Decoder, getU32Encoder } from '@solana/codecs-numbers';
 
-import { CompiledTransactionMessageWithLifetime, V1CompiledTransactionMessage } from '../..';
+import {
+    CompiledTransactionMessageWithLifetime,
+    V1CompiledTransactionMessage,
+    V2CompiledTransactionMessage,
+} from '../..';
 import { InstructionPayload } from '../../compile/v1/instructions';
 import { getMessageHeaderDecoder, getMessageHeaderEncoder } from '../legacy/header';
 import { getLifetimeTokenDecoder, getLifetimeTokenEncoder } from '../legacy/lifetime-token';
@@ -24,7 +28,9 @@ import {
 } from './instruction';
 
 export function getMessageEncoder(): VariableSizeEncoder<
-    V1CompiledTransactionMessage | (CompiledTransactionMessageWithLifetime & V1CompiledTransactionMessage)
+    | V1CompiledTransactionMessage
+    | V2CompiledTransactionMessage
+    | (CompiledTransactionMessageWithLifetime & (V1CompiledTransactionMessage | V2CompiledTransactionMessage))
 > {
     return transformEncoder(
         getStructEncoder([
@@ -47,19 +53,21 @@ export function getMessageEncoder(): VariableSizeEncoder<
 }
 
 export function getMessageDecoder(): VariableSizeDecoder<
-    CompiledTransactionMessageWithLifetime & V1CompiledTransactionMessage
+    CompiledTransactionMessageWithLifetime & (V1CompiledTransactionMessage | V2CompiledTransactionMessage)
 > {
     return createDecoder({
         read(bytes, offset) {
-            const [{ header, configMask, lifetimeToken, numInstructions, numStaticAccounts }, afterFixedFields] =
-                getStructDecoder([
-                    ['version', getTransactionVersionDecoder()],
-                    ['header', getMessageHeaderDecoder()],
-                    ['configMask', getU32Decoder()],
-                    ['lifetimeToken', getLifetimeTokenDecoder()],
-                    ['numInstructions', getU8Decoder()],
-                    ['numStaticAccounts', getU8Decoder()],
-                ]).read(bytes, offset);
+            const [
+                { version, header, configMask, lifetimeToken, numInstructions, numStaticAccounts },
+                afterFixedFields,
+            ] = getStructDecoder([
+                ['version', getTransactionVersionDecoder()],
+                ['header', getMessageHeaderDecoder()],
+                ['configMask', getU32Decoder()],
+                ['lifetimeToken', getLifetimeTokenDecoder()],
+                ['numInstructions', getU8Decoder()],
+                ['numStaticAccounts', getU8Decoder()],
+            ]).read(bytes, offset);
 
             let nextOffset = afterFixedFields;
             const [staticAccounts, afterAddresses] = getArrayDecoder(getAddressDecoder(), {
@@ -85,7 +93,8 @@ export function getMessageDecoder(): VariableSizeDecoder<
                 nextOffset = next;
             }
 
-            const compiledMessage: CompiledTransactionMessageWithLifetime & V1CompiledTransactionMessage = {
+            const compiledMessage: CompiledTransactionMessageWithLifetime &
+                (V1CompiledTransactionMessage | V2CompiledTransactionMessage) = {
                 configMask,
                 configValues,
                 header,
@@ -95,7 +104,7 @@ export function getMessageDecoder(): VariableSizeDecoder<
                 numInstructions,
                 numStaticAccounts,
                 staticAccounts,
-                version: 1,
+                version: version as 1 | 2,
             };
 
             return [compiledMessage, nextOffset];
@@ -104,8 +113,10 @@ export function getMessageDecoder(): VariableSizeDecoder<
 }
 
 export function getMessageCodec(): VariableSizeCodec<
-    V1CompiledTransactionMessage | (CompiledTransactionMessageWithLifetime & V1CompiledTransactionMessage),
-    CompiledTransactionMessageWithLifetime & V1CompiledTransactionMessage
+    | V1CompiledTransactionMessage
+    | V2CompiledTransactionMessage
+    | (CompiledTransactionMessageWithLifetime & (V1CompiledTransactionMessage | V2CompiledTransactionMessage)),
+    CompiledTransactionMessageWithLifetime & (V1CompiledTransactionMessage | V2CompiledTransactionMessage)
 > {
     return combineCodec(getMessageEncoder(), getMessageDecoder());
 }

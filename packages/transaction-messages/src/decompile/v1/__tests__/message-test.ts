@@ -4,7 +4,11 @@ import { Address } from '@solana/addresses';
 import { AccountRole } from '@solana/instructions';
 import { Blockhash } from '@solana/rpc-types';
 
-import { CompiledTransactionMessageWithLifetime, V1CompiledTransactionMessage } from '../../../compile/message';
+import {
+    CompiledTransactionMessageWithLifetime,
+    V1CompiledTransactionMessage,
+    V2CompiledTransactionMessage,
+} from '../../../compile/message';
 import { CompiledTransactionConfigValue } from '../../../compile/v1/config';
 import { Nonce } from '../../../durable-nonce';
 import { decompileTransactionMessage } from '../message';
@@ -44,6 +48,21 @@ describe('decompileTransactionMessage (v1)', () => {
             version: 1,
         };
     }
+
+    it('decompiles a v2 compiled message into a v2 transaction message', () => {
+        const compiledTransaction: CompiledTransactionMessageWithLifetime & V2CompiledTransactionMessage = {
+            ...getMockV1CompiledTransactionMessage({ lifetimeToken: blockhash }),
+            configMask: 0b00100,
+            configValues: [{ kind: 'u32', value: 200_000 }],
+            version: 2,
+        };
+
+        const transaction = decompileTransactionMessage(compiledTransaction);
+
+        expect(transaction.version).toBe(2);
+        expect(transaction.feePayer.address).toBe(feePayer);
+        expect(transaction).toHaveProperty('config', { computeUnitLimit: 200_000 });
+    });
 
     describe('for a transaction with a blockhash lifetime', () => {
         it('decompiles a v1 transaction with no instructions and no config', () => {

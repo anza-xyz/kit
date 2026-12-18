@@ -21,8 +21,8 @@ const LOADED_ACCOUNTS_DATA_SIZE_LIMIT_A = 60_000;
 const LOADED_ACCOUNTS_DATA_SIZE_LIMIT_B = 100_000;
 
 describe('setTransactionMessageLoadedAccountsDataSizeLimit', () => {
-    describe('given a v1 transaction', () => {
-        const baseTx: TransactionMessage & { version: 1 } = { instructions: [], version: 1 };
+    describe.each([1, 2] as const)('given a v%s transaction', version => {
+        const baseTx: TransactionMessage & { version: 1 | 2 } = { instructions: [], version };
 
         it('sets the loaded accounts data size limit on the transaction', () => {
             const txWithLimit = setTransactionMessageLoadedAccountsDataSizeLimit(
@@ -240,17 +240,17 @@ describe('setTransactionMessageLoadedAccountsDataSizeLimit', () => {
 });
 
 describe('getTransactionMessageLoadedAccountsDataSizeLimit', () => {
-    describe('given a v1 transaction', () => {
+    describe.each([1, 2] as const)('given a v%s transaction', version => {
         it('returns undefined without config', () => {
-            const tx: TransactionMessage = { instructions: [], version: 1 };
+            const tx: TransactionMessage = { instructions: [], version };
             expect(getTransactionMessageLoadedAccountsDataSizeLimit(tx)).toBeUndefined();
         });
 
         it('returns the value from config', () => {
-            const tx: TransactionMessage & { version: 1 } = {
+            const tx: TransactionMessage & { version: 1 | 2 } = {
                 config: { loadedAccountsDataSizeLimit: LOADED_ACCOUNTS_DATA_SIZE_LIMIT_A },
                 instructions: [],
-                version: 1,
+                version,
             };
             expect(getTransactionMessageLoadedAccountsDataSizeLimit(tx)).toBe(LOADED_ACCOUNTS_DATA_SIZE_LIMIT_A);
         });

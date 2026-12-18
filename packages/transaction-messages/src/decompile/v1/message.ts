@@ -16,11 +16,12 @@ import { decompileTransactionConfig } from './config';
 import { decompileInstructions } from './instructions';
 
 export function decompileTransactionMessage(
-    compiledTransactionMessage: CompiledTransactionMessage & CompiledTransactionMessageWithLifetime & { version: 1 },
+    compiledTransactionMessage: CompiledTransactionMessage &
+        CompiledTransactionMessageWithLifetime & { version: 1 | 2 },
     config?: {
         lastValidBlockHeight?: bigint;
     },
-): TransactionMessage & TransactionMessageWithFeePayer & TransactionMessageWithLifetime & { version: 1 } {
+): TransactionMessage & TransactionMessageWithFeePayer & TransactionMessageWithLifetime & { version: 1 | 2 } {
     const feePayer = getFeePayer(compiledTransactionMessage.staticAccounts);
     const accountMetas = getAccountMetas(compiledTransactionMessage);
     const transactionConfig = decompileTransactionConfig(
@@ -38,8 +39,11 @@ export function decompileTransactionMessage(
         config?.lastValidBlockHeight,
     );
 
+    type ReturnType = TransactionMessage &
+        TransactionMessageWithFeePayer &
+        TransactionMessageWithLifetime & { version: typeof compiledTransactionMessage.version };
     return pipe(
-        createTransactionMessage({ version: 1 }),
+        createTransactionMessage({ version: compiledTransactionMessage.version }),
         // Attach the decoded config directly instead of going through `setTransactionMessageConfig`,
         // which validates resource limits. Decoding must not reject a transaction merely because it
         // carries values the runtime would refuse; callers need to be able to inspect such messages.
@@ -51,5 +55,5 @@ export function decompileTransactionMessage(
             'blockhash' in lifetimeConstraint
                 ? setTransactionMessageLifetimeUsingBlockhash(lifetimeConstraint, m)
                 : setTransactionMessageLifetimeUsingDurableNonce(lifetimeConstraint, m),
-    );
+    ) as ReturnType;
 }

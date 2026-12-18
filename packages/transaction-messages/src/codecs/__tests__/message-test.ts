@@ -7,6 +7,7 @@ import {
     LegacyCompiledTransactionMessage,
     V0CompiledTransactionMessage,
     V1CompiledTransactionMessage,
+    V2CompiledTransactionMessage,
 } from '../../compile/message';
 import {
     getCompiledTransactionMessageCodec,
@@ -238,14 +239,42 @@ describe.each([getCompiledTransactionMessageCodec, getCompiledTransactionMessage
             );
         });
 
-        it('errors when encoding an unsupported v2 transaction', () => {
-            const message = {
+        it('encodes a v2 transaction identically to a v1 transaction apart from the version byte', () => {
+            const v1Message: CompiledTransactionMessageWithLifetime & V1CompiledTransactionMessage = {
+                configMask: 0b00100,
+                configValues: [{ kind: 'u32', value: 200000 }], // Compute unit limit
+                header: {
+                    numReadonlyNonSignerAccounts: 0,
+                    numReadonlySignerAccounts: 0,
+                    numSignerAccounts: 1,
+                },
+                instructionHeaders: [],
+                instructionPayloads: [],
+                lifetimeToken: 'gBxS1f6uyyGPuW5MzGBukidSb71jdsCb5fZaoSzULE5',
+                numInstructions: 0,
+                numStaticAccounts: 1,
+                staticAccounts: ['k7FaK87WHGVXzkaoHb7CdVPgkKDQhZ29VLDeBVbDfYn' as Address],
+                version: 1,
+            };
+            const v2Message: CompiledTransactionMessageWithLifetime & V2CompiledTransactionMessage = {
+                ...v1Message,
                 version: 2,
+            };
+
+            const v1Bytes = encoder.encode(v1Message);
+            const v2Bytes = encoder.encode(v2Message);
+            expect(v2Bytes[0]).toBe(130); // 2 + version mask (0x80)
+            expect(v2Bytes.subarray(1)).toStrictEqual(v1Bytes.subarray(1));
+        });
+
+        it('errors when encoding an unsupported v3 transaction', () => {
+            const message = {
+                version: 3,
             } as unknown as CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
             expect(() => encoder.encode(message)).toThrow(
                 new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-                    unsupportedVersion: 2,
+                    unsupportedVersion: 3,
                 }),
             );
         });
@@ -462,11 +491,57 @@ describe.each([getCompiledTransactionMessageCodec, getCompiledTransactionMessage
             });
         });
 
-        it('errors when decoding a transaction with an unsupported version', () => {
+        it('decodes a v2 transaction using the v1 message format', () => {
             // prettier-ignore
             const bytes = new Uint8Array([
                 /** VERSION HEADER */
                 130, // 2 + version mask (0x80)
+
+                /** MESSAGE HEADER */
+                1, 0, 0,
+
+                /** CONFIG MASK */
+                4, 0, 0, 0, // configMask (u32) = 0b00100
+
+                /** LIFETIME TOKEN */
+                10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10,
+
+                /** NUM INSTRUCTIONS */
+                0,
+
+                /** NUM ADDRESSES */
+                1,
+
+                /** STATIC ADDRESSES */
+                11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+
+                /** CONFIG VALUES */
+                64, 13, 3, 0, // 200000 as u32
+            ]);
+
+            expect(decoder.decode(bytes)).toStrictEqual({
+                configMask: 4,
+                configValues: [{ kind: 'u32', value: 200000 }],
+                header: {
+                    numReadonlyNonSignerAccounts: 0,
+                    numReadonlySignerAccounts: 0,
+                    numSignerAccounts: 1,
+                },
+                instructionHeaders: [],
+                instructionPayloads: [],
+                lifetimeToken: 'gBxS1f6uyyGPuW5MzGBukidSb71jdsCb5fZaoSzULE5',
+                numInstructions: 0,
+                numStaticAccounts: 1,
+                staticAccounts: ['k7FaK87WHGVXzkaoHb7CdVPgkKDQhZ29VLDeBVbDfYn'],
+                version: 2,
+            });
+        });
+
+        it('errors when decoding a transaction with an unsupported version', () => {
+            // prettier-ignore
+            const bytes = new Uint8Array([
+                /** VERSION HEADER */
+                131, // 3 + version mask (0x80)
 
                 /** The rest of the bytes don't matter since the decoder should error on the version */
                 0, 0, 0, 0,
@@ -474,7 +549,7 @@ describe.each([getCompiledTransactionMessageCodec, getCompiledTransactionMessage
 
             expect(() => decoder.decode(bytes)).toThrow(
                 new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-                    unsupportedVersion: 2,
+                    unsupportedVersion: 3,
                 }),
             );
         });

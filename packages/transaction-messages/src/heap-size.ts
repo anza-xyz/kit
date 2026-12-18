@@ -34,6 +34,7 @@ import { areV1ConfigsEqual, isV1ConfigEmpty } from './v1-transaction-config';
 export function getTransactionMessageHeapSize(transactionMessage: TransactionMessage): number | undefined {
     switch (transactionMessage.version) {
         case 1:
+        case 2:
             return transactionMessage.config?.heapSize;
         default:
             return getTransactionMessageHeapSizeUsingInstruction(transactionMessage);
@@ -76,13 +77,14 @@ export function setTransactionMessageHeapSize<TTransactionMessage extends Transa
     }
     switch (transactionMessage.version) {
         case 1:
+        case 2:
             return setTransactionMessageHeapSizeUsingConfig(heapSize, transactionMessage) as TTransactionMessage;
         default:
             return setTransactionMessageHeapSizeUsingInstruction(heapSize, transactionMessage);
     }
 }
 
-function setTransactionMessageHeapSizeUsingConfig<TTransactionMessage extends TransactionMessage & { version: 1 }>(
+function setTransactionMessageHeapSizeUsingConfig<TTransactionMessage extends TransactionMessage & { version: 1 | 2 }>(
     heapSize: number | undefined,
     transactionMessage: TTransactionMessage,
 ): TTransactionMessage {

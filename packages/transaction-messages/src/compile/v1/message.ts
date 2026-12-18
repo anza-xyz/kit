@@ -39,12 +39,23 @@ export type V1CompiledTransactionMessage = Readonly<{
     version: 1;
 }>;
 
+/**
+ * A compiled v2 transaction message (SIMD-0759).
+ *
+ * The v2 message format is identical to the v1 format apart from its version number, so this has
+ * the same shape as a {@link V1CompiledTransactionMessage}.
+ */
+export type V2CompiledTransactionMessage = Omit<V1CompiledTransactionMessage, 'version'> & Readonly<{ version: 2 }>;
+
 export function compileTransactionMessage<
-    TTransactionMessage extends TransactionMessage & TransactionMessageWithFeePayer & { version: 1 },
+    TTransactionMessage extends TransactionMessage & TransactionMessageWithFeePayer & { version: 1 | 2 },
 >(
     transactionMessage: TTransactionMessage,
-): ForwardTransactionMessageLifetime<V1CompiledTransactionMessage, TTransactionMessage> {
-    type ReturnType = ForwardTransactionMessageLifetime<V1CompiledTransactionMessage, TTransactionMessage>;
+): ForwardTransactionMessageLifetime<V1CompiledTransactionMessage | V2CompiledTransactionMessage, TTransactionMessage> {
+    type ReturnType = ForwardTransactionMessageLifetime<
+        V1CompiledTransactionMessage | V2CompiledTransactionMessage,
+        TTransactionMessage
+    >;
     const addressMap = getAddressMapFromInstructions(
         transactionMessage.feePayer.address,
         transactionMessage.instructions,
@@ -85,7 +96,7 @@ export function compileTransactionMessage<
     const lifetimeConstraint = (transactionMessage as Partial<TransactionMessageWithLifetime>).lifetimeConstraint;
 
     return {
-        version: 1,
+        version: transactionMessage.version,
         ...(lifetimeConstraint ? { lifetimeToken: getCompiledLifetimeToken(lifetimeConstraint) } : null),
         configMask: getTransactionConfigMask(transactionMessage.config ?? {}),
         configValues: getTransactionConfigValues(transactionMessage.config ?? {}),

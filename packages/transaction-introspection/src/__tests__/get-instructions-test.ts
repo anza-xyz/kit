@@ -163,6 +163,32 @@ describe('getInstructionsFromCompiledTransactionMessage', () => {
         expect(result[0].data).toStrictEqual(new Uint8Array([1, 2, 3]));
     });
 
+    it('resolves v2 messages the same way as v1 messages', () => {
+        const v2 = {
+            configMask: 0,
+            configValues: [],
+            header: {
+                numReadonlyNonSignerAccounts: 1,
+                numReadonlySignerAccounts: 0,
+                numSignerAccounts: 1,
+            },
+            instructionHeaders: [{ numInstructionAccounts: 1, numInstructionDataBytes: 3, programAccountIndex: 1 }],
+            instructionPayloads: [{ instructionAccountIndices: [0], instructionData: new Uint8Array([1, 2, 3]) }],
+            numInstructions: 1,
+            numStaticAccounts: 2,
+            staticAccounts: ['fee-payer' as Address, 'program' as Address],
+            version: 2,
+        } as unknown as CompiledTransactionMessage;
+
+        const result = getInstructionsFromCompiledTransactionMessage(v2);
+        expect(result).toHaveLength(1);
+        expect(result[0]).toMatchObject({
+            accounts: [{ address: 'fee-payer', role: AccountRole.WRITABLE_SIGNER }],
+            programAddress: 'program',
+        });
+        expect(result[0].data).toStrictEqual(new Uint8Array([1, 2, 3]));
+    });
+
     it('throws SOLANA_ERROR__TRANSACTION__INSTRUCTION_HEADERS_PAYLOADS_MISMATCH for mismatched v1 messages', () => {
         const v1 = {
             configMask: 0,

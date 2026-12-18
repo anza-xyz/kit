@@ -36,6 +36,7 @@ export function getTransactionMessageLoadedAccountsDataSizeLimit(
 ): number | undefined {
     switch (transactionMessage.version) {
         case 1:
+        case 2:
             return transactionMessage.config?.loadedAccountsDataSizeLimit;
         default:
             return getTransactionMessageLoadedAccountsDataSizeLimitUsingInstruction(transactionMessage);
@@ -80,6 +81,7 @@ export function setTransactionMessageLoadedAccountsDataSizeLimit<TTransactionMes
 ): TTransactionMessage {
     switch (transactionMessage.version) {
         case 1:
+        case 2:
             return setTransactionMessageLoadedAccountsDataSizeLimitUsingConfig(
                 loadedAccountsDataSizeLimit,
                 transactionMessage,
@@ -93,7 +95,7 @@ export function setTransactionMessageLoadedAccountsDataSizeLimit<TTransactionMes
 }
 
 function setTransactionMessageLoadedAccountsDataSizeLimitUsingConfig<
-    TTransactionMessage extends TransactionMessage & { version: 1 },
+    TTransactionMessage extends TransactionMessage & { version: 1 | 2 },
 >(loadedAccountsDataSizeLimit: number | undefined, transactionMessage: TTransactionMessage): TTransactionMessage {
     const mergedConfig = { ...(transactionMessage.config ?? {}), loadedAccountsDataSizeLimit };
     const nextConfig = isV1ConfigEmpty(mergedConfig) ? undefined : Object.freeze(mergedConfig);

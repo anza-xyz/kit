@@ -252,6 +252,12 @@ function decodeFromJson(rpcTx: DecodableJsonTransactionResponse): DecodedRpcTran
             } satisfies CompiledTransactionMessageWithLifetime & V1CompiledTransactionMessage;
             break;
         }
+        case 2:
+            // The JSON representation of v2 transactions (and their typed signatures) is not yet
+            // defined by the RPC, so they cannot be decoded from a JSON response yet.
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version,
+            });
         default: {
             // Compile-time exhaustiveness: a new `TransactionVersion`
             // member will fail to typecheck here, forcing this switch to

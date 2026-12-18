@@ -40,13 +40,13 @@ type EstimateResourceLimitsConfig = Readonly<{
 /**
  * The estimated resource limits for a transaction message.
  *
- * `computeUnitLimit` is always returned. For version 1 transaction messages,
+ * `computeUnitLimit` is always returned. For version 1 and 2 transaction messages,
  * `loadedAccountsDataSizeLimit` is also required. For legacy and version 0 messages, the
  * `loadedAccountsDataSizeLimit` is returned when the RPC includes it in the simulation result,
  * but is not required — callers that don't apply it can ignore the field.
  */
 export type ResourceLimitsEstimate<TTransactionMessage extends TransactionMessage> = TTransactionMessage extends {
-    version: 1;
+    version: 1 | 2;
 }
     ? { computeUnitLimit: number; loadedAccountsDataSizeLimit: number }
     : { computeUnitLimit: number; loadedAccountsDataSizeLimit?: number };
@@ -90,7 +90,7 @@ export function estimateResourceLimitsFactory({
     >(transactionMessage: TTransactionMessage, config?: EstimateResourceLimitsConfig) {
         const { abortSignal, ...simulateConfig } = config ?? {};
         const replaceRecentBlockhash = !isTransactionMessageWithDurableNonceLifetime(transactionMessage);
-        const isDataSizeRequired = transactionMessage.version === 1;
+        const isDataSizeRequired = transactionMessage.version === 1 || transactionMessage.version === 2;
 
         const transaction = pipe(
             transactionMessage,
@@ -209,9 +209,9 @@ export function estimateAndSetResourceLimitsFactory(
             existingComputeUnitLimit !== PROVISORY_LIMIT &&
             existingComputeUnitLimit !== MAX_COMPUTE_UNIT_LIMIT;
 
-        const isV1 = transactionMessage.version === 1;
+        const usesV1Config = transactionMessage.version === 1 || transactionMessage.version === 2;
         let loadedAccountsDataSizeLimitIsExplicit = true;
-        if (isV1) {
+        if (usesV1Config) {
             const existingLoadedAccountsDataSizeLimit =
                 getTransactionMessageLoadedAccountsDataSizeLimit(transactionMessage);
             loadedAccountsDataSizeLimitIsExplicit =
@@ -230,7 +230,7 @@ export function estimateAndSetResourceLimitsFactory(
         if (!computeUnitLimitIsExplicit) {
             result = setTransactionMessageComputeUnitLimit(estimate.computeUnitLimit, result);
         }
-        if (isV1 && !loadedAccountsDataSizeLimitIsExplicit && 'loadedAccountsDataSizeLimit' in estimate) {
+        if (usesV1Config && !loadedAccountsDataSizeLimitIsExplicit && 'loadedAccountsDataSizeLimit' in estimate) {
             result = setTransactionMessageLoadedAccountsDataSizeLimit(estimate.loadedAccountsDataSizeLimit, result);
         }
         return result;
@@ -266,7 +266,10 @@ export function fillTransactionMessageProvisoryResourceLimits<TTransactionMessag
     if (getTransactionMessageComputeUnitLimit(result) === undefined) {
         result = setTransactionMessageComputeUnitLimit(PROVISORY_LIMIT, result);
     }
-    if (result.version === 1 && getTransactionMessageLoadedAccountsDataSizeLimit(result) === undefined) {
+    if (
+        (result.version === 1 || result.version === 2) &&
+        getTransactionMessageLoadedAccountsDataSizeLimit(result) === undefined
+    ) {
         result = setTransactionMessageLoadedAccountsDataSizeLimit(PROVISORY_LIMIT, result);
     }
     return result;

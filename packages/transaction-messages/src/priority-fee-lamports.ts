@@ -1,7 +1,7 @@
 import { TransactionMessage, TransactionVersion } from './transaction-message';
 import { areV1ConfigsEqual, isV1ConfigEmpty } from './v1-transaction-config';
 
-type SupportedTransactionVersions = Extract<TransactionVersion, 1>;
+type SupportedTransactionVersions = Extract<TransactionVersion, 1 | 2>;
 
 /**
  * Returns the priority fee in lamports currently set on a v1 transaction message, or `undefined`

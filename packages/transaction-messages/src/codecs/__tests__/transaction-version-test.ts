@@ -11,7 +11,7 @@ import {
 const VERSION_FLAG_MASK = 0x80;
 const VERSION_TEST_CASES = // Versions 0–127
     [...Array(128).keys()].map(version => [version | VERSION_FLAG_MASK, version as TransactionVersion] as const);
-const UNSUPPORTED_VERSION_TEST_CASES = VERSION_TEST_CASES.slice(2); // versions 2-127
+const UNSUPPORTED_VERSION_TEST_CASES = VERSION_TEST_CASES.slice(3); // versions 3-127
 
 describe.each([getTransactionVersionCodec, getTransactionVersionEncoder])(
     'Transaction version encoder',
@@ -28,6 +28,9 @@ describe.each([getTransactionVersionCodec, getTransactionVersionEncoder])(
         });
         it('serializes to `0x81` when the version is `1`', () => {
             expect(transactionVersion.encode(1)).toEqual(new Uint8Array([0x81]));
+        });
+        it('serializes to `0x82` when the version is `2`', () => {
+            expect(transactionVersion.encode(2)).toEqual(new Uint8Array([0x82]));
         });
         it.each(UNSUPPORTED_VERSION_TEST_CASES)('fatals for unsupported version `%s`', (_byte, version) => {
             expect(() => transactionVersion.encode(version)).toThrow(
@@ -74,6 +77,13 @@ describe.each([getTransactionVersionCodec, getTransactionVersionDecoder])(
                     new Uint8Array([1 | VERSION_FLAG_MASK]), // version 1 with the version flag
                 ),
             ).toBe(1);
+        });
+        it('deserializes to 2 for a version 2 transaction', () => {
+            expect(
+                transactionVersion.decode(
+                    new Uint8Array([2 | VERSION_FLAG_MASK]), // version 2 with the version flag
+                ),
+            ).toBe(2);
         });
         it.each(UNSUPPORTED_VERSION_TEST_CASES)('fatals for unsupported version `%s`', (byte, version) => {
             expect(() => transactionVersion.decode(new Uint8Array([byte]))).toThrow(

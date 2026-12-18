@@ -70,17 +70,33 @@ describe('compileTransactionMessage', () => {
         expect(compileV1TransactionMessage).toHaveBeenCalledWith(tx);
     });
 
-    it('throws for unsupported v2 transaction', () => {
-        const tx = {
+    it('uses the v1 compiler for v2 messages', () => {
+        const mockCompiledMessage = { version: 2 } as unknown as ReturnType<typeof compileV1TransactionMessage>;
+        jest.mocked(compileV1TransactionMessage).mockReturnValue(mockCompiledMessage);
+
+        const tx: TransactionMessage & TransactionMessageWithFeePayer & TransactionMessageWithLifetime = {
             feePayer: { address: 'abc' as Address },
             instructions: [],
             lifetimeConstraint: MOCK_LIFETIME_CONSTRAINT,
             version: 2,
+        };
+
+        expect(compileTransactionMessage(tx)).toBe(mockCompiledMessage);
+        expect(compileV1TransactionMessage).toHaveBeenCalledTimes(1);
+        expect(compileV1TransactionMessage).toHaveBeenCalledWith(tx);
+    });
+
+    it('throws for unsupported v3 transaction', () => {
+        const tx = {
+            feePayer: { address: 'abc' as Address },
+            instructions: [],
+            lifetimeConstraint: MOCK_LIFETIME_CONSTRAINT,
+            version: 3,
         } as unknown as TransactionMessage & TransactionMessageWithFeePayer & TransactionMessageWithLifetime;
 
         expect(() => compileTransactionMessage(tx)).toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-                unsupportedVersion: 2,
+                unsupportedVersion: 3,
             }),
         );
     });

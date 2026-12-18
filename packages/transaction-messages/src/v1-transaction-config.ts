@@ -73,7 +73,7 @@ export function areV1ConfigsEqual(config1: V1TransactionConfig, config2: V1Trans
     );
 }
 
-type SupportedTransactionVersions = Extract<TransactionVersion, 1>;
+type SupportedTransactionVersions = Extract<TransactionVersion, 1 | 2>;
 
 /**
  * Sets configuration options on a transaction message.

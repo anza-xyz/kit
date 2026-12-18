@@ -52,6 +52,13 @@ import { decompileTransactionMessage } from '../message';
                 CompiledTransactionMessageWithLifetime & { version: 1 };
             decompileTransactionMessage(compiledTransactionMessage) satisfies TransactionMessage & { version: 1 };
         }
+
+        // for v2
+        {
+            const compiledTransactionMessage = null as unknown as CompiledTransactionMessage &
+                CompiledTransactionMessageWithLifetime & { version: 2 };
+            decompileTransactionMessage(compiledTransactionMessage) satisfies TransactionMessage & { version: 2 };
+        }
     }
 
     // Lifetime can be narrowed

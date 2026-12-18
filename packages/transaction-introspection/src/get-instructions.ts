@@ -164,7 +164,7 @@ function normalizeCompiledInstructions(compiledMessage: CompiledTransactionMessa
             programAddressIndex: ix.programAddressIndex,
         }));
     }
-    if (compiledMessage.version === 1) {
+    if (compiledMessage.version === 1 || compiledMessage.version === 2) {
         const { instructionHeaders, instructionPayloads } = compiledMessage;
         if (instructionHeaders.length !== instructionPayloads.length) {
             throw new SolanaError(SOLANA_ERROR__TRANSACTION__INSTRUCTION_HEADERS_PAYLOADS_MISMATCH, {

@@ -4,6 +4,7 @@ import {
     TransactionMessage,
     TransactionMessageWithFeePayer,
     TransactionMessageWithLifetime,
+    V2CompiledTransactionMessage,
 } from '../..';
 import { compileTransactionMessage } from '../message';
 
@@ -105,6 +106,13 @@ import { compileTransactionMessage } from '../message';
     {
         const message = null as unknown as TransactionMessage & TransactionMessageWithFeePayer & { version: 1 };
         compileTransactionMessage(message) satisfies CompiledTransactionMessage & { version: 1 };
+    }
+
+    // It forwards a v2 version from the source message to the compiled message
+    {
+        const message = null as unknown as TransactionMessage & TransactionMessageWithFeePayer & { version: 2 };
+        compileTransactionMessage(message) satisfies CompiledTransactionMessage & { version: 2 };
+        compileTransactionMessage(message) satisfies V2CompiledTransactionMessage;
     }
 
     // The version can be narrowed
