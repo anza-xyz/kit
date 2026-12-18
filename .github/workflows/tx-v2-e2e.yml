@@ -66,3 +66,8 @@ jobs:
       # The test suite starts the validator itself.
       - name: Run End-to-End Tests
         run: pnpm --filter @solana/test-tx-v2-e2e test:e2e
+
+      # Starts its own validator, so it must run after the tests have stopped theirs.
+      - name: Run v2 Transactions Example
+        working-directory: examples/v2-transactions
+        run: pnpm start
