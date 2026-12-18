@@ -14,6 +14,7 @@ import {
     Transaction,
     TransactionMessageBytes,
     TransactionWithLifetime,
+    V1_TRANSACTION_SIZE_LIMIT,
 } from '@solana/transactions';
 
 import {
@@ -1196,6 +1197,29 @@ describe('signTransactionWithSigners', () => {
 
         // Then we expect the signing promise to fail.
         await expect(promise).rejects.toThrow(/(The|This) operation was aborted/);
+    });
+
+    it('does not check the size of non-v2 transactions', async () => {
+        expect.assertions(1);
+
+        // Given a partial signer.
+        const signer = createMockTransactionPartialSigner('1111' as Address);
+        signer.signTransactions.mockResolvedValueOnce([{ '1111': '1111_signature' }]);
+
+        // And a compiled v1 transaction over the size limit.
+        const messageBytes = new Uint8Array(V1_TRANSACTION_SIZE_LIMIT + 1);
+        messageBytes[0] = 0x81;
+        const unsignedTransaction: Transaction & TransactionWithLifetime = {
+            lifetimeConstraint: { blockhash: 'a' as Blockhash, lastValidBlockHeight: 1n },
+            messageBytes: messageBytes as ReadonlyUint8Array as TransactionMessageBytes,
+            signatures: { ['1111' as Address]: null },
+        };
+
+        // When we sign this transaction.
+        const signedTransaction = await signTransactionWithSigners([signer], unsignedTransaction);
+
+        // Then it is signed without a size error.
+        expect(signedTransaction.signatures).toStrictEqual({ '1111': '1111_signature' });
     });
 });
 

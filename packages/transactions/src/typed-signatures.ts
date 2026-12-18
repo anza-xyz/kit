@@ -32,6 +32,26 @@ export const ML_DSA_44_SIGNATURE_SCHEME = 1;
 export type SignatureScheme = typeof ED25519_SIGNATURE_SCHEME | typeof ML_DSA_44_SIGNATURE_SCHEME;
 
 /**
+ * A signer of a v2 transaction (SIMD-0759) with a known signature scheme, such as a `TypedSigner`
+ * from `@solana/signers`.
+ *
+ * {@link getTransactionMessageSize} uses the scheme of such a signer, when it is present in a v2
+ * transaction message, to account for the size of its typed signature.
+ *
+ * @typeParam TAddress - Supply a string literal to define a signer having a particular address.
+ * @typeParam TScheme - The signature scheme of the signer.
+ */
+export type SignerWithSignatureScheme<
+    TAddress extends string = string,
+    TScheme extends SignatureScheme = SignatureScheme,
+> = Readonly<{
+    /** The address of the signer. */
+    address: Address<TAddress>;
+    /** The signer's signature scheme. */
+    scheme: TScheme;
+}>;
+
+/**
  * The bytes of a typed signature in a v2 transaction (SIMD-0759): the scheme identifier followed by
  * the signer's bump, public key and signature.
  *
@@ -50,11 +70,26 @@ const SIGNATURE_SCHEME_LENGTHS: Readonly<Record<SignatureScheme, SignatureScheme
     [ML_DSA_44_SIGNATURE_SCHEME]: { bumpLength: 1, publicKeyLength: 1312, signatureLength: 2420 },
 };
 
+/**
+ * Checks whether the given number is the identifier of a supported {@link SignatureScheme}.
+ *
+ * @param putativeScheme - The putative signature scheme identifier.
+ *
+ * @example
+ * ```ts
+ * isSignatureScheme(ML_DSA_44_SIGNATURE_SCHEME); // true
+ * isSignatureScheme(2); // false
+ * ```
+ */
+export function isSignatureScheme(putativeScheme: number): putativeScheme is SignatureScheme {
+    return Object.prototype.hasOwnProperty.call(SIGNATURE_SCHEME_LENGTHS, putativeScheme);
+}
+
 function getSignatureSchemeLengths(scheme: number): SignatureSchemeLengths {
-    if (!Object.prototype.hasOwnProperty.call(SIGNATURE_SCHEME_LENGTHS, scheme)) {
+    if (!isSignatureScheme(scheme)) {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, { scheme });
     }
-    return SIGNATURE_SCHEME_LENGTHS[scheme as SignatureScheme];
+    return SIGNATURE_SCHEME_LENGTHS[scheme];
 }
 
 /**

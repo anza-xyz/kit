@@ -8,6 +8,7 @@ import {
     encodeTypedSignature,
     getTypedSignerAddress,
     SignatureScheme,
+    SignerWithSignatureScheme,
 } from '@solana/transactions';
 
 import { TransactionPartialSigner } from './transaction-partial-signer';
@@ -59,9 +60,8 @@ export type TypedSigner<TAddress extends string = string> = Readonly<{
     bump: ProgramDerivedAddressBump;
     /** The signer's public key. */
     publicKey: ReadonlyUint8Array;
-    /** The signer's signature scheme. */
-    scheme: TypedSignerScheme;
 }> &
+    SignerWithSignatureScheme<TAddress, TypedSignerScheme> &
     TransactionPartialSigner<TAddress>;
 
 /**

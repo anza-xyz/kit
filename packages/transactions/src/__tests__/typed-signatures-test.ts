@@ -11,8 +11,19 @@ import {
     encodeTypedSignature,
     getTypedSignatureLength,
     getTypedSignerAddress,
+    isSignatureScheme,
     ML_DSA_44_SIGNATURE_SCHEME,
 } from '../typed-signatures';
+
+describe('isSignatureScheme', () => {
+    it('returns true for supported schemes', () => {
+        expect(isSignatureScheme(ED25519_SIGNATURE_SCHEME)).toBe(true);
+        expect(isSignatureScheme(ML_DSA_44_SIGNATURE_SCHEME)).toBe(true);
+    });
+    it('returns false for an unsupported scheme', () => {
+        expect(isSignatureScheme(2)).toBe(false);
+    });
+});
 
 describe('getTypedSignatureLength', () => {
     it('returns 65 bytes for Ed25519', () => {

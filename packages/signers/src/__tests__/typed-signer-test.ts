@@ -4,6 +4,7 @@ import { Address, getAddressEncoder } from '@solana/addresses';
 import { ReadonlyUint8Array } from '@solana/codecs-core';
 import {
     SOLANA_ERROR__SIGNER__TYPED_SIGNER_CANNOT_SIGN_TRANSACTION_VERSION,
+    SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
     SolanaError,
@@ -14,26 +15,41 @@ import {
     appendTransactionMessageInstruction,
     createTransactionMessage,
     setTransactionMessageConfig,
+    setTransactionMessageFeePayer,
     setTransactionMessageLifetimeUsingBlockhash,
 } from '@solana/transaction-messages';
 import {
+    compileTransaction,
+    ED25519_SIGNATURE_SCHEME,
     encodeTypedSignature,
     getTransactionDecoder,
     getTransactionEncoder,
+    getTransactionMessageSize,
+    getTransactionSize,
+    getTypedSignatureLength,
     getTypedSignerAddress,
     ML_DSA_44_SIGNATURE_SCHEME,
     Transaction,
     TransactionWithinSizeLimit,
     TransactionWithLifetime,
     TypedSignatureBytes,
+    V1_TRANSACTION_SIZE_LIMIT,
 } from '@solana/transactions';
 
 import { setTransactionMessageFeePayerSigner } from '../fee-payer-signer';
-import { signTransactionMessageWithSigners } from '../sign-transaction';
+import {
+    signAndSendTransactionWithSigners,
+    signTransactionMessageWithSigners,
+    signTransactionWithSigners,
+} from '../sign-transaction';
 import { createTypedSigner, TypedSigner } from '../typed-signer';
 
 const ML_DSA_44_PUBLIC_KEY_LENGTH = 1312;
 const ML_DSA_44_SIGNATURE_LENGTH = 2420;
+const ML_DSA_44_EXTRA_SIZE =
+    getTypedSignatureLength(ML_DSA_44_SIGNATURE_SCHEME) - getTypedSignatureLength(ED25519_SIGNATURE_SCHEME);
+// Leaves room for Ed25519 signatures, but not for an ML-DSA-44 one.
+const LARGE_DATA_LENGTH = V1_TRANSACTION_SIZE_LIMIT - 3_000;
 
 function getMockTransaction(firstMessageByte: number) {
     return {
@@ -180,6 +196,71 @@ describe('createTypedSigner', () => {
         expect(getTransactionDecoder().decode(getTransactionEncoder().encode(transaction))).toStrictEqual({
             messageBytes: transaction.messageBytes,
             signatures: transaction.signatures,
+        });
+    });
+
+    describe('in a v2 transaction message', () => {
+        const sendingSignerAddress = '22222222222222222222222222222222222222222222' as Address;
+        const getTransactionMessageWithData = (dataLength: number) =>
+            appendTransactionMessageInstruction(
+                {
+                    accounts: [{ address: signer.address, role: AccountRole.WRITABLE_SIGNER }],
+                    data: new Uint8Array(dataLength),
+                    programAddress: '11111111111111111111111111111111' as Address,
+                },
+                setTransactionMessageLifetimeUsingBlockhash(
+                    { blockhash: '11111111111111111111111111111111' as Blockhash, lastValidBlockHeight: 0n },
+                    setTransactionMessageFeePayerSigner(signer, createTransactionMessage({ version: 2 })),
+                ),
+            );
+        // Replace the fee payer signer with its address, so the message size no longer accounts for it.
+        const getTransactionWithData = (dataLength: number) =>
+            compileTransaction(
+                setTransactionMessageFeePayer(signer.address, getTransactionMessageWithData(dataLength)),
+            );
+
+        it('counts its typed signature in the size of a v2 transaction message', async () => {
+            expect.assertions(2);
+            const transactionMessage = getTransactionMessageWithData(100);
+            const transaction = await signTransactionMessageWithSigners(transactionMessage);
+            expect(getTransactionSize(transaction)).toBe(
+                getTransactionSize(compileTransaction(transactionMessage)) + ML_DSA_44_EXTRA_SIZE,
+            );
+            expect(getTransactionMessageSize(transactionMessage)).toBe(getTransactionSize(transaction));
+        });
+
+        it('throws when signing a compiled transaction pushes it over the size limit', async () => {
+            expect.assertions(2);
+            // The compiled transaction fits, the signed one doesn't.
+            const transaction = getTransactionWithData(LARGE_DATA_LENGTH);
+            expect(getTransactionSize(transaction)).toBeLessThanOrEqual(V1_TRANSACTION_SIZE_LIMIT);
+            await expect(signTransactionWithSigners([signer], transaction)).rejects.toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, {
+                    transactionSize: getTransactionSize(transaction) + ML_DSA_44_EXTRA_SIZE,
+                    transactionSizeLimit: V1_TRANSACTION_SIZE_LIMIT,
+                }),
+            );
+        });
+
+        it('does not send a signed transaction that exceeds the size limit', async () => {
+            expect.assertions(2);
+            const sendingSigner = { address: sendingSignerAddress, signAndSendTransactions: jest.fn() };
+            const transaction = compileTransaction(
+                appendTransactionMessageInstruction(
+                    {
+                        accounts: [{ address: sendingSignerAddress, role: AccountRole.READONLY_SIGNER }],
+                        programAddress: '11111111111111111111111111111111' as Address,
+                    },
+                    setTransactionMessageFeePayer(signer.address, getTransactionMessageWithData(LARGE_DATA_LENGTH)),
+                ),
+            );
+            await expect(signAndSendTransactionWithSigners([signer, sendingSigner], transaction)).rejects.toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, {
+                    transactionSize: getTransactionSize(transaction) + ML_DSA_44_EXTRA_SIZE,
+                    transactionSizeLimit: V1_TRANSACTION_SIZE_LIMIT,
+                }),
+            );
+            expect(sendingSigner.signAndSendTransactions).not.toHaveBeenCalled();
         });
     });
 });
