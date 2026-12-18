@@ -1,5 +1,25 @@
 # @solana/errors
 
+## 8.7.0
+
+### Minor Changes
+
+- [#2165](https://github.com/anza-xyz/kit/pull/2165) [`0c4e92c`](https://github.com/anza-xyz/kit/commit/0c4e92c5d1e0339521721809efe82fac2a40d330) Thanks [@lorisleiva](https://github.com/lorisleiva)! - Add an `isSimulationError` type guard and a `SolanaErrorCodeWithSimulationResult` type that identify errors thrown when a transaction simulation fails, refining their context to the simulation result. `unwrapSimulationError` now relies on this guard.
+
+### Patch Changes
+
+- [#2241](https://github.com/anza-xyz/kit/pull/2241) [`637dcb6`](https://github.com/anza-xyz/kit/commit/637dcb622b980d33bd19e496aa6e781ec0791b70) Thanks [@Fahad-Dezloper](https://github.com/Fahad-Dezloper)! - Fix a `SolanaError` constructed with the context of another `SolanaError` reporting the other error's code. The context of an existing error carries its `__code`, which overwrote the code of the new error, so `isSolanaError(e, code)` could not match it. The new error's own code is now kept. The error's message was already formatted from that code and is unchanged. This affected `assertIsBlockhash` and `blockhash` (`@solana/rpc-types`), which could throw a `SOLANA_ERROR__BLOCKHASH_STRING_LENGTH_OUT_OF_RANGE` or `SOLANA_ERROR__INVALID_BLOCKHASH_BYTE_LENGTH` error identifying itself with an `@solana/addresses` code, and `assertIsOffchainMessageApplicationDomain` and `offchainMessageApplicationDomain` (`@solana/offchain-messages`).
+
+- [#2163](https://github.com/anza-xyz/kit/pull/2163) [`05b2eb2`](https://github.com/anza-xyz/kit/commit/05b2eb2f10292a0ebec03a1227e7651b24196596) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Add `SOLANA_ERROR__JSON_RPC__SERVER_ERROR_LEADER_SCHEDULE_IDENTITY_NOT_FOUND` (`-32022`), the error Agave v4.4.0 and later return from `getLeaderSchedule` when the requested identity is not in the leader schedule. Older servers return an empty object instead.
+  
+  Error codes that the library has no message for, such as a JSON-RPC error code added in a newer server, no longer throw a `TypeError` while the error message is being built in development mode. They now produce a `SolanaError` with the message `Unknown Solana error code: <code>`. JSON-RPC errors that arrive without structured data now keep the server's message on `context.__serverMessage`, and for unknown codes it is included in that fallback message. `npx @solana/errors decode` now accepts codes it has no message for, with a warning.
+
+- [`7afb7b7`](https://github.com/anza-xyz/kit/commit/7afb7b7e41ee1eb4adb58f5c4874da64240a6bab) - Correct restricted ASCII error wording.
+
+- [#2212](https://github.com/anza-xyz/kit/pull/2212) [`494caaf`](https://github.com/anza-xyz/kit/commit/494caafc122bf2bb1c363182551f7b9107f3e0f4) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Fix a `TypeError` when an RPC server returns a `sendTransaction` preflight failure (`-32002`) without a simulation result in `data`. The resulting `SolanaError` now has every simulation field set to `null`, and the server's message is preserved as `context.__serverMessage`.
+
+- [#2120](https://github.com/anza-xyz/kit/pull/2120) [`f255414`](https://github.com/anza-xyz/kit/commit/f2554140a89b54f9a193209382a1bb6c0168b75b) Thanks [@ObiwaleAyomideMoses](https://github.com/ObiwaleAyomideMoses)! - Fix a typo in the `NON_DIVISIBLE_TRANSACTION_PLANS_NOT_SUPPORTED` error message
+
 ## 8.6.0
 
 ### Minor Changes
