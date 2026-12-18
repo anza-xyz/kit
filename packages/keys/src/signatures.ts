@@ -149,8 +149,12 @@ export function isSignature(putativeSignature: string): putativeSignature is Sig
         return false;
     }
     // Slow-path; actually attempt to decode the input string.
-    const bytes = base58Encoder.encode(putativeSignature);
-    return isSignatureBytes(bytes);
+    try {
+        return isSignatureBytes(base58Encoder.encode(putativeSignature));
+    } catch {
+        // The string contains characters outside the base58 alphabet.
+        return false;
+    }
 }
 
 /**

@@ -144,6 +144,36 @@ describe('assertIsSignature()', () => {
     });
 });
 
+describe('isSignature()', () => {
+    let isSignature: typeof import('../signatures').isSignature;
+    // Reload `isSignature` before each test to reset memoized state
+    beforeEach(async () => {
+        await jest.isolateModulesAsync(async () => {
+            const signaturesModulePromise =
+                // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+                // @ts-ignore
+                import('../signatures');
+            isSignature = (await signaturesModulePromise).isSignature;
+        });
+        // use real implementation
+        jest.mocked(getBase58Encoder).mockReturnValue(originalGetBase58Encoder);
+    });
+
+    it('returns `true` when supplied a base-58 encoded signature', () => {
+        expect(
+            isSignature('5HkW5GttYoahVHaujuxEyfyq7RwvoKpc94ko5Fq9GuYdyhejg9cHcqm1MjEvHsjaADRe6hVBqB2E4RQgGgxeA2su'),
+        ).toBe(true);
+    });
+    it('returns `false` when the decoded byte array has a length other than 64 bytes', () => {
+        // 63 bytes [0, ..., 0]
+        expect(isSignature('1'.repeat(63))).toBe(false);
+    });
+    it('returns `false` instead of throwing when supplied a string with characters outside the base58 alphabet', () => {
+        // A v2 transaction ID: 64 hex characters, including `0`, which is not in the base58 alphabet.
+        expect(isSignature('5e383dd9fc263b336ee30067bead1955379db7430ec85f495ec71fee9ba20b27')).toBe(false);
+    });
+});
+
 describe('assertIsSignatureBytes()', () => {
     it('throws when supplied an empty byte array', () => {
         expect(() => {
