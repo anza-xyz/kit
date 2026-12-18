@@ -24,6 +24,7 @@ yarn-error.log*
 # `solana-test-validator`
 .agave/
 test-ledger/
+.agave-tx-v2/
 
 # ignore JetBrains IDE
 .idea
