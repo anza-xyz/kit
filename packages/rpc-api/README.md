@@ -45,6 +45,9 @@ const block = await rpc.getBlock(slot, { instructionDataEncoding: 'base64', maxS
 const tx = await rpc.getTransaction(signature, { encoding: 'jsonParsed', instructionDataEncoding: 'base64' }).send();
 for (const instruction of tx?.transaction.message.instructions ?? []) {
     if ('data' in instruction) {
+        if (!Array.isArray(instruction.data) || instruction.data[1] !== 'base64') {
+            throw new Error('Expected base64 instruction data from the RPC endpoint.');
+        }
         const [base64] = instruction.data;
         console.log(base64);
     }
