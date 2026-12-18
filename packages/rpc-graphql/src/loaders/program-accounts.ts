@@ -68,7 +68,16 @@ function createProgramAccountsBatchLoadFn(rpc: Rpc<GetProgramAccountsApi>, confi
                                 ...args,
                             } as ProgramAccountsLoaderArgs);
                             callbacks.forEach(({ callback, dataSlice }) => {
-                                callback.resolve(sliceData(result, dataSlice, args.dataSlice));
+                                if (!dataSlice || dataSlice === args.dataSlice) {
+                                    callback.resolve(result);
+                                    return;
+                                }
+                                callback.resolve(
+                                    result.map(entry => ({
+                                        ...entry,
+                                        account: sliceData(entry.account, dataSlice, args.dataSlice),
+                                    })),
+                                );
                             });
                         } catch (e) {
                             callbacks.forEach(({ callback }) => {
