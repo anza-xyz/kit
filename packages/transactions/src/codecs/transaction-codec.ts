@@ -25,17 +25,20 @@ import { getShortU16Decoder, getU8Decoder } from '@solana/codecs-numbers';
 import {
     SOLANA_ERROR__TRANSACTION__CANNOT_DECODE_EMPTY_TRANSACTION_BYTES,
     SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_MESSAGE_BYTES,
+    SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT,
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
     SOLANA_ERROR__TRANSACTION__MESSAGE_SIGNATURES_MISMATCH,
     SOLANA_ERROR__TRANSACTION__SIGNATURE_COUNT_TOO_HIGH_FOR_TRANSACTION_BYTES,
+    SOLANA_ERROR__TRANSACTION__TRAILING_BYTES_AFTER_SIGNATURES,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SOLANA_ERROR__TRANSACTION__VERSION_ZERO_MUST_BE_ENCODED_WITH_SIGNATURES_FIRST,
     SolanaError,
 } from '@solana/errors';
 import { SignatureBytes } from '@solana/keys';
-import { getTransactionVersionDecoder } from '@solana/transaction-messages';
+import { getCompiledTransactionMessageDecoder, getTransactionVersionDecoder } from '@solana/transaction-messages';
 
 import { SignaturesMap, Transaction, TransactionMessageBytes } from '../transaction';
+import { V1_TRANSACTION_SIZE_LIMIT } from '../transaction-size-limits';
 import { getSignaturesEncoderWithLength, getSignaturesEncoderWithSizePrefix } from './signatures-encoder';
 
 type EnvelopeShape = 'messageFirst' | 'signaturesFirst';
@@ -179,21 +182,45 @@ function getPartiallyDecodedTransactionDecoderWithMessageFirst(): VariableSizeDe
             const signatureCount = getSignatureCountForVersionedOrThrow(bytes, offset);
             const signatureByteLength = signatureCount * 64;
 
-            // 2. Read the message, which is all bytes except the last {signatureByteLength} bytes
-            // Note that this is based on an assumption that we want to read the rest of the input bytes
-            // as a transaction, which allows us to avoid decoding the entire message bytes to read each field
-            // This is the same logic as using `getBytesDecoder` to read the message bytes when they are trailing
-            const messageBytesLength = bytes.length - offset - signatureByteLength;
-            if (messageBytesLength < 0) {
+            // 2. Decode the message to find where it ends. A v1 message is self-delimiting,
+            // so its true length is determined by its contents, not by the input length.
+            // We cannot assume the message is everything except the last `signatureByteLength`
+            // bytes; doing so would absorb any trailing bytes into the message.
+            const [, messageEndOffset] = getCompiledTransactionMessageDecoder().read(bytes, offset);
+            const messageBytesLength = messageEndOffset - offset;
+
+            // 3. The message plus the signatures must exactly consume the input. If the
+            // input is shorter, the signature count is too high for the transaction bytes.
+            // If it is longer, the extra bytes are trailing data after the signatures,
+            // which SIMD-0385 forbids ("The transaction must not contain trailing data
+            // after the signatures field").
+            const transactionBytesLength = bytes.length - offset;
+            const expectedTransactionBytesLength = messageBytesLength + signatureByteLength;
+            if (expectedTransactionBytesLength > transactionBytesLength) {
                 throw new SolanaError(SOLANA_ERROR__TRANSACTION__SIGNATURE_COUNT_TOO_HIGH_FOR_TRANSACTION_BYTES, {
                     numExpectedSignatures: signatureCount,
                     transactionBytes: bytes.subarray(offset),
-                    transactionBytesLength: bytes.length - offset,
+                    transactionBytesLength,
                 });
             }
+            if (expectedTransactionBytesLength < transactionBytesLength) {
+                throw new SolanaError(SOLANA_ERROR__TRANSACTION__TRAILING_BYTES_AFTER_SIGNATURES, {
+                    numTrailingBytes: transactionBytesLength - expectedTransactionBytesLength,
+                    transactionBytesLength,
+                });
+            }
+
+            // 4. A v1 transaction must not exceed the 4096-byte maximum from SIMD-0385.
+            if (transactionBytesLength > V1_TRANSACTION_SIZE_LIMIT) {
+                throw new SolanaError(SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, {
+                    transactionSize: transactionBytesLength,
+                    transactionSizeLimit: V1_TRANSACTION_SIZE_LIMIT,
+                });
+            }
+
             const messageBytes = bytes.subarray(offset, offset + messageBytesLength);
 
-            // 3. Read the signature bytes, which are the remaining bytes
+            // 5. Read the signature bytes, which are the remaining bytes
             const [signatures, finalOffset] = getArrayDecoder(fixDecoderSize(getBytesDecoder(), 64), {
                 size: signatureCount,
             }).read(bytes, offset + messageBytesLength);
