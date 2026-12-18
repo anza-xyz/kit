@@ -1,6 +1,10 @@
 import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, SolanaError } from '@solana/errors';
 
-import { assertIsValidComputeUnitLimit, assertIsValidHeapSize } from './resource-limit-validation';
+import {
+    assertIsValidComputeUnitLimit,
+    assertIsValidHeapSize,
+    assertIsValidLoadedAccountsDataSizeLimit,
+} from './resource-limit-validation';
 import { TransactionMessage, TransactionVersion } from './transaction-message';
 
 /**
@@ -25,7 +29,7 @@ export type V1TransactionConfig = {
      */
     heapSize?: number;
     /**
-     * Maximum size in bytes for loaded account data.
+     * Maximum size of loaded account data, in whole bytes from 1 through 67,108,864 (64 MiB).
      *
      * As with {@link V1TransactionConfig.computeUnitLimit}, leaving this field unset budgets
      * **zero** bytes rather than applying a default, so any transaction that loads account data
@@ -125,6 +129,9 @@ export function setTransactionMessageConfig<
     }
     if (config.heapSize !== undefined) {
         assertIsValidHeapSize(config.heapSize);
+    }
+    if (config.loadedAccountsDataSizeLimit !== undefined) {
+        assertIsValidLoadedAccountsDataSizeLimit(config.loadedAccountsDataSizeLimit);
     }
     const mergedConfig = {
         ...transactionMessage.config,

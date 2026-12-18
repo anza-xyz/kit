@@ -8,6 +8,7 @@ import {
     replaceTransactionMessageInstruction,
 } from './compute-budget-instruction';
 import { appendTransactionMessageInstruction } from './instructions';
+import { assertIsValidLoadedAccountsDataSizeLimit } from './resource-limit-validation';
 import { TransactionMessage } from './transaction-message';
 import { areV1ConfigsEqual, isV1ConfigEmpty } from './v1-transaction-config';
 
@@ -65,6 +66,7 @@ function getTransactionMessageLoadedAccountsDataSizeLimitUsingInstruction(
  * @param transactionMessage - The transaction message to configure.
  * @typeParam TTransactionMessage - The transaction message type.
  * @return A new transaction message with the loaded accounts data size limit set.
+ * @throws {SolanaError} If the limit is not an integer between 1 and 67,108,864 bytes, inclusive.
  *
  * @example
  * ```ts
@@ -78,6 +80,9 @@ export function setTransactionMessageLoadedAccountsDataSizeLimit<TTransactionMes
     loadedAccountsDataSizeLimit: number | undefined,
     transactionMessage: TTransactionMessage,
 ): TTransactionMessage {
+    if (loadedAccountsDataSizeLimit !== undefined) {
+        assertIsValidLoadedAccountsDataSizeLimit(loadedAccountsDataSizeLimit);
+    }
     switch (transactionMessage.version) {
         case 1:
             return setTransactionMessageLoadedAccountsDataSizeLimitUsingConfig(
