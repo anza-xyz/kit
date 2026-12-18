@@ -1,5 +1,6 @@
+import { blake3 } from '@noble/hashes/blake3';
 import { Address, getAddressFromPublicKey } from '@solana/addresses';
-import { bytesEqual, Decoder } from '@solana/codecs-core';
+import { bytesEqual, Decoder, ReadonlyUint8Array } from '@solana/codecs-core';
 import { getBase58Decoder } from '@solana/codecs-strings';
 import {
     SOLANA_ERROR__TRANSACTION__ADDRESSES_CANNOT_SIGN_TRANSACTION,
@@ -20,10 +21,39 @@ export type FullySignedTransaction = NominalType<'transactionSignedness', 'fully
 
 let base58Decoder: Decoder<string> | undefined;
 
+/** The first byte of a v2 transaction message: version 2 with the version flag set. */
+const V2_VERSION_BYTE = 0x82;
+let v2TransactionIdDomain: Uint8Array | undefined;
+
+/**
+ * Returns the signature-shaped key under which the RPC indexes a v2 transaction: the BLAKE3 hash of
+ * `solana-tx-message-v1` followed by the message bytes, padded with 32 `0xff` bytes. The padding is
+ * not a canonical Ed25519 scalar, so the key cannot collide with a real signature.
+ *
+ * This follows the transaction ID prototype in the reference implementation of SIMD-0759, which may
+ * still change.
+ */
+function getV2TransactionIndexKey(messageBytes: ReadonlyUint8Array): Uint8Array {
+    const hasher = blake3.create({});
+    // Encoded lazily so that importing this module has no side effects.
+    hasher.update((v2TransactionIdDomain ??= new TextEncoder().encode('solana-tx-message-v1')));
+    hasher.update(messageBytes as Uint8Array);
+    const indexKey = new Uint8Array(64).fill(0xff);
+    indexKey.set(hasher.digest(), 0);
+    return indexKey;
+}
+
 /**
  * Given a transaction signed by its fee payer, this method will return the {@link Signature} that
  * uniquely identifies it. This string can be used to look up transactions at a later date, for
  * example on a Solana block explorer.
+ *
+ * For legacy, v0 and v1 transactions this is the fee payer's signature. A v2 transaction
+ * (SIMD-0759) is instead identified by a hash of its message, since its fee payer's signature need
+ * not be a 64-byte Ed25519 signature: the BLAKE3 hash of `solana-tx-message-v1` followed by the
+ * message bytes, followed by 32 `0xff` bytes. This is the value the RPC returns from
+ * `sendTransaction` and accepts in `getSignatureStatuses` and `getTransaction` for v2
+ * transactions. It is experimental and may change.
  *
  * @example
  * ```ts
@@ -41,6 +71,9 @@ export function getSignatureFromTransaction(transaction: Transaction): Signature
     const signatureBytes = Object.values(transaction.signatures)[0];
     if (!signatureBytes) {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__FEE_PAYER_SIGNATURE_MISSING);
+    }
+    if (transaction.messageBytes[0] === V2_VERSION_BYTE) {
+        return base58Decoder.decode(getV2TransactionIndexKey(transaction.messageBytes)) as Signature;
     }
     const transactionSignature = base58Decoder.decode(signatureBytes);
     return transactionSignature as Signature;

@@ -42,6 +42,44 @@ describe('getSignatureFromTransaction', () => {
             'BUguQsv2ZuHus54HAFzjdJHzZBkygAjKhEeYwSG19tUfUyvvz3worsdQCdAXDNjakJHioSiyxhFiDJrm8XpSXRA',
         );
     });
+    describe('given a v2 transaction', () => {
+        // A v2 transaction message accepted by the SIMD-0759 reference validator, for which
+        // `sendTransaction` returned the transaction ID below.
+        const V2_MESSAGE_BYTES = new Uint8Array(
+            Buffer.from(
+                'ggEAAQwAAAACv2ssifmc6gb4Lc2FOhkNE96G5hps8skr1Xbvr84V6QEDJKEv92o3EgaJv3gaSj5C53uQPfziTHpUil8LSn36ICz0SHN4RALXBu8XHMRQhrITMBhtYw6UxC4kKPDjTgG62wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECcAAAAAAQACAgwAAAECAAAAgJaYAAAAAAA=',
+                'base64',
+            ),
+        ) as ReadonlyUint8Array as TransactionMessageBytes;
+        const V2_TRANSACTION_ID =
+            '2tFwuVupZuiy5cUnecvLgNDZN83uZToUYsBs58oti2jS811JXDFW2rhmSyyMLZWRC7UiHPkfTmqWMZ6DBk51bqS6';
+
+        it('returns the hash of the message as the transaction ID, not the fee payer signature', () => {
+            const transaction: Transaction = {
+                messageBytes: V2_MESSAGE_BYTES,
+                signatures: { ['123' as Address]: new Uint8Array(64).fill(9) as SignatureBytes },
+            };
+            expect(getSignatureFromTransaction(transaction)).toBe(V2_TRANSACTION_ID);
+        });
+        it('returns the same transaction ID when the fee payer uses a non-Ed25519 typed signature', () => {
+            const transaction: Transaction = {
+                messageBytes: V2_MESSAGE_BYTES,
+                signatures: {
+                    ['123' as Address]: new Uint8Array(3734).fill(1) as ReadonlyUint8Array as SignatureBytes,
+                },
+            };
+            expect(getSignatureFromTransaction(transaction)).toBe(V2_TRANSACTION_ID);
+        });
+        it('throws when the fee payer has not signed', () => {
+            const transaction: Transaction = {
+                messageBytes: V2_MESSAGE_BYTES,
+                signatures: { ['123' as Address]: null },
+            };
+            expect(() => getSignatureFromTransaction(transaction)).toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__FEE_PAYER_SIGNATURE_MISSING),
+            );
+        });
+    });
     it('throws when supplied a transaction that has not been signed by the fee payer', () => {
         const transactionWithoutFeePayerSignature: Transaction & TransactionWithLifetime = {
             lifetimeConstraint: MOCK_BLOCKHASH_LIFETIME,

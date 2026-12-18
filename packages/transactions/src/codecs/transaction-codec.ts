@@ -1,5 +1,6 @@
 import { Address, getAddressDecoder } from '@solana/addresses';
 import {
+    assertByteArrayHasEnoughBytesForCodec,
     combineCodec,
     createDecoder,
     createEncoder,
@@ -15,8 +16,8 @@ import {
     getArrayDecoder,
     getBytesDecoder,
     getBytesEncoder,
-    getPredicateDecoder,
-    getPredicateEncoder,
+    getPatternMatchDecoder,
+    getPatternMatchEncoder,
     getStructDecoder,
     getStructEncoder,
     getTupleDecoder,
@@ -28,17 +29,32 @@ import {
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
     SOLANA_ERROR__TRANSACTION__MESSAGE_SIGNATURES_MISMATCH,
     SOLANA_ERROR__TRANSACTION__SIGNATURE_COUNT_TOO_HIGH_FOR_TRANSACTION_BYTES,
+    SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SOLANA_ERROR__TRANSACTION__VERSION_ZERO_MUST_BE_ENCODED_WITH_SIGNATURES_FIRST,
     SolanaError,
 } from '@solana/errors';
 import { SignatureBytes } from '@solana/keys';
-import { getTransactionVersionDecoder } from '@solana/transaction-messages';
+import { getCompiledTransactionMessageDecoder, getTransactionVersionDecoder } from '@solana/transaction-messages';
 
 import { SignaturesMap, Transaction, TransactionMessageBytes } from '../transaction';
+import { assertIsTypedSignatureBytes, ED25519_SIGNATURE_SCHEME, getTypedSignatureLength } from '../typed-signatures';
 import { getSignaturesEncoderWithLength, getSignaturesEncoderWithSizePrefix } from './signatures-encoder';
 
-type EnvelopeShape = 'messageFirst' | 'signaturesFirst';
+/**
+ * - `signaturesFirst`: legacy and v0 transactions, with a size-prefixed array of 64-byte signatures
+ *   before the message.
+ * - `messageFirst`: v1 transactions, with 64-byte signatures after the message.
+ * - `messageFirstWithTypedSignatures`: v2 transactions (SIMD-0759), with variable-length typed
+ *   signatures after the message.
+ */
+type EnvelopeShape = 'messageFirst' | 'messageFirstWithTypedSignatures' | 'signaturesFirst';
+
+function getEnvelopeShapeForVersion(version: ReturnType<ReturnType<typeof getTransactionVersionDecoder>['decode']>) {
+    if (version === 1) return 'messageFirst';
+    if (version === 2) return 'messageFirstWithTypedSignatures';
+    return 'signaturesFirst';
+}
 
 const SIGNATURE_COUNT_FLAG_MASK = 0b10000000;
 const VERSION_FLAG_MASK = 0b01111111;
@@ -48,14 +64,7 @@ function getEnvelopeShapeFromMessageBytes(messageBytes: ReadonlyUint8Array): Env
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_MESSAGE_BYTES);
     }
 
-    const version = getTransactionVersionDecoder().decode(messageBytes);
-    if (version === 2) {
-        // The v2 envelope (typed signatures) is not supported yet.
-        throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-            unsupportedVersion: version,
-        });
-    }
-    return version === 1 ? 'messageFirst' : 'signaturesFirst';
+    return getEnvelopeShapeForVersion(getTransactionVersionDecoder().decode(messageBytes));
 }
 
 function getEnvelopeShapeFromTransactionBytes(transactionBytes: ReadonlyUint8Array): EnvelopeShape {
@@ -79,6 +88,9 @@ function getEnvelopeShapeFromTransactionBytes(transactionBytes: ReadonlyUint8Arr
     if (version === 1) {
         return 'messageFirst';
     }
+    if (version === 2) {
+        return 'messageFirstWithTypedSignatures';
+    }
     throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
         unsupportedVersion: version,
     });
@@ -89,11 +101,22 @@ function getEnvelopeShapeFromTransactionBytes(transactionBytes: ReadonlyUint8Arr
  * format appropriate for sending to the Solana network for execution.
  */
 export function getTransactionEncoder(): VariableSizeEncoder<Transaction> {
-    return getPredicateEncoder(
-        (transaction: Transaction) => getEnvelopeShapeFromMessageBytes(transaction.messageBytes) === 'signaturesFirst',
-        getTransactionEncoderWithSignaturesFirst(),
-        getTransactionEncoderWithMessageFirst(),
-    );
+    return getPatternMatchEncoder([
+        [
+            (transaction: Transaction) =>
+                getEnvelopeShapeFromMessageBytes(transaction.messageBytes) === 'signaturesFirst',
+            getTransactionEncoderWithSignaturesFirst(),
+        ],
+        [
+            (transaction: Transaction) => getEnvelopeShapeFromMessageBytes(transaction.messageBytes) === 'messageFirst',
+            getTransactionEncoderWithMessageFirst(),
+        ],
+        [
+            (transaction: Transaction) =>
+                getEnvelopeShapeFromMessageBytes(transaction.messageBytes) === 'messageFirstWithTypedSignatures',
+            getTransactionEncoderWithTypedSignatures(),
+        ],
+    ]);
 }
 
 function getTransactionEncoderWithSignaturesFirst(): VariableSizeEncoder<Transaction> {
@@ -153,12 +176,23 @@ function getTransactionEncoderWithMessageFirst(): VariableSizeEncoder<Transactio
  */
 
 export function getTransactionDecoder(): VariableSizeDecoder<Transaction> {
-    return getPredicateDecoder(
-        (transactionBytes: ReadonlyUint8Array) =>
-            getEnvelopeShapeFromTransactionBytes(transactionBytes) === 'signaturesFirst',
-        getTransactionDecoderWithSignaturesFirst(),
-        getTransactionDecoderWithMessageFirst(),
-    );
+    return getPatternMatchDecoder([
+        [
+            (transactionBytes: ReadonlyUint8Array) =>
+                getEnvelopeShapeFromTransactionBytes(transactionBytes) === 'signaturesFirst',
+            getTransactionDecoderWithSignaturesFirst(),
+        ],
+        [
+            (transactionBytes: ReadonlyUint8Array) =>
+                getEnvelopeShapeFromTransactionBytes(transactionBytes) === 'messageFirst',
+            getTransactionDecoderWithMessageFirst(),
+        ],
+        [
+            (transactionBytes: ReadonlyUint8Array) =>
+                getEnvelopeShapeFromTransactionBytes(transactionBytes) === 'messageFirstWithTypedSignatures',
+            getTransactionDecoderWithTypedSignatures(),
+        ],
+    ]);
 }
 
 function getTransactionDecoderWithSignaturesFirst(): VariableSizeDecoder<Transaction> {
@@ -221,6 +255,97 @@ function getPartiallyDecodedTransactionDecoderWithMessageFirst(): VariableSizeDe
  * @see {@link getTransactionDecoder}
  * @see {@link getTransactionEncoder}
  */
+/**
+ * The bytes written for an Ed25519 signer that has not signed yet: the Ed25519 scheme identifier
+ * followed by 64 zero bytes.
+ */
+const EMPTY_ED25519_TYPED_SIGNATURE = new Uint8Array(65);
+
+function getTypedSignatureBytesForEncoding(signature: ReadonlyUint8Array | null): ReadonlyUint8Array {
+    if (signature == null) {
+        return EMPTY_ED25519_TYPED_SIGNATURE;
+    }
+    if (signature.length === 64) {
+        // An Ed25519 signature, stored without its scheme identifier as in every other version.
+        const bytes = new Uint8Array(65);
+        bytes[0] = ED25519_SIGNATURE_SCHEME;
+        bytes.set(signature, 1);
+        return bytes;
+    }
+    assertIsTypedSignatureBytes(signature);
+    return signature;
+}
+
+function getTransactionEncoderWithTypedSignatures(): VariableSizeEncoder<Transaction> {
+    function getTypedSignatures(transaction: Transaction): ReadonlyUint8Array[] {
+        const signatureCount = getSignatureCountForVersionedOrThrow(transaction.messageBytes, 0);
+        const signatures = Object.values(transaction.signatures);
+        if (signatures.length !== signatureCount) {
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__MESSAGE_SIGNATURES_MISMATCH, {
+                numRequiredSignatures: signatureCount,
+                signaturesLength: signatures.length,
+                signerAddresses: Object.keys(transaction.signatures),
+            });
+        }
+        return signatures.map(getTypedSignatureBytesForEncoding);
+    }
+    return createEncoder({
+        getSizeFromValue: (transaction: Transaction) =>
+            getTypedSignatures(transaction).reduce((size, signature) => size + signature.length, 0) +
+            transaction.messageBytes.length,
+        write: (transaction: Transaction, bytes: Uint8Array, offset: number) => {
+            const typedSignatures = getTypedSignatures(transaction);
+            bytes.set(transaction.messageBytes, offset);
+            offset += transaction.messageBytes.length;
+            for (const typedSignature of typedSignatures) {
+                bytes.set(typedSignature, offset);
+                offset += typedSignature.length;
+            }
+            return offset;
+        },
+    });
+}
+
+function getTransactionDecoderWithTypedSignatures(): VariableSizeDecoder<Transaction> {
+    return transformDecoder(
+        createDecoder({
+            read(bytes, offset): [PartiallyDecodedTransaction, number] {
+                // Unlike v1, typed signatures have variable lengths, so the end of the message can
+                // only be found by parsing it.
+                const [compiledMessage, messageEnd] = getCompiledTransactionMessageDecoder().read(bytes, offset);
+                const messageBytes = bytes.subarray(offset, messageEnd);
+                const signatureCount = compiledMessage.header.numSignerAccounts;
+
+                const signatures: ReadonlyUint8Array[] = [];
+                let nextOffset = messageEnd;
+                for (let i = 0; i < signatureCount; i++) {
+                    assertByteArrayHasEnoughBytesForCodec('typedSignatureScheme', 1, bytes, nextOffset);
+                    const scheme = bytes[nextOffset];
+                    const length = getTypedSignatureLength(scheme);
+                    assertByteArrayHasEnoughBytesForCodec('typedSignature', length, bytes, nextOffset);
+                    signatures.push(
+                        scheme === ED25519_SIGNATURE_SCHEME
+                            ? // Store Ed25519 signatures without their scheme identifier, as in every other version.
+                              bytes.slice(nextOffset + 1, nextOffset + length)
+                            : bytes.slice(nextOffset, nextOffset + length),
+                    );
+                    nextOffset += length;
+                }
+
+                if (nextOffset !== bytes.length) {
+                    throw new SolanaError(SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES, {
+                        numUnexpectedBytes: bytes.length - nextOffset,
+                    });
+                }
+
+                return [{ messageBytes, signatures }, nextOffset];
+            },
+        }),
+        // The v2 message format is identical to v1, so its signer addresses are found the same way.
+        decodePartiallyDecodedV1Transaction,
+    );
+}
+
 export function getTransactionCodec(): VariableSizeCodec<Transaction> {
     return combineCodec(getTransactionEncoder(), getTransactionDecoder());
 }

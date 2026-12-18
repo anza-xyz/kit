@@ -169,14 +169,14 @@ describe('getTransactionLifetimeConstraintFromCompiledTransactionMessage', () =>
         });
     });
 
-    describe('for a v1 transaction message', () => {
+    describe.each([1, 2] as const)('for a v%s transaction message', version => {
         it('returns a blockhash transaction lifetime when there are no instructions', async () => {
             expect.assertions(1);
             const compiledTransactionMessage = {
                 instructionHeaders: [],
                 instructionPayloads: [],
                 lifetimeToken: 'abc',
-                version: 1,
+                version,
             } as unknown as CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
             await expect(
@@ -196,7 +196,7 @@ describe('getTransactionLifetimeConstraintFromCompiledTransactionMessage', () =>
                     ],
                     lifetimeToken: 'abc',
                     staticAccounts: ['otherProgramAddress', 'abc', 'def', 'ghi'],
-                    version: 1,
+                    version,
                 } as unknown as CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
                 await expect(
@@ -215,7 +215,7 @@ describe('getTransactionLifetimeConstraintFromCompiledTransactionMessage', () =>
                     ],
                     lifetimeToken: 'abc',
                     staticAccounts: [SYSTEM_PROGRAM_ADDRESS, 'abc', 'def', 'ghi'],
-                    version: 1,
+                    version,
                 } as unknown as CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
                 await expect(
@@ -241,7 +241,7 @@ describe('getTransactionLifetimeConstraintFromCompiledTransactionMessage', () =>
                     ],
                     lifetimeToken: 'abc',
                     staticAccounts: [SYSTEM_PROGRAM_ADDRESS, 'abc', 'def', 'ghi'],
-                    version: 1,
+                    version,
                 } as unknown as CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
                 await expect(
@@ -266,7 +266,7 @@ describe('getTransactionLifetimeConstraintFromCompiledTransactionMessage', () =>
                     ],
                     lifetimeToken: 'abc',
                     staticAccounts: [SYSTEM_PROGRAM_ADDRESS],
-                    version: 1,
+                    version,
                 } as unknown as CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
                 await expect(
@@ -296,7 +296,7 @@ describe('getTransactionLifetimeConstraintFromCompiledTransactionMessage', () =>
                     'recentBlockhashesSysvarAddress',
                     'nonceAuthorityAddress',
                 ],
-                version: 1,
+                version,
             } as unknown as CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
             await expect(
@@ -320,7 +320,7 @@ describe('getTransactionLifetimeConstraintFromCompiledTransactionMessage', () =>
                 ],
                 lifetimeToken: 'abc',
                 staticAccounts: ['11111111111111111111111111111111'],
-                version: 1,
+                version,
             } as unknown as CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
             await expect(() =>
@@ -335,19 +335,19 @@ describe('getTransactionLifetimeConstraintFromCompiledTransactionMessage', () =>
         });
     });
 
-    describe('for unsupported transaction message version v2', () => {
+    describe('for unsupported transaction message version v3', () => {
         it('throws an error', async () => {
             expect.assertions(1);
             const compiledTransactionMessage = {
                 instructions: [],
                 lifetimeToken: 'abc',
-                version: 2,
+                version: 3,
             } as unknown as CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
             await expect(() =>
                 getTransactionLifetimeConstraintFromCompiledTransactionMessage(compiledTransactionMessage),
             ).rejects.toThrow(
-                new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, { unsupportedVersion: 2 }),
+                new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, { unsupportedVersion: 3 }),
             );
         });
     });

@@ -121,8 +121,8 @@ describe.each([getTransactionEncoder, getTransactionCodec])('Transaction encoder
         );
     });
 
-    it('should throw for a v2 transaction, whose envelope is not supported yet', () => {
-        const messageBytes = new Uint8Array([130, 1, 0, 0]) as ReadonlyUint8Array as TransactionMessageBytes;
+    it('should throw for an unsupported v3 transaction', () => {
+        const messageBytes = new Uint8Array([131, 1, 0, 0]) as ReadonlyUint8Array as TransactionMessageBytes;
 
         const transaction: Transaction = {
             messageBytes,
@@ -131,7 +131,7 @@ describe.each([getTransactionEncoder, getTransactionCodec])('Transaction encoder
 
         expect(() => encoder.encode(transaction)).toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-                unsupportedVersion: 2,
+                unsupportedVersion: 3,
             }),
         );
     });
@@ -1349,11 +1349,11 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
             );
         });
 
-        it('should throw for a v1-shaped transaction with a v2 version byte', () => {
+        it('should throw for a v1-shaped transaction with a v3 version byte', () => {
             // prettier-ignore
             const messageBytes = new Uint8Array([
                 /** VERSION HEADER */
-                130, // 2 + version mask
+                131, // 3 + version mask
 
                 /** MESSAGE HEADER */
                 1, // numSignerAccounts
@@ -1395,7 +1395,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
 
             expect(() => decoder.decode(encodedTransaction)).toThrow(
                 new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-                    unsupportedVersion: 2,
+                    unsupportedVersion: 3,
                 }),
             );
         });

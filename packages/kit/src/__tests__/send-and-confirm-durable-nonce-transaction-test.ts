@@ -8,7 +8,12 @@ import {
     createRecentSignatureConfirmationPromiseFactory,
 } from '@solana/transaction-confirmation';
 import { Nonce } from '@solana/transaction-messages';
-import { SendableTransaction, Transaction, TransactionWithDurableNonceLifetime } from '@solana/transactions';
+import {
+    SendableTransaction,
+    Transaction,
+    TransactionMessageBytes,
+    TransactionWithDurableNonceLifetime,
+} from '@solana/transactions';
 
 import { sendAndConfirmDurableNonceTransactionFactory } from '../send-and-confirm-durable-nonce-transaction';
 
@@ -33,6 +38,7 @@ const DELAYED_SIGNATURE_INTERVAL = 1000;
 describe('sendAndConfirmDurableNonceTransactionFactory', () => {
     const MOCK_DURABLE_NONCE_TRANSACTION = {
         lifetimeConstraint: { nonce: 'abc' as Nonce },
+        messageBytes: new Uint8Array([0x80]) as unknown as TransactionMessageBytes,
         signatures: {
             ['1234' as Address]: new Uint8Array() as SignatureBytes,
         },
