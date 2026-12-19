@@ -10,6 +10,7 @@ import { getU32Decoder, getU32Encoder, getU64Decoder, getU64Encoder } from '@sol
 
 import { CompiledTransactionConfigValue } from '../../compile/v1/config';
 import {
+    assertIsValidTransactionConfigMask,
     transactionConfigMaskHasComputeUnitLimit,
     transactionConfigMaskHasHeapSize,
     transactionConfigMaskHasLoadedAccountsDataSizeLimit,
@@ -56,6 +57,7 @@ export function getCompiledTransactionConfigValuesEncoder(): VariableSizeEncoder
 export function getCompiledTransactionConfigValuesDecoder(
     mask: number,
 ): VariableSizeDecoder<CompiledTransactionConfigValue[]> {
+    assertIsValidTransactionConfigMask(mask);
     const hasPriorityFee = transactionConfigMaskHasPriorityFee(mask);
     const hasComputeUnitLimit = transactionConfigMaskHasComputeUnitLimit(mask);
     const hasLoadedAccountsDataSizeLimit = transactionConfigMaskHasLoadedAccountsDataSizeLimit(mask);

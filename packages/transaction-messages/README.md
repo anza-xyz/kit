@@ -52,6 +52,16 @@ import { createTransactionMessage } from '@solana/transaction-messages';
 const message = createTransactionMessage({ version: 0 });
 ```
 
+## Validating a transaction configuration mask
+
+When reading a v1 or v2 message, call `assertIsValidTransactionConfigMask` on the decoded unsigned 32-bit mask before reading the configuration fields. `TRANSACTION_CONFIG_KNOWN_BITS_MASK` covers bits 0 through 4. The assertion throws if any higher bit is set or if the two priority fee bits differ.
+
+```ts
+import { assertIsValidTransactionConfigMask } from '@solana/transaction-messages';
+
+assertIsValidTransactionConfigMask(0b00111); // Priority fee and compute unit limit.
+```
+
 ## Setting the fee payer
 
 ### Types

@@ -1,4 +1,8 @@
-import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS,
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS,
+    SolanaError,
+} from '@solana/errors';
 
 import { assertIsValidComputeUnitLimit, assertIsValidHeapSize } from './resource-limit-validation';
 import { TransactionMessage, TransactionVersion } from './transaction-message';
@@ -157,6 +161,32 @@ export const TRANSACTION_CONFIG_PRIORITY_FEE_LAMPORTS_BIT_MASK = 0b11;
 export const TRANSACTION_CONFIG_COMPUTE_UNIT_LIMIT_BIT_MASK = 0b100;
 export const TRANSACTION_CONFIG_LOADED_ACCOUNTS_DATA_SIZE_LIMIT_BIT_MASK = 0b1000;
 export const TRANSACTION_CONFIG_HEAP_SIZE_BIT_MASK = 0b10000;
+/**
+ * The bits assigned to fields in the v1 and v2 transaction configuration mask.
+ */
+export const TRANSACTION_CONFIG_KNOWN_BITS_MASK =
+    TRANSACTION_CONFIG_PRIORITY_FEE_LAMPORTS_BIT_MASK |
+    TRANSACTION_CONFIG_COMPUTE_UNIT_LIMIT_BIT_MASK |
+    TRANSACTION_CONFIG_LOADED_ACCOUNTS_DATA_SIZE_LIMIT_BIT_MASK |
+    TRANSACTION_CONFIG_HEAP_SIZE_BIT_MASK;
+
+/**
+ * Asserts that a transaction config mask has no unknown or reserved bits set
+ * (bits 5 through 31) and has matching priority fee bits (bits 0 and 1).
+ *
+ * @param mask - The transaction config mask to validate.
+ *
+ * @throws {SolanaError} Throws `SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS`
+ * if any bit above bit 4 is set.
+ * @throws {SolanaError} Throws `SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS`
+ * if only one of the two priority fee bits is set.
+ */
+export function assertIsValidTransactionConfigMask(mask: number): void {
+    if ((mask & ~TRANSACTION_CONFIG_KNOWN_BITS_MASK) !== 0) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, { mask });
+    }
+    transactionConfigMaskHasPriorityFee(mask);
+}
 
 /**
  * Checks whether the transaction config mask indicates a priority fee is present.
