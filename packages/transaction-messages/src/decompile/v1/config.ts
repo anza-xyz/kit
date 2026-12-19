@@ -2,6 +2,7 @@ import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_VALUE_KIND, SolanaError } fro
 
 import { CompiledTransactionConfigValue } from '../../compile/v1/config';
 import {
+    assertIsValidTransactionConfigMask,
     transactionConfigMaskHasComputeUnitLimit,
     transactionConfigMaskHasHeapSize,
     transactionConfigMaskHasLoadedAccountsDataSizeLimit,
@@ -42,6 +43,7 @@ export function decompileTransactionConfig(
     configMask: number,
     configValues: CompiledTransactionConfigValue[],
 ): V1TransactionConfig {
+    assertIsValidTransactionConfigMask(configMask);
     const supportedConfigs: SupportedConfig[] = [
         ['priorityFeeLamports', 'u64', transactionConfigMaskHasPriorityFee],
         ['computeUnitLimit', 'u32', transactionConfigMaskHasComputeUnitLimit],

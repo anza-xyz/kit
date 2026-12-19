@@ -2,6 +2,7 @@ import { Address } from '@solana/addresses';
 import { ReadonlyUint8Array } from '@solana/codecs-core';
 import {
     SOLANA_ERROR__CODECS__INVALID_BYTE_LENGTH,
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
     SOLANA_ERROR__TRANSACTION__MESSAGE_SIGNATURES_MISMATCH,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
@@ -154,5 +155,21 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
     it('throws when the signatures are missing entirely', () => {
         const messageBytes = getV2MessageBytes([ED25519_SIGNER]);
         expect(() => decoder.decode(messageBytes)).toThrow(SolanaError);
+    });
+
+    it('throws when the v2 message has unknown or reserved config mask bits set', () => {
+        const transaction: Transaction = {
+            messageBytes: getV2MessageBytes([ED25519_SIGNER]),
+            signatures: { [ED25519_SIGNER]: ED25519_SIGNATURE },
+        };
+        const bytes = new Uint8Array(getTransactionEncoder().encode(transaction));
+        // Bytes 4..8 are the little-endian u32 configMask; set reserved bit 5 (0x20).
+        bytes[4] |= 0x20;
+        const expectedMask = (bytes[4] | (bytes[5] << 8) | (bytes[6] << 16) | (bytes[7] << 24)) >>> 0;
+        expect(() => decoder.decode(bytes)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, {
+                mask: expectedMask,
+            }),
+        );
     });
 });
