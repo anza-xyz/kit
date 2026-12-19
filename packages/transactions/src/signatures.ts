@@ -9,7 +9,8 @@ import {
     SolanaError,
 } from '@solana/errors';
 import { Signature, SignatureBytes, signBytes } from '@solana/keys';
-import { Brand, NominalType } from '@solana/nominal-types';
+import { NominalType } from '@solana/nominal-types';
+import type { TransactionId } from '@solana/rpc-types';
 
 import { Transaction } from './transaction';
 
@@ -34,7 +35,7 @@ export type FullySignedTransaction = NominalType<'transactionSignedness', 'fully
  *
  * @see {@link getSignatureFromTransaction}
  */
-export type TransactionId = Brand<string, 'TransactionId'>;
+export type { TransactionId };
 
 let base16Decoder: Decoder<string> | undefined;
 let base58Decoder: Decoder<string> | undefined;

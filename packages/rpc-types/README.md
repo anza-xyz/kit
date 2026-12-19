@@ -35,6 +35,16 @@ This type represents a number which has been encoded as a string for transit ove
 
 This type represents a Unix timestamp in _seconds_. It is represented as a `bigint` in client code and an `i64` in server code.
 
+### `TransactionId`
+
+`TransactionId` is the hexadecimal lookup identifier returned for transactions by RPC nodes that support the v2 transaction prototype. It is returned as `transactionId` on full transaction responses and as an entry in `transactionIds` when a block response requests `transactionDetails: 'ids'`. It is accepted by RPC methods that look up a transaction.
+
+The identifier is distinct from a base58 `Signature`. Legacy, v0, and v1 transactions use the first signature encoded as 128 lowercase hexadecimal characters, while v2 transaction IDs are 64 lowercase hexadecimal characters. The RPC prototype may change.
+
+### `TransactionSignature`
+
+`TransactionSignature` represents an entry in the `signatures` array of a JSON transaction response. Pre-v2 transactions return a base58-encoded Ed25519 signature. V2 transactions return a structured object, either `{ scheme: 'ed25519', signature }` or `{ scheme: 'mlDsa44', publicKey, bump, signature }`, with hexadecimal signatures and public keys. The bump is a number. Handle both forms when reading responses from nodes that support v2 transactions.
+
 ### `UnwrapRpcResponse<T>`
 
 A conditional type that unwraps `SolanaRpcResponse<U>` → `U` at the type level so callers can surface the inner value without losing static type information. Values that are not wrapped in a `SolanaRpcResponse` envelope pass through unchanged.

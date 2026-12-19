@@ -8,8 +8,10 @@ import type {
     TokenBalance,
     TransactionConfig,
     TransactionError,
+    TransactionSignature,
     TransactionStatus,
 } from '@solana/rpc-types';
+import type { TransactionVersion } from '@solana/transaction-messages';
 
 /**
  * The data returned by the most-recently executed instruction in a transaction, if any.
@@ -90,7 +92,7 @@ export type AddressTableLookup = Readonly<{
 /**
  * The fields common to a transaction regardless of how its message is encoded.
  */
-export type TransactionBase = Readonly<{
+export type TransactionBase<TMaxSupportedTransactionVersion extends TransactionVersion | void = void> = Readonly<{
     message: {
         /**
          * For transactions whose lifetime is specified by a recent blockhash, this is that
@@ -112,7 +114,7 @@ export type TransactionBase = Readonly<{
      * Each signature is an Ed25519 signature of the transaction message using the private key
      * associated with the account required to sign the transaction.
      */
-    signatures: readonly Base58EncodedBytes[];
+    signatures: readonly (2 extends TMaxSupportedTransactionVersion ? TransactionSignature : Base58EncodedBytes)[];
 }>;
 
 /**
@@ -161,7 +163,7 @@ export type TransactionInstruction = InstructionWithData &
 /**
  * A confirmed transaction whose message is materialized as structured JSON (the `json` encoding).
  */
-export type TransactionJson = Readonly<{
+export type TransactionJson<TMaxSupportedTransactionVersion extends TransactionVersion | void = void> = Readonly<{
     message: {
         /** An ordered list of addresses belonging to the accounts loaded by this transaction */
         accountKeys: readonly Address[];
@@ -197,7 +199,7 @@ export type TransactionJson = Readonly<{
         instructions: readonly TransactionInstruction[];
     };
 }> &
-    TransactionBase;
+    TransactionBase<TMaxSupportedTransactionVersion>;
 
 /**
  * An instruction in a `jsonParsed` transaction whose owning program has no instruction parser, so
@@ -255,7 +257,7 @@ export type ParsedAccount = Readonly<{
  * A confirmed transaction whose message has been processed by account and instruction parsers (the
  * `jsonParsed` encoding).
  */
-export type TransactionJsonParsed = Readonly<{
+export type TransactionJsonParsed<TMaxSupportedTransactionVersion extends TransactionVersion | void = void> = Readonly<{
     message: {
         /**
          * An ordered list of parsed accounts belonging to the accounts loaded by this transaction
@@ -264,7 +266,7 @@ export type TransactionJsonParsed = Readonly<{
         instructions: readonly (ParsedTransactionInstruction | PartiallyDecodedTransactionInstruction)[];
     };
 }> &
-    TransactionBase;
+    TransactionBase<TMaxSupportedTransactionVersion>;
 
 /**
  * The addresses a versioned transaction loaded from address lookup tables, as recorded in its
