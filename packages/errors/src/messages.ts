@@ -266,6 +266,7 @@ import {
     SOLANA_ERROR__TRANSACTION__CANNOT_DECODE_EMPTY_TRANSACTION_BYTES,
     SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_MESSAGE_BYTES,
     SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_SIGNATURES,
+    SOLANA_ERROR__TRANSACTION__COMPUTE_BUDGET_INSTRUCTION_NOT_ALLOWED,
     SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_LIMIT_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT,
     SOLANA_ERROR__TRANSACTION__EXPECTED_BLOCKHASH_LIFETIME,
@@ -871,6 +872,11 @@ export const SolanaErrorMessages: Readonly<{
     [SOLANA_ERROR__TRANSACTION__ADDRESS_MISSING]: 'Transaction is missing an address at index: $index.',
     [SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_SIGNATURES]:
         'Transaction has no expected signers therefore it cannot be encoded',
+    [SOLANA_ERROR__TRANSACTION__COMPUTE_BUDGET_INSTRUCTION_NOT_ALLOWED]:
+        'ComputeBudgetProgram instructions are ignored by version $version transactions ' +
+        '(found at instruction index $instructionIndex). Use the native transaction config helpers ' +
+        '(`setTransactionMessagePriorityFeeLamports`, `setTransactionMessageComputeUnitLimit`, ' +
+        '`setTransactionMessageLoadedAccountsDataSizeLimit`, `setTransactionMessageHeapSize`) instead.',
     [SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_LIMIT_OUT_OF_RANGE]:
         'Transaction compute unit limit must be an integer in the range [0, $maxComputeUnitLimit]. `$computeUnitLimit` given',
     [SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT]:
