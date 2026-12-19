@@ -3,7 +3,7 @@ import { SOLANA_ERROR__CODECS__NUMBER_OUT_OF_RANGE, SolanaError } from '@solana/
 /**
  * Ensures that a given number falls within a specified range.
  *
- * If the number is outside the allowed range, an error is thrown.
+ * If the number is outside the allowed range (or `NaN`), an error is thrown.
  * This function is primarily used to validate values before encoding them in a codec.
  *
  * @param codecDescription - A string describing the codec that is performing the validation.
@@ -11,7 +11,7 @@ import { SOLANA_ERROR__CODECS__NUMBER_OUT_OF_RANGE, SolanaError } from '@solana/
  * @param max - The maximum allowed value (inclusive).
  * @param value - The number to validate.
  *
- * @throws {@link SolanaError} if the value is out of range.
+ * @throws {@link SolanaError} if the value is out of range or `NaN`.
  *
  * @example
  * Validating a number within range.
@@ -31,7 +31,7 @@ export function assertNumberIsBetweenForCodec(
     max: bigint | number,
     value: bigint | number,
 ) {
-    if (value < min || value > max) {
+    if (!(value >= min && value <= max)) {
         throw new SolanaError(SOLANA_ERROR__CODECS__NUMBER_OUT_OF_RANGE, {
             codecDescription,
             max,
