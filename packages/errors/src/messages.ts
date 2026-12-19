@@ -267,6 +267,7 @@ import {
     SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_MESSAGE_BYTES,
     SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_SIGNATURES,
     SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_LIMIT_OUT_OF_RANGE,
+    SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION,
     SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT,
     SOLANA_ERROR__TRANSACTION__EXPECTED_BLOCKHASH_LIFETIME,
     SOLANA_ERROR__TRANSACTION__EXPECTED_NONCE_LIFETIME,
@@ -944,6 +945,8 @@ export const SolanaErrorMessages: Readonly<{
         'Expected a typed signature using scheme $scheme to be $expectedLength bytes long, but it is $actualLength bytes long.',
     [SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES]:
         'Found $numUnexpectedBytes unexpected bytes after the typed signatures of a v2 transaction. Typed signatures must end at the end of the transaction.',
+    [SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION]:
+        'Transaction version `$version` does not support compute unit price instructions. Use `setTransactionMessagePriorityFeeLamports` or `getTransactionMessagePriorityFeeLamports` instead.',
     [SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE]:
         'Transaction heap size must be an integer multiple of $multipleOf bytes in the range [$minHeapSize, $maxHeapSize]. `$heapSize` given',
     [SOLANA_ERROR__TRANSACTION__INVALID_NONCE_ACCOUNT_INDEX]:

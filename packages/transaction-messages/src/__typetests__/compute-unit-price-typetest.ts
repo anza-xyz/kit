@@ -4,6 +4,7 @@ import { getTransactionMessageComputeUnitPrice, setTransactionMessageComputeUnit
 type LegacyTransactionMessage = Extract<TransactionMessage, { version: 'legacy' }>;
 type V0TransactionMessage = Extract<TransactionMessage, { version: 0 }>;
 type V1TransactionMessage = Extract<TransactionMessage, { version: 1 }>;
+type V2TransactionMessage = Extract<TransactionMessage, { version: 2 }>;
 
 // [DESCRIBE] setTransactionMessageComputeUnitPrice
 {
@@ -25,6 +26,13 @@ type V1TransactionMessage = Extract<TransactionMessage, { version: 1 }>;
     {
         const message = null as unknown as V1TransactionMessage;
         // @ts-expect-error v1 messages are not supported
+        setTransactionMessageComputeUnitPrice(10_000n, message);
+    }
+
+    // It rejects v2 messages
+    {
+        const message = null as unknown as V2TransactionMessage;
+        // @ts-expect-error v2 messages are not supported
         setTransactionMessageComputeUnitPrice(10_000n, message);
     }
 
@@ -77,6 +85,13 @@ type V1TransactionMessage = Extract<TransactionMessage, { version: 1 }>;
     {
         const message = null as unknown as V1TransactionMessage;
         // @ts-expect-error v1 messages are not supported
+        getTransactionMessageComputeUnitPrice(message);
+    }
+
+    // It rejects v2 messages
+    {
+        const message = null as unknown as V2TransactionMessage;
+        // @ts-expect-error v2 messages are not supported
         getTransactionMessageComputeUnitPrice(message);
     }
 }

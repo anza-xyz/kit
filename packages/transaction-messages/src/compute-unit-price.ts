@@ -1,3 +1,4 @@
+import { SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION, SolanaError } from '@solana/errors';
 import type { Instruction } from '@solana/instructions';
 
 import {
@@ -12,6 +13,16 @@ import { TransactionMessage, TransactionVersion } from './transaction-message';
 
 type SupportedTransactionVersions = Extract<TransactionVersion, 'legacy' | 0>;
 
+function assertIsSupportedTransactionVersion(
+    transactionMessage: TransactionMessage,
+): asserts transactionMessage is Extract<TransactionMessage, { version: SupportedTransactionVersions }> {
+    if (transactionMessage.version !== 'legacy' && transactionMessage.version !== 0) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION, {
+            version: transactionMessage.version,
+        });
+    }
+}
+
 /**
  * Returns the compute unit price currently set on a legacy or v0 transaction message, or
  * `undefined` if none is set.
@@ -22,6 +33,10 @@ type SupportedTransactionVersions = Extract<TransactionVersion, 'legacy' | 0>;
  * @param transactionMessage - The legacy or v0 transaction message to inspect.
  * @return The compute unit price in micro-lamports per compute unit, or `undefined` if none is set.
  *
+ * @throws {SolanaError} Throws
+ *   `SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION` if called with a v1
+ *   or v2 transaction message.
+ *
  * @example
  * ```ts
  * const price = getTransactionMessageComputeUnitPrice(transactionMessage);
@@ -31,11 +46,12 @@ type SupportedTransactionVersions = Extract<TransactionVersion, 'legacy' | 0>;
  * ```
  *
  * @see {@link setTransactionMessageComputeUnitPrice}
- * @see {@link getTransactionMessagePriorityFeeLamports} for v1 transactions.
+ * @see {@link getTransactionMessagePriorityFeeLamports} for v1 and v2 transactions.
  */
 export function getTransactionMessageComputeUnitPrice<
     TTransactionMessage extends TransactionMessage & { version: SupportedTransactionVersions },
 >(transactionMessage: TTransactionMessage): bigint | undefined {
+    assertIsSupportedTransactionVersion(transactionMessage);
     const instructions = transactionMessage.instructions as Instruction[];
     const existingInstruction = instructions.find(isSetComputeUnitPriceInstruction);
     return existingInstruction ? getPriorityFeeFromInstructionData(existingInstruction.data) : undefined;
@@ -57,6 +73,10 @@ export function getTransactionMessageComputeUnitPrice<
  * @typeParam TTransactionMessage - The transaction message type.
  * @return A new transaction message with the compute unit price set.
  *
+ * @throws {SolanaError} Throws
+ *   `SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION` if called with a v1
+ *   or v2 transaction message.
+ *
  * @example
  * ```ts
  * const txMessage = setTransactionMessageComputeUnitPrice(
@@ -66,11 +86,12 @@ export function getTransactionMessageComputeUnitPrice<
  * ```
  *
  * @see {@link getTransactionMessageComputeUnitPrice}
- * @see {@link setTransactionMessagePriorityFeeLamports} for v1 transactions.
+ * @see {@link setTransactionMessagePriorityFeeLamports} for v1 and v2 transactions.
  */
 export function setTransactionMessageComputeUnitPrice<
     TTransactionMessage extends TransactionMessage & { version: SupportedTransactionVersions },
 >(computeUnitPrice: bigint | undefined, transactionMessage: TTransactionMessage): TTransactionMessage {
+    assertIsSupportedTransactionVersion(transactionMessage);
     const existingIndex = transactionMessage.instructions.findIndex(isSetComputeUnitPriceInstruction);
 
     // Remove the compute unit price instruction if there is one and the new price is undefined.
