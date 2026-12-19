@@ -240,6 +240,7 @@ import {
     SOLANA_ERROR__TRANSACTION__TOO_MANY_INSTRUCTIONS,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_SIGNER_ADDRESSES,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
+    SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH,
     SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_OUT_OF_RANGE,
@@ -1074,6 +1075,13 @@ export type SolanaErrorContext = ReadonlyContextValue<
             };
             [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED]: {
                 scheme: number;
+            };
+            [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH]: {
+                actualBump: number;
+                expectedBump: number;
+                expectedSignerAddress: string;
+                scheme: number;
+                signerAddress: string;
             };
             [SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES]: {
                 numUnexpectedBytes: number;

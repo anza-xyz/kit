@@ -3,6 +3,7 @@ import { ReadonlyUint8Array } from '@solana/codecs-core';
 import {
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
+    SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH,
     SolanaError,
 } from '@solana/errors';
 import type { Brand } from '@solana/nominal-types';
@@ -123,8 +124,12 @@ export type TypedSignatureInput = Readonly<{
  *
  * @example
  * ```ts
+ * import { getAddressEncoder } from '@solana/addresses';
+ * import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
+ *
  * const [address, bump] = await getTypedSignerAddress({ publicKey, scheme: ML_DSA_44_SIGNATURE_SCHEME });
- * const signature = mlDsa44.sign(transaction.messageBytes, secretKey);
+ * const context = getAddressEncoder().encode(address);
+ * const signature = ml_dsa44.sign(transaction.messageBytes, secretKey, { context });
  * const signedTransaction = {
  *     ...transaction,
  *     signatures: {
@@ -185,4 +190,49 @@ export async function getTypedSignerAddress({
         programAddress: SYSTEM_PROGRAM_ADDRESS,
         seeds: ['typed-signer', new Uint8Array([scheme]), publicKeyHash],
     });
+}
+
+/**
+ * Asserts that a typed signature's embedded scheme, bump and public key derive the given signer
+ * address with its canonical bump (SIMD-0759).
+ *
+ * For Ed25519 typed signatures there is no embedded bump or public key to check, so only the typed
+ * signature framing is validated.
+ *
+ * @param signerAddress - The expected signer address in the transaction's signatures map.
+ * @param signature - The typed signature bytes to validate.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED} if the scheme is
+ * not supported.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH} if the byte length
+ * does not match the scheme.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH} if the embedded bump
+ * or public key does not derive `signerAddress`.
+ *
+ * @see {@link getTypedSignerAddress}
+ */
+export async function assertTypedSignatureMatchesSignerAddress(
+    signerAddress: Address,
+    signature: ReadonlyUint8Array,
+): Promise<void> {
+    assertIsTypedSignatureBytes(signature);
+    const scheme = signature[0] as SignatureScheme;
+    if (scheme === ED25519_SIGNATURE_SCHEME) {
+        return;
+    }
+    const { publicKeyLength } = getSignatureSchemeLengths(scheme);
+    const actualBump = signature[1];
+    const publicKey = signature.subarray(2, 2 + publicKeyLength);
+    const [expectedSignerAddress, expectedBump] = await getTypedSignerAddress({
+        publicKey,
+        scheme,
+    });
+    if (expectedSignerAddress !== signerAddress || actualBump !== expectedBump) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH, {
+            actualBump,
+            expectedBump,
+            expectedSignerAddress,
+            scheme,
+            signerAddress,
+        });
+    }
 }

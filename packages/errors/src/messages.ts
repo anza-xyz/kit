@@ -301,6 +301,7 @@ import {
     SOLANA_ERROR__TRANSACTION__TOO_MANY_INSTRUCTIONS,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_SIGNER_ADDRESSES,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
+    SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH,
     SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_OUT_OF_RANGE,
@@ -938,6 +939,8 @@ export const SolanaErrorMessages: Readonly<{
         'Transaction version 0 must be encoded with signatures first. This transaction was encoded with first byte $firstByte, which is expected to be a signature count for v0 transactions.',
     [SOLANA_ERROR__TRANSACTION__SIGNATURE_COUNT_TOO_HIGH_FOR_TRANSACTION_BYTES]:
         'The provided transaction bytes expect that there should be $numExpectedSignatures signatures, but the bytes are not long enough to contain a transaction message with this many signatures. The provided bytes are $transactionBytesLength bytes long.',
+    [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH]:
+        'The typed signature for scheme $scheme does not match signer address `$signerAddress` (expected signer address `$expectedSignerAddress` with bump $expectedBump, got bump $actualBump)',
     [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED]:
         'Typed signature scheme $scheme is not supported. Kit supports Ed25519 (0) and ML-DSA-44 (1) typed signatures.',
     [SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH]:
