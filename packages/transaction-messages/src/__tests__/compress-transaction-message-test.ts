@@ -1,6 +1,10 @@
 import '@solana/test-matchers/toBeFrozenObject';
 
 import { Address } from '@solana/addresses';
+import {
+    SOLANA_ERROR__TRANSACTION__ADDRESS_LOOKUP_TABLES_NOT_SUPPORTED_FOR_VERSION,
+    SolanaError,
+} from '@solana/errors';
 import { pipe } from '@solana/functional';
 import { AccountLookupMeta, AccountMeta, AccountRole, Instruction } from '@solana/instructions';
 
@@ -12,6 +16,28 @@ import { appendTransactionMessageInstruction, appendTransactionMessageInstructio
 const programAddress = 'program' as Address;
 
 describe('compressTransactionMessageUsingAddressLookupTables', () => {
+    it.each(['legacy', 1, 2] as const)('throws when given a transaction message with version %s', version => {
+        const address = 'address1' as Address;
+        const lookupTableAddress = 'lookupTableAddress' as Address;
+        const transactionMessage = pipe(createTransactionMessage({ version }), tx =>
+            appendTransactionMessageInstruction(
+                { accounts: [{ address, role: AccountRole.READONLY }], programAddress },
+                tx,
+            ),
+        );
+        const lookupTables: AddressesByLookupTableAddress = { [lookupTableAddress]: [address] };
+
+        expect(() =>
+            compressTransactionMessageUsingAddressLookupTables(
+                // @ts-expect-error Only version 0 transaction messages are accepted.
+                transactionMessage,
+                lookupTables,
+            ),
+        ).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__ADDRESS_LOOKUP_TABLES_NOT_SUPPORTED_FOR_VERSION, { version }),
+        );
+    });
+
     it('should replace a read-only account with a lookup table', () => {
         const address = 'address1' as Address;
         const lookupTableAddress = 'lookupTableAddress' as Address;
