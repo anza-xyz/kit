@@ -9,6 +9,7 @@ import type {
     TransactionForFullBase64,
     TransactionForFullJson,
     TransactionForFullJsonParsed,
+    TransactionId,
     UnixTimestamp,
 } from '@solana/rpc-types';
 import type { TransactionVersion } from '@solana/transaction-messages';
@@ -41,6 +42,14 @@ type GetBlockApiResponseWithRewards = Readonly<{
 type GetBlockApiResponseWithSignatures = Readonly<{
     /** List of signatures applied to transactions in this block */
     signatures: readonly Base58EncodedBytes[];
+}>;
+
+type GetBlockApiResponseWithTransactionIds = Readonly<{
+    /**
+     * Lowercase hex lookup IDs of the transactions in this block, in block order. Matches
+     * `transactionId` on full transaction responses.
+     */
+    transactionIds: readonly TransactionId[];
 }>;
 
 type GetBlockApiResponseWithTransactions<TTransaction> = Readonly<{
@@ -102,6 +111,7 @@ type GetBlockCommonConfig = Readonly<{
      * - `'accounts'` includes signatures, an annotated list of accounts, and some transaction
      *   metadata.
      * - `'full'` includes the entire transaction message and its signatures.
+     * - `'ids'` includes lowercase hex transaction lookup IDs only, in block order.
      * - `'none'` excludes transaction details completely.
      * - `'signatures'` includes transaction signatures only.
      *
@@ -111,7 +121,7 @@ type GetBlockCommonConfig = Readonly<{
 }>;
 
 type GetBlockEncoding = 'base58' | 'base64' | 'json' | 'jsonParsed';
-type GetBlockTransactionDetailsMode = 'accounts' | 'full' | 'none' | 'signatures';
+type GetBlockTransactionDetailsMode = 'accounts' | 'full' | 'ids' | 'none' | 'signatures';
 
 type GetBlockMaxSupportedTransactionVersion = Exclude<TransactionVersion, 'legacy'>;
 
@@ -176,6 +186,36 @@ export type GetBlockApi = {
                 transactionDetails: 'signatures';
             }>,
     ): (GetBlockApiResponseBase & GetBlockApiResponseWithRewards & GetBlockApiResponseWithSignatures) | null;
+    /**
+     * Returns identity and transaction information about a confirmed block in the ledger
+     *
+     * {@label transactions-ids--rewards-none}
+     * @see https://solana.com/docs/rpc/http/getblock
+     */
+    getBlock(
+        slot: Slot,
+        // transactionDetails=ids, rewards=false, encoding + maxSupportedTransactionVersion irrelevant
+        config: GetBlockCommonConfig &
+            Readonly<{
+                rewards: false;
+                transactionDetails: 'ids';
+            }>,
+    ): (GetBlockApiResponseBase & GetBlockApiResponseWithTransactionIds) | null;
+    /**
+     * Returns identity and transaction information about a confirmed block in the ledger
+     *
+     * {@label transactions-ids--rewards-included}
+     * @see https://solana.com/docs/rpc/http/getblock
+     */
+    getBlock(
+        slot: Slot,
+        // transactionDetails=ids, rewards=missing/true, encoding + maxSupportedTransactionVersion irrelevant
+        config: GetBlockCommonConfig &
+            Readonly<{
+                rewards?: true;
+                transactionDetails: 'ids';
+            }>,
+    ): (GetBlockApiResponseBase & GetBlockApiResponseWithRewards & GetBlockApiResponseWithTransactionIds) | null;
     /**
      * Returns identity and transaction information about a confirmed block in the ledger
      *

@@ -9,6 +9,8 @@ import type {
     Reward,
     TokenBalance,
     TransactionError,
+    TransactionId,
+    TransactionSignature,
     TransactionStatus,
 } from '@solana/rpc-types';
 import { TransactionVersion } from '@solana/transaction-messages';
@@ -289,7 +291,7 @@ void (async () => {
                 source: 'lookupTable' | 'transaction';
                 writable: boolean;
             }>[];
-            signatures: readonly Base58EncodedBytes[];
+            signatures: readonly TransactionSignature[];
         };
         version: TransactionVersion;
     };
@@ -956,7 +958,7 @@ void (async () => {
         };
     }>;
 
-    type ExpectedTransactionForFullJsonParsedBase = {
+    type ExpectedTransactionForFullJsonParsedBase<TSignature = Base58EncodedBytes> = {
         message: {
             header: {
                 numReadonlySignedAccounts: number;
@@ -966,7 +968,7 @@ void (async () => {
             instructions: readonly ExpectedTransactionInstructionForFullJsonParsed[];
             recentBlockhash: Blockhash;
         };
-        signatures: readonly Base58EncodedBytes[];
+        signatures: readonly TSignature[];
     };
 
     type ExpectedTransactionForFullJsonParsedLegacy = {
@@ -985,7 +987,7 @@ void (async () => {
 
     type ExpectedTransactionForFullJsonParsedVersioned = {
         meta: (ExpectedMetaForFullJsonParsedBase & ExpectedMetaForFullJsonParsedLoadedAddresses) | null;
-        transaction: ExpectedTransactionForFullJsonParsedBase & {
+        transaction: ExpectedTransactionForFullJsonParsedBase<TransactionSignature> & {
             message: Readonly<{
                 accountKeys: readonly Readonly<{
                     pubkey: string;
@@ -1122,7 +1124,7 @@ void (async () => {
         };
     }>;
 
-    type ExpectedTransactionForFullJsonBase = {
+    type ExpectedTransactionForFullJsonBase<TSignature = Base58EncodedBytes> = {
         message: {
             accountKeys: readonly Address[];
             header: {
@@ -1133,7 +1135,7 @@ void (async () => {
             instructions: readonly ExpectedTransactionInstructionForFullJson[];
             recentBlockhash: Blockhash;
         };
-        signatures: readonly Base58EncodedBytes[];
+        signatures: readonly TSignature[];
     };
 
     type ExpectedTransactionForFullJsonLegacy = {
@@ -1143,7 +1145,7 @@ void (async () => {
 
     type ExpectedTransactionForFullJsonVersioned = {
         meta: (ExpectedMetaForFullJsonBase & ExpectedMetaForFullJsonLoadedAddresses) | null;
-        transaction: ExpectedTransactionForFullJsonBase;
+        transaction: ExpectedTransactionForFullJsonBase<TransactionSignature>;
         version: TransactionVersion;
     };
 
@@ -1259,6 +1261,57 @@ void (async () => {
                 version: 'legacy';
             })[];
             response.rewards satisfies readonly Reward[];
+        }
+    }
+
+    // transactionDetails set to `'ids'`, rewards set to `false`
+    {
+        const response = await rpc
+            .getBlock(0n, {
+                rewards: false,
+                transactionDetails: 'ids',
+            })
+            .send();
+        if (response) {
+            assertBase(response);
+            assertNotAProperty(response, 'rewards');
+            assertNotAProperty(response, 'transactions');
+            assertNotAProperty(response, 'signatures');
+            response.transactionIds satisfies readonly TransactionId[];
+        }
+    }
+
+    // transactionDetails set to `'ids'`, rewards defaults to `true`
+    {
+        const response = await rpc
+            .getBlock(0n, {
+                transactionDetails: 'ids',
+            })
+            .send();
+        if (response) {
+            assertBase(response);
+            assertNotAProperty(response, 'transactions');
+            assertNotAProperty(response, 'signatures');
+            response.transactionIds satisfies readonly TransactionId[];
+            response.rewards satisfies readonly Reward[];
+        }
+    }
+
+    // maxSupportedTransactionVersion set to 2 includes structured signatures and optional transactionId
+    {
+        const response = await rpc
+            .getBlock(0n, {
+                encoding: 'json',
+                maxSupportedTransactionVersion: 2,
+                rewards: false,
+            })
+            .send();
+        if (response) {
+            assertBase(response);
+            response.transactions[0]?.transactionId satisfies TransactionId | undefined;
+            response.transactions[0]?.transaction.signatures satisfies readonly TransactionSignature[] | undefined;
+            // @ts-expect-error v2 signatures can be structured objects rather than base58 strings
+            response.transactions[0]?.transaction.signatures satisfies readonly Base58EncodedBytes[] | undefined;
         }
     }
 });
