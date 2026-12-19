@@ -11,6 +11,7 @@ import {
 import { SignatureBytes } from '@solana/keys';
 import { getCompiledTransactionMessageEncoder } from '@solana/transaction-messages';
 
+import { assertIsFullySignedTransaction, isFullySignedTransaction } from '../../signatures';
 import { Transaction, TransactionMessageBytes } from '../../transaction';
 import { getTransactionSize } from '../../transaction-size';
 import { encodeTypedSignature, ML_DSA_44_SIGNATURE_SCHEME } from '../../typed-signatures';
@@ -123,6 +124,28 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
         const messageBytes = getV2MessageBytes([ED25519_SIGNER]);
         const decoded = decoder.decode(new Uint8Array([...messageBytes, ...new Uint8Array(65)]));
         expect(decoded).toStrictEqual({ messageBytes, signatures: { [ED25519_SIGNER]: null } });
+    });
+
+    it('decodes an ML-DSA-44 typed signature with an all-zero signature payload as a missing signature', () => {
+        const messageBytes = getV2MessageBytes([ML_DSA_SIGNER]);
+        const zeroedMlDsaSignature = encodeTypedSignature({
+            bump: 254,
+            publicKey: new Uint8Array(1312).fill(8),
+            scheme: ML_DSA_44_SIGNATURE_SCHEME,
+            signature: new Uint8Array(2420),
+        });
+        const decoded = decoder.decode(new Uint8Array([...messageBytes, ...zeroedMlDsaSignature]));
+        expect(decoded).toStrictEqual({ messageBytes, signatures: { [ML_DSA_SIGNER]: null } });
+        expect(isFullySignedTransaction(decoded)).toBe(false);
+        expect(() => assertIsFullySignedTransaction(decoded)).toThrow(SolanaError);
+    });
+
+    it('keeps a non-zero ML-DSA-44 typed signature as present and fully signed', () => {
+        const messageBytes = getV2MessageBytes([ML_DSA_SIGNER]);
+        const decoded = decoder.decode(new Uint8Array([...messageBytes, ...ML_DSA_TYPED_SIGNATURE]));
+        expect(decoded).toStrictEqual({ messageBytes, signatures: { [ML_DSA_SIGNER]: ML_DSA_TYPED_SIGNATURE } });
+        expect(isFullySignedTransaction(decoded)).toBe(true);
+        expect(() => assertIsFullySignedTransaction(decoded)).not.toThrow();
     });
 
     it('throws for an unsupported typed signature scheme', () => {
