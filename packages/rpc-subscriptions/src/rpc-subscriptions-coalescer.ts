@@ -22,6 +22,10 @@ export function getRpcSubscriptionsTransportWithSubscriptionCoalescing<TTranspor
     const cache = new Map<string, CacheEntry>();
     return function rpcSubscriptionsTransportWithSubscriptionCoalescing(config) {
         const { request, signal } = config;
+        if (signal.aborted) {
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+            return Promise.reject(signal.reason);
+        }
         const subscriptionConfigurationHash = fastStableStringify([request.methodName, request.params]);
 
         let cachedDataPublisherPromise = cache.get(subscriptionConfigurationHash);
