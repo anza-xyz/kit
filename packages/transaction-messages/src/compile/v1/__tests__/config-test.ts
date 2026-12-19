@@ -1,3 +1,4 @@
+import { getCompiledTransactionConfigValuesEncoder } from '../../../codecs/v1/config';
 import { V1TransactionConfig } from '../../../v1-transaction-config';
 import { getTransactionConfigMask, getTransactionConfigValues } from '../config';
 
@@ -72,6 +73,27 @@ describe('getTransactionConfigMask', () => {
 
         // First, second and fourth lowest bits set to 1, rest are 0
         expect(mask).toBe(0b00001011);
+    });
+
+    it('should omit priority fee bits when priorityFeeLamports is 0n', () => {
+        const config: V1TransactionConfig = {
+            priorityFeeLamports: 0n,
+        };
+        const mask = getTransactionConfigMask(config);
+
+        expect(mask).toBe(0b00000000);
+    });
+
+    it('should omit priority fee bits when priorityFeeLamports is 0n alongside other fields', () => {
+        const config: V1TransactionConfig = {
+            computeUnitLimit: 100,
+            heapSize: 100,
+            loadedAccountsDataSizeLimit: 100,
+            priorityFeeLamports: 0n,
+        };
+        const mask = getTransactionConfigMask(config);
+
+        expect(mask).toBe(0b00011100);
     });
 });
 
@@ -160,5 +182,42 @@ describe('getTransactionConfigValues', () => {
             { kind: 'u64', value: 2n ** 64n - 1n },
             { kind: 'u32', value: 20 },
         ]);
+    });
+
+    it('should omit priority fee when priorityFeeLamports is 0n', () => {
+        const config: V1TransactionConfig = {
+            priorityFeeLamports: 0n,
+        };
+        const values = getTransactionConfigValues(config);
+        expect(values).toEqual([]);
+    });
+
+    it('should omit priority fee when priorityFeeLamports is 0n alongside other fields', () => {
+        const config: V1TransactionConfig = {
+            computeUnitLimit: 20,
+            heapSize: 40,
+            loadedAccountsDataSizeLimit: 30,
+            priorityFeeLamports: 0n,
+        };
+        const values = getTransactionConfigValues(config);
+        expect(values).toEqual([
+            { kind: 'u32', value: 20 },
+            { kind: 'u32', value: 30 },
+            { kind: 'u32', value: 40 },
+        ]);
+    });
+
+    it('should save 8 encoded wire bytes for priorityFeeLamports: 0n compared to a non-zero fee', () => {
+        const encoder = getCompiledTransactionConfigValuesEncoder();
+        const zeroEncoded = encoder.encode(
+            getTransactionConfigValues({ computeUnitLimit: 200_000, priorityFeeLamports: 0n }),
+        );
+        const omittedEncoded = encoder.encode(getTransactionConfigValues({ computeUnitLimit: 200_000 }));
+        const nonZeroEncoded = encoder.encode(
+            getTransactionConfigValues({ computeUnitLimit: 200_000, priorityFeeLamports: 1n }),
+        );
+
+        expect(zeroEncoded).toEqual(omittedEncoded);
+        expect(nonZeroEncoded.byteLength - zeroEncoded.byteLength).toBe(8);
     });
 });

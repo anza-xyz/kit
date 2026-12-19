@@ -23,8 +23,9 @@ import { V1TransactionConfig } from '../../v1-transaction-config';
  */
 export function getTransactionConfigMask(config: V1TransactionConfig): number {
     let mask = 0;
-    // Set the lowest 2 bits for priority fee lamports
-    if (config.priorityFeeLamports !== undefined) mask |= TRANSACTION_CONFIG_PRIORITY_FEE_LAMPORTS_BIT_MASK;
+    // Set the lowest 2 bits for non-zero priority fee lamports (0n is the runtime default and omitting it saves 8 wire bytes)
+    if (config.priorityFeeLamports !== undefined && config.priorityFeeLamports !== 0n)
+        mask |= TRANSACTION_CONFIG_PRIORITY_FEE_LAMPORTS_BIT_MASK;
     // Set the 3rd lowest bit for compute unit limit
     if (config.computeUnitLimit !== undefined) mask |= TRANSACTION_CONFIG_COMPUTE_UNIT_LIMIT_BIT_MASK;
     // Set the 4th lowest bit for loaded accounts data size limit
@@ -71,7 +72,7 @@ export type CompiledTransactionConfigValue =
  */
 export function getTransactionConfigValues(config: V1TransactionConfig): CompiledTransactionConfigValue[] {
     const values: CompiledTransactionConfigValue[] = [];
-    if (config.priorityFeeLamports !== undefined) {
+    if (config.priorityFeeLamports !== undefined && config.priorityFeeLamports !== 0n) {
         values.push({ kind: 'u64', value: config.priorityFeeLamports });
     }
     if (config.computeUnitLimit !== undefined) {
