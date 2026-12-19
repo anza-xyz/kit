@@ -1,3 +1,6 @@
+import { SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_OUT_OF_RANGE, SolanaError } from '@solana/errors';
+
+import { assertIsValidPriorityFeeLamports } from './resource-limit-validation';
 import { TransactionMessage, TransactionVersion } from './transaction-message';
 import { areV1ConfigsEqual, isV1ConfigEmpty } from './v1-transaction-config';
 
@@ -23,9 +26,18 @@ type SupportedTransactionVersions = Extract<TransactionVersion, 1 | 2>;
  * @see {@link setTransactionMessagePriorityFeeLamports}
  * @see {@link setTransactionMessageComputeUnitPrice} for legacy/v0 transactions.
  */
+function assertSupportsPriorityFeeLamports(version: TransactionVersion): void {
+    if (version !== 1 && version !== 2) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_OUT_OF_RANGE, {
+            actualVersion: version === 'legacy' ? -1 : version,
+        });
+    }
+}
+
 export function getTransactionMessagePriorityFeeLamports<
     TTransactionMessage extends TransactionMessage & { version: SupportedTransactionVersions },
 >(transactionMessage: TTransactionMessage): bigint | undefined {
+    assertSupportsPriorityFeeLamports(transactionMessage.version);
     return transactionMessage.config?.priorityFeeLamports;
 }
 
@@ -55,6 +67,10 @@ export function getTransactionMessagePriorityFeeLamports<
 export function setTransactionMessagePriorityFeeLamports<
     TTransactionMessage extends TransactionMessage & { version: SupportedTransactionVersions },
 >(priorityFeeLamports: bigint | undefined, transactionMessage: TTransactionMessage): TTransactionMessage {
+    assertSupportsPriorityFeeLamports(transactionMessage.version);
+    if (priorityFeeLamports !== undefined) {
+        assertIsValidPriorityFeeLamports(priorityFeeLamports);
+    }
     const mergedConfig = { ...(transactionMessage.config ?? {}), priorityFeeLamports };
     const nextConfig = isV1ConfigEmpty(mergedConfig) ? undefined : Object.freeze(mergedConfig);
     if (nextConfig === undefined) {

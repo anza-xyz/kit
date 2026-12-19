@@ -274,3 +274,19 @@ describe('getTransactionMessageLoadedAccountsDataSizeLimit', () => {
         },
     );
 });
+
+describe('runtime validation for loadedAccountsDataSizeLimit', () => {
+    it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 64 * 1024 * 1024 + 1])(
+        'rejects invalid loadedAccountsDataSizeLimit %s on v2 and v0 messages',
+        badLimit => {
+            expect(() => setTransactionMessageLoadedAccountsDataSizeLimit(badLimit, { instructions: [], version: 2 })).toThrow();
+            expect(() => setTransactionMessageLoadedAccountsDataSizeLimit(badLimit, { instructions: [], version: 0 })).toThrow();
+        },
+    );
+
+    it.each([1, 64 * 1024 * 1024])('accepts valid boundary loadedAccountsDataSizeLimit %s', validLimit => {
+        const baseV2: TransactionMessage & { version: 2 } = { instructions: [], version: 2 };
+        const msg = setTransactionMessageLoadedAccountsDataSizeLimit(validLimit, baseV2);
+        expect(msg.config?.loadedAccountsDataSizeLimit).toBe(validLimit);
+    });
+});

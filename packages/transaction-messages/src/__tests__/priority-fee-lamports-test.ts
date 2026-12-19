@@ -105,3 +105,21 @@ describe('getTransactionMessagePriorityFeeLamports', () => {
         });
     });
 });
+
+describe('runtime validation for priorityFeeLamports', () => {
+    it.each(['legacy', 0] as const)('throws on unsupported %s message version in setter and getter', version => {
+        const message = { instructions: [], version } as unknown as TransactionMessage & { version: 1 | 2 };
+        expect(() => setTransactionMessagePriorityFeeLamports(1_000n, message)).toThrow();
+        expect(() => getTransactionMessagePriorityFeeLamports(message)).toThrow();
+    });
+
+    it.each([-1n, 0x1_0000_0000_0000_0000n])('rejects out-of-range priorityFeeLamports %s', badFee => {
+        const message: TransactionMessage & { version: 2 } = { instructions: [], version: 2 };
+        expect(() => setTransactionMessagePriorityFeeLamports(badFee, message)).toThrow();
+    });
+
+    it.each([0n, 0xffff_ffff_ffff_ffffn])('accepts u64 boundary priorityFeeLamports %s', validFee => {
+        const message: TransactionMessage & { version: 2 } = { instructions: [], version: 2 };
+        expect(setTransactionMessagePriorityFeeLamports(validFee, message).config?.priorityFeeLamports).toBe(validFee);
+    });
+});
