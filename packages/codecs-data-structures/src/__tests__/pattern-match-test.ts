@@ -135,6 +135,16 @@ describe('getPatternMatchDecoder', () => {
             new SolanaError(SOLANA_ERROR__CODECS__INVALID_PATTERN_MATCH_BYTES, { bytes }),
         );
     });
+
+    it('passes the bytes from the given offset to the patterns', () => {
+        const decoder = getPatternMatchDecoder([
+            [bytes => bytes[0] === 1, decodeToZero],
+            [bytes => bytes[0] === 2, decodeToOne],
+            [bytes => bytes[0] === 3, decodeToTwo],
+        ]);
+        expect(decoder.read(new Uint8Array([1, 2, 3]), 1)[0]).toBe(1);
+        expect(decoder.read(new Uint8Array([1, 2, 3]), 2)[0]).toBe(2);
+    });
 });
 
 describe('getPatternMatchCodec', () => {
@@ -215,5 +225,15 @@ describe('getPatternMatchCodec', () => {
         expect(() => codec.decode(bytes)).toThrow(
             new SolanaError(SOLANA_ERROR__CODECS__INVALID_PATTERN_MATCH_BYTES, { bytes }),
         );
+    });
+
+    it('passes the bytes from the given offset to the decoder patterns', () => {
+        const codec = getPatternMatchCodec([
+            [() => true /* encoder predicate */, bytes => bytes[0] === 1 /* decoder predicate */, codecZero],
+            [() => false /* encoder predicate */, bytes => bytes[0] === 2 /* decoder predicate */, codecOne],
+            [() => false /* encoder predicate */, bytes => bytes[0] === 3 /* decoder predicate */, codecTwo],
+        ]);
+        expect(codec.read(new Uint8Array([1, 2, 3]), 1)[0]).toBe(1);
+        expect(codec.read(new Uint8Array([1, 2, 3]), 2)[0]).toBe(2);
     });
 });

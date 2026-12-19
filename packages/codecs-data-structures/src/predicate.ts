@@ -122,8 +122,8 @@ export function getPredicateDecoder<
     ifTrue: TIfTrue,
     ifFalse: SameDecoderType<TIfTrue, TIfFalse> & TIfFalse,
 ): GetUnionDecoderType<readonly [TIfTrue, TIfFalse]> {
-    return getUnionDecoder([ifTrue, ifFalse], (value: ReadonlyUint8Array) =>
-        predicate(value) ? 0 : 1,
+    return getUnionDecoder([ifTrue, ifFalse], (bytes: ReadonlyUint8Array, offset) =>
+        predicate(bytes.subarray(offset)) ? 0 : 1,
     ) as GetUnionDecoderType<readonly [TIfTrue, TIfFalse]>;
 }
 
@@ -182,6 +182,6 @@ export function getPredicateCodec<
     return getUnionCodec(
         [ifTrue, ifFalse],
         (value: GetEncoderTypeFromVariants<readonly [TIfTrue, TIfFalse]>) => (encodePredicate(value as TFrom) ? 0 : 1),
-        (value: ReadonlyUint8Array) => (decodePredicate(value) ? 0 : 1),
+        (bytes: ReadonlyUint8Array, offset) => (decodePredicate(bytes.subarray(offset)) ? 0 : 1),
     ) as GetUnionCodecType<readonly [TIfTrue, TIfFalse]>;
 }
