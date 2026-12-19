@@ -1,5 +1,6 @@
 import { Address } from '@solana/addresses';
 import {
+    SOLANA_ERROR__TRANSACTION__COMPUTE_BUDGET_INSTRUCTION_NOT_ALLOWED,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_ACCOUNT_ADDRESSES,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_ACCOUNTS_IN_INSTRUCTION,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_INSTRUCTIONS,
@@ -9,6 +10,7 @@ import {
 import { AccountRole } from '@solana/instructions';
 
 import { TransactionMessageWithBlockhashLifetime } from '../../../blockhash';
+import { COMPUTE_BUDGET_PROGRAM_ADDRESS } from '../../../compute-budget-instruction';
 import { TransactionMessageWithFeePayer } from '../../../fee-payer';
 import { TransactionMessage } from '../../../transaction-message';
 import { V1TransactionConfig } from '../../../v1-transaction-config';
@@ -305,6 +307,48 @@ describe('compileTransactionMessage', () => {
                     instructions: Array.from({ length: 64 }, () => ({ programAddress: 'prog' as Address })),
                 });
                 expect(() => compileTransactionMessage(tx)).not.toThrow();
+            });
+        });
+        describe('computeBudgetProgram instructions', () => {
+            it('throws when a v1 message contains a ComputeBudgetProgram instruction', () => {
+                const tx = makeMockTransactionMessage({
+                    instructions: [{ programAddress: COMPUTE_BUDGET_PROGRAM_ADDRESS }],
+                    version: 1,
+                });
+                expect(() => compileTransactionMessage(tx)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__COMPUTE_BUDGET_INSTRUCTION_NOT_ALLOWED, {
+                        instructionIndex: 0,
+                        version: 1,
+                    }),
+                );
+            });
+            it('throws when a v2 message contains a ComputeBudgetProgram instruction at a later index', () => {
+                const tx = {
+                    ...makeMockTransactionMessage({
+                        instructions: [
+                            { programAddress: 'prog' as Address },
+                            { programAddress: COMPUTE_BUDGET_PROGRAM_ADDRESS },
+                        ],
+                    }),
+                    version: 2 as const,
+                };
+                expect(() => compileTransactionMessage(tx)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__COMPUTE_BUDGET_INSTRUCTION_NOT_ALLOWED, {
+                        instructionIndex: 1,
+                        version: 2,
+                    }),
+                );
+            });
+            it('allows non-ComputeBudgetProgram instructions on v1 and v2 messages', () => {
+                for (const version of [1, 2] as const) {
+                    const tx = {
+                        ...makeMockTransactionMessage({
+                            instructions: [{ programAddress: '11111111111111111111111111111111' as Address }],
+                        }),
+                        version,
+                    };
+                    expect(() => compileTransactionMessage(tx)).not.toThrow();
+                }
             });
         });
         describe('too many accounts in an instruction', () => {
