@@ -2,6 +2,7 @@ import { AbortController } from '@solana/event-target-impl';
 import type { Signature } from '@solana/keys';
 import { safeRace } from '@solana/promises';
 import type { Commitment } from '@solana/rpc-types';
+import type { TransactionId } from '@solana/transactions';
 
 import { createRecentSignatureConfirmationPromiseFactory } from './confirmation-strategy-recent-signature';
 
@@ -14,7 +15,7 @@ export interface BaseTransactionConfirmationStrategyConfig {
 type WithNonNullableAbortSignal<T> = Omit<T, 'abortSignal'> & Readonly<{ abortSignal: AbortSignal }>;
 
 export async function raceStrategies<TConfig extends BaseTransactionConfirmationStrategyConfig>(
-    signature: Signature,
+    signature: Signature | TransactionId,
     config: TConfig,
     getSpecificStrategiesForRace: (config: WithNonNullableAbortSignal<TConfig>) => readonly Promise<unknown>[],
 ) {
