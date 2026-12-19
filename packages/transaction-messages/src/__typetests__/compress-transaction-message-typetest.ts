@@ -33,6 +33,13 @@ const addressesByLookupTableAddress = null as unknown as AddressesByLookupTableA
         compressTransactionMessageUsingAddressLookupTables(v1Message, addressesByLookupTableAddress);
     }
 
+    // It rejects v2 transaction messages
+    {
+        const v2Message = null as unknown as Extract<TransactionMessage, { version: 2 }>;
+        // @ts-expect-error Only v0 messages are accepted, not v2.
+        compressTransactionMessageUsingAddressLookupTables(v2Message, addressesByLookupTableAddress);
+    }
+
     // It preserves the fee payer type
     {
         const message = null as unknown as TransactionMessageWithFeePayer & v0TransactionMessage;

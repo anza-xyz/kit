@@ -261,6 +261,7 @@ import {
     SOLANA_ERROR__SUBTLE_CRYPTO__SIGN_FUNCTION_UNIMPLEMENTED,
     SOLANA_ERROR__SUBTLE_CRYPTO__VERIFY_FUNCTION_UNIMPLEMENTED,
     SOLANA_ERROR__TIMESTAMP_OUT_OF_RANGE,
+    SOLANA_ERROR__TRANSACTION__ADDRESS_LOOKUP_TABLES_NOT_SUPPORTED_FOR_VERSION,
     SOLANA_ERROR__TRANSACTION__ADDRESS_MISSING,
     SOLANA_ERROR__TRANSACTION__ADDRESSES_CANNOT_SIGN_TRANSACTION,
     SOLANA_ERROR__TRANSACTION__CANNOT_DECODE_EMPTY_TRANSACTION_BYTES,
@@ -868,6 +869,8 @@ export const SolanaErrorMessages: Readonly<{
     [SOLANA_ERROR__TRANSACTION_ERROR__WOULD_EXCEED_MAX_VOTE_COST_LIMIT]: 'Transaction would exceed max Vote Cost Limit',
     [SOLANA_ERROR__TRANSACTION__ADDRESSES_CANNOT_SIGN_TRANSACTION]:
         'Attempted to sign a transaction with an address that is not a signer for it',
+    [SOLANA_ERROR__TRANSACTION__ADDRESS_LOOKUP_TABLES_NOT_SUPPORTED_FOR_VERSION]:
+        'Address lookup tables are only supported in version 0 transaction messages. Cannot compress a transaction message with version $version.',
     [SOLANA_ERROR__TRANSACTION__ADDRESS_MISSING]: 'Transaction is missing an address at index: $index.',
     [SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_SIGNATURES]:
         'Transaction has no expected signers therefore it cannot be encoded',
