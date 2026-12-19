@@ -1,5 +1,6 @@
 import { Address } from '@solana/addresses';
 import {
+    SOLANA_ERROR__TRANSACTION__COMPUTE_BUDGET_INSTRUCTION_NOT_ALLOWED,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_ACCOUNT_ADDRESSES,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_ACCOUNTS_IN_INSTRUCTION,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_INSTRUCTIONS,
@@ -8,6 +9,7 @@ import {
 } from '@solana/errors';
 import { isSignerRole } from '@solana/instructions';
 
+import { COMPUTE_BUDGET_PROGRAM_ADDRESS } from '../../compute-budget-instruction';
 import { TransactionMessageWithFeePayer } from '../../fee-payer';
 import { TransactionMessageWithLifetime } from '../../lifetime';
 import { TransactionMessage } from '../../transaction-message';
@@ -83,7 +85,14 @@ export function compileTransactionMessage<
         });
     }
     for (let i = 0; i < transactionMessage.instructions.length; i++) {
-        const numAccountsInInstruction = transactionMessage.instructions[i].accounts?.length ?? 0;
+        const instruction = transactionMessage.instructions[i];
+        if (instruction.programAddress === COMPUTE_BUDGET_PROGRAM_ADDRESS) {
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__COMPUTE_BUDGET_INSTRUCTION_NOT_ALLOWED, {
+                instructionIndex: i,
+                version: transactionMessage.version,
+            });
+        }
+        const numAccountsInInstruction = instruction.accounts?.length ?? 0;
         if (numAccountsInInstruction > 255) {
             throw new SolanaError(SOLANA_ERROR__TRANSACTION__TOO_MANY_ACCOUNTS_IN_INSTRUCTION, {
                 actualCount: numAccountsInInstruction,
