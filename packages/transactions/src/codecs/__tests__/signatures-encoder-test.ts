@@ -1,6 +1,7 @@
 import { Address } from '@solana/addresses';
 import {
     SOLANA_ERROR__CODECS__INVALID_NUMBER_OF_ITEMS,
+    SOLANA_ERROR__KEYS__INVALID_SIGNATURE_BYTE_LENGTH,
     SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_SIGNATURES,
     SolanaError,
 } from '@solana/errors';
@@ -251,5 +252,19 @@ describe('getSignaturesEncoderWithLength', () => {
                 }),
             );
         });
+    });
+});
+
+describe.each([
+    ['getSignaturesEncoderWithSizePrefix', () => getSignaturesEncoderWithSizePrefix()],
+    ['getSignaturesEncoderWithLength', () => getSignaturesEncoderWithLength(1)],
+])('%s signature length validation', (_, getEncoder) => {
+    const address = 'abc' as Address;
+
+    it.each([63, 65, 2420])('should throw for a %i-byte signature instead of resizing it', actualLength => {
+        const signatures: SignaturesMap = { [address]: new Uint8Array(actualLength) as SignatureBytes };
+        expect(() => getEncoder().encode(signatures)).toThrow(
+            new SolanaError(SOLANA_ERROR__KEYS__INVALID_SIGNATURE_BYTE_LENGTH, { actualLength }),
+        );
     });
 });
