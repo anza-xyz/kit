@@ -1,4 +1,8 @@
-import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_VALUE_KIND, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_VALUE_KIND,
+    SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK,
+    SolanaError,
+} from '@solana/errors';
 
 import { CompiledTransactionConfigValue } from '../../../compile';
 import { decompileTransactionConfig } from '../config';
@@ -230,6 +234,32 @@ describe('decompileTransactionConfig', () => {
                     actualKind: 'u32',
                     configName: 'priorityFeeLamports',
                     expectedKind: 'u64',
+                }),
+            );
+        });
+    });
+
+    describe('unknown mask bits', () => {
+        it('throws when unassigned bit 5 is set', () => {
+            // Bit 5 is not assigned to any config field (see anza-xyz/kit#2234)
+            const configMask = 0b100000;
+            const configValues: CompiledTransactionConfigValue[] = [];
+
+            expect(() => decompileTransactionConfig(configMask, configValues)).toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, {
+                    mask: configMask,
+                }),
+            );
+        });
+
+        it('throws when unassigned bit 31 is set', () => {
+            // Bit 31 is not assigned to any config field (see anza-xyz/kit#2234)
+            const configMask = 0x80000000;
+            const configValues: CompiledTransactionConfigValue[] = [];
+
+            expect(() => decompileTransactionConfig(configMask, configValues)).toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, {
+                    mask: configMask,
                 }),
             );
         });

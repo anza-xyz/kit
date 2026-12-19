@@ -4,11 +4,13 @@ import {
     SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_LIMIT_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS,
     SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE,
+    SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK,
     SolanaError,
 } from '@solana/errors';
 
 import { TransactionMessage } from '../transaction-message';
 import {
+    assertIsValidTransactionConfigMask,
     setTransactionMessageConfig,
     transactionConfigMaskHasComputeUnitLimit,
     transactionConfigMaskHasHeapSize,
@@ -294,6 +296,37 @@ describe('transactionConfigMaskHasHeapSize', () => {
     it('returns false when bit 4 is unset but other bits are set', () => {
         const mask = 0b01111;
         expect(transactionConfigMaskHasHeapSize(mask)).toBe(false);
+    });
+});
+
+describe('assertIsValidTransactionConfigMask', () => {
+    it('does not throw when no bits are set', () => {
+        expect(() => assertIsValidTransactionConfigMask(0)).not.toThrow();
+    });
+
+    it('does not throw when only assigned bits are set', () => {
+        expect(() => assertIsValidTransactionConfigMask(0b11111)).not.toThrow();
+    });
+
+    it('throws when unassigned bit 5 is set', () => {
+        const mask = 0b100000;
+        expect(() => assertIsValidTransactionConfigMask(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, { mask }),
+        );
+    });
+
+    it('throws when unassigned bit 31 is set', () => {
+        const mask = 0x80000000;
+        expect(() => assertIsValidTransactionConfigMask(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, { mask }),
+        );
+    });
+
+    it('throws when an unassigned bit is set alongside assigned bits', () => {
+        const mask = 0b10011111;
+        expect(() => assertIsValidTransactionConfigMask(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, { mask }),
+        );
     });
 });
 

@@ -1,4 +1,8 @@
-import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS,
+    SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK,
+    SolanaError,
+} from '@solana/errors';
 
 import { assertIsValidComputeUnitLimit, assertIsValidHeapSize } from './resource-limit-validation';
 import { TransactionMessage, TransactionVersion } from './transaction-message';
@@ -157,6 +161,43 @@ export const TRANSACTION_CONFIG_PRIORITY_FEE_LAMPORTS_BIT_MASK = 0b11;
 export const TRANSACTION_CONFIG_COMPUTE_UNIT_LIMIT_BIT_MASK = 0b100;
 export const TRANSACTION_CONFIG_LOADED_ACCOUNTS_DATA_SIZE_LIMIT_BIT_MASK = 0b1000;
 export const TRANSACTION_CONFIG_HEAP_SIZE_BIT_MASK = 0b10000;
+
+/**
+ * Bitmask of every bit assigned to a known config field (bits 0-4).
+ *
+ * Per SIMD-0385, `ConfigValues` is sized by the popcount of the
+ * `TransactionConfigMask`, so a set bit outside this mask denotes a 4-byte
+ * config value that no known field can account for.
+ */
+export const TRANSACTION_CONFIG_KNOWN_BITS_MASK =
+    TRANSACTION_CONFIG_PRIORITY_FEE_LAMPORTS_BIT_MASK |
+    TRANSACTION_CONFIG_COMPUTE_UNIT_LIMIT_BIT_MASK |
+    TRANSACTION_CONFIG_LOADED_ACCOUNTS_DATA_SIZE_LIMIT_BIT_MASK |
+    TRANSACTION_CONFIG_HEAP_SIZE_BIT_MASK;
+
+/**
+ * Asserts that a transaction config mask has no unassigned bits set.
+ *
+ * Only bits 0-4 are assigned to known config fields. A mask with any other
+ * bit set is rejected, matching the other v1 parsers (Rust
+ * `solana-transaction`, `solana-go`, `@solana/web3.js`).
+ *
+ * @param mask - The transaction config mask to check.
+ *
+ * @throws {SolanaError} Throws `SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK`
+ * if any bit outside bits 0-4 is set.
+ *
+ * @example
+ * ```ts
+ * assertIsValidTransactionConfigMask(0b11111);
+ * // (does not throw)
+ * ```
+ */
+export function assertIsValidTransactionConfigMask(mask: number): void {
+    if ((mask & ~TRANSACTION_CONFIG_KNOWN_BITS_MASK) !== 0) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, { mask });
+    }
+}
 
 /**
  * Checks whether the transaction config mask indicates a priority fee is present.

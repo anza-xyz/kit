@@ -3,12 +3,14 @@ import '@solana/test-matchers/toBeFrozenObject';
 import { Address } from '@solana/addresses';
 import { Encoder, ReadonlyUint8Array, VariableSizeDecoder } from '@solana/codecs-core';
 import {
+    SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK,
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
     SOLANA_ERROR__TRANSACTION__MESSAGE_SIGNATURES_MISMATCH,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SolanaError,
 } from '@solana/errors';
 import { SignatureBytes } from '@solana/keys';
+import { getCompiledTransactionMessageDecoder } from '@solana/transaction-messages';
 
 import { Transaction, TransactionMessageBytes } from '../../transaction';
 import { getSignaturesEncoderWithLength, getSignaturesEncoderWithSizePrefix } from '../signatures-encoder';
@@ -1381,6 +1383,76 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
             expect(() => decoder.decode(encodedTransaction)).toThrow(
                 new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
                     unsupportedVersion: 2,
+                }),
+            );
+        });
+    });
+
+    describe('for a v1 transaction with an unknown config mask bit', () => {
+        // Minimised 138-byte cases from anza-xyz/kit#2234: a 74-byte v1 message
+        // (version, header, config mask, lifetime, no instructions, one static
+        // account) followed by one 64-byte signature.
+        // prettier-ignore
+        const messageBytesSeed = [
+            /** VERSION HEADER */
+            129, // 1 + version mask (0x80)
+
+            /** MESSAGE HEADER */
+            1, // numSignerAccounts
+            0, // numReadonlySignerAccounts
+            0, // numReadonlyNonSignerAccounts
+
+            /** CONFIG MASK */
+            0, 0, 0, 0, // configMask (u32) = 0
+
+            /** LIFETIME TOKEN */
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+            28, 29, 30, 31,
+
+            /** NUM INSTRUCTIONS */
+            0,
+
+            /** NUM ADDRESSES */
+            1,
+
+            /** STATIC ADDRESSES */
+            7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+        ];
+        const signatureBytes = new Array<number>(64).fill(9);
+
+        it('decodes the message when the config mask has no unknown bits', () => {
+            const encodedTransaction = new Uint8Array([...messageBytesSeed, ...signatureBytes]);
+
+            const transaction = decoder.decode(encodedTransaction);
+            const message = getCompiledTransactionMessageDecoder().decode(transaction.messageBytes);
+
+            expect(message).toMatchObject({
+                configMask: 0,
+                configValues: [],
+                version: 1,
+            });
+        });
+
+        it('rejects the message when the config mask has unassigned bit 5 set', () => {
+            const messageBytes = [...messageBytesSeed];
+            messageBytes[4] = 32; // configMask becomes 0x00000020
+            const encodedTransaction = new Uint8Array([...messageBytes, ...signatureBytes]);
+
+            const transaction = decoder.decode(encodedTransaction);
+            expect(() => getCompiledTransactionMessageDecoder().decode(transaction.messageBytes)).toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, { mask: 0x20 }),
+            );
+        });
+
+        it('rejects the message when the config mask has unassigned bit 31 set', () => {
+            const messageBytes = [...messageBytesSeed];
+            messageBytes[7] = 128; // configMask becomes 0x80000000
+            const encodedTransaction = new Uint8Array([...messageBytes, ...signatureBytes]);
+
+            const transaction = decoder.decode(encodedTransaction);
+            expect(() => getCompiledTransactionMessageDecoder().decode(transaction.messageBytes)).toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TRANSACTION_CONFIG_MASK, {
+                    mask: 0x80000000,
                 }),
             );
         });
