@@ -1,6 +1,8 @@
 import { getAddressDecoder, getAddressEncoder, isOffCurveAddress, isProgramDerivedAddress } from '@solana/addresses';
 import {
+    SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
+    SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
     SolanaError,
 } from '@solana/errors';
@@ -54,6 +56,42 @@ describe('encodeTypedSignature', () => {
         );
     });
 
+    it('throws for a signature of the wrong length', () => {
+        expect(() =>
+            encodeTypedSignature({
+                bump: 255,
+                publicKey,
+                scheme: ML_DSA_44_SIGNATURE_SCHEME,
+                signature: signature.slice(1),
+            }),
+        ).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH, {
+                actualLength: 3733,
+                expectedLength: 3734,
+                scheme: ML_DSA_44_SIGNATURE_SCHEME,
+            }),
+        );
+    });
+
+    it.each([-1, 256, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+        'throws when the bump is %s',
+        bump => {
+            expect(() =>
+                encodeTypedSignature({
+                    bump,
+                    publicKey,
+                    scheme: ML_DSA_44_SIGNATURE_SCHEME,
+                    signature,
+                }),
+            ).toThrow(new SolanaError(SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE, { bump }));
+        },
+    );
+
+    it.each([0, 255])('accepts boundary bump %i', bump => {
+        const bytes = encodeTypedSignature({ bump, publicKey, scheme: ML_DSA_44_SIGNATURE_SCHEME, signature });
+        expect(bytes[1]).toBe(bump);
+    });
+
     it('produces bytes that pass `assertIsTypedSignatureBytes`', () => {
         const bytes = encodeTypedSignature({ bump: 255, publicKey, scheme: ML_DSA_44_SIGNATURE_SCHEME, signature });
         expect(() => assertIsTypedSignatureBytes(bytes)).not.toThrow();
@@ -100,5 +138,49 @@ describe('getTypedSignerAddress', () => {
             scheme: ML_DSA_44_SIGNATURE_SCHEME,
         });
         expect(a).not.toBe(b);
+    });
+
+    it.each([0, 32, 1311, 1313])('throws for an ML-DSA-44 public key of length %i', async actualLength => {
+        expect.assertions(1);
+        await expect(
+            getTypedSignerAddress({
+                publicKey: new Uint8Array(actualLength),
+                scheme: ML_DSA_44_SIGNATURE_SCHEME,
+            }),
+        ).rejects.toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH, {
+                actualLength,
+                expectedLength: 1312,
+                scheme: ML_DSA_44_SIGNATURE_SCHEME,
+            }),
+        );
+    });
+
+    it('throws for the Ed25519 signature scheme', async () => {
+        expect.assertions(1);
+        await expect(
+            getTypedSignerAddress({
+                publicKey: new Uint8Array(32),
+                // @ts-expect-error Ed25519 does not use typed signer addresses.
+                scheme: ED25519_SIGNATURE_SCHEME,
+            }),
+        ).rejects.toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, {
+                scheme: ED25519_SIGNATURE_SCHEME,
+            }),
+        );
+    });
+
+    it('throws for an unsupported signature scheme', async () => {
+        expect.assertions(1);
+        await expect(
+            getTypedSignerAddress({
+                publicKey,
+                // @ts-expect-error Scheme 2 is not supported.
+                scheme: 2,
+            }),
+        ).rejects.toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, { scheme: 2 }),
+        );
     });
 });
