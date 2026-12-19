@@ -289,6 +289,7 @@ import {
     SOLANA_ERROR__TRANSACTION__INVALID_NONCE_TRANSACTION_FIRST_INSTRUCTION_MUST_BE_ADVANCE_NONCE,
     SOLANA_ERROR__TRANSACTION__INVALID_NONCE_TRANSACTION_INSTRUCTIONS_MISSING,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
+    SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_CANNOT_PAY_FEES,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_MUST_NOT_BE_WRITABLE,
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
@@ -942,6 +943,8 @@ export const SolanaErrorMessages: Readonly<{
         'Typed signature scheme $scheme is not supported. Kit supports Ed25519 (0) and ML-DSA-44 (1) typed signatures.',
     [SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH]:
         'Expected a typed signature using scheme $scheme to be $expectedLength bytes long, but it is $actualLength bytes long.',
+    [SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH]:
+        'Expected a typed signer public key using scheme $scheme to be $expectedLength bytes long, but it is $actualLength bytes long.',
     [SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES]:
         'Found $numUnexpectedBytes unexpected bytes after the typed signatures of a v2 transaction. Typed signatures must end at the end of the transaction.',
     [SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE]:

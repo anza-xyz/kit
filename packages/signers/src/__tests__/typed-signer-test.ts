@@ -5,6 +5,7 @@ import { ReadonlyUint8Array } from '@solana/codecs-core';
 import {
     SOLANA_ERROR__SIGNER__TYPED_SIGNER_CANNOT_SIGN_TRANSACTION_VERSION,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
+    SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
     SolanaError,
 } from '@solana/errors';
@@ -17,6 +18,7 @@ import {
     setTransactionMessageLifetimeUsingBlockhash,
 } from '@solana/transaction-messages';
 import {
+    ED25519_SIGNATURE_SCHEME,
     encodeTypedSignature,
     getTransactionDecoder,
     getTransactionEncoder,
@@ -79,6 +81,39 @@ describe('createTypedSigner', () => {
             }),
         ).rejects.toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, { scheme: 2 }),
+        );
+    });
+
+    it('rejects the Ed25519 signature scheme', async () => {
+        expect.assertions(1);
+        await expect(
+            createTypedSigner({
+                publicKey: new Uint8Array(32),
+                // @ts-expect-error Ed25519 does not use typed signers.
+                scheme: ED25519_SIGNATURE_SCHEME,
+                sign,
+            }),
+        ).rejects.toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, {
+                scheme: ED25519_SIGNATURE_SCHEME,
+            }),
+        );
+    });
+
+    it('rejects a public key of the wrong length', async () => {
+        expect.assertions(1);
+        await expect(
+            createTypedSigner({
+                publicKey: new Uint8Array(32),
+                scheme: ML_DSA_44_SIGNATURE_SCHEME,
+                sign,
+            }),
+        ).rejects.toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH, {
+                actualLength: 32,
+                expectedLength: ML_DSA_44_PUBLIC_KEY_LENGTH,
+                scheme: ML_DSA_44_SIGNATURE_SCHEME,
+            }),
         );
     });
 
