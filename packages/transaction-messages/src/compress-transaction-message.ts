@@ -1,4 +1,8 @@
 import { Address } from '@solana/addresses';
+import {
+    SOLANA_ERROR__TRANSACTION__ADDRESS_LOOKUP_TABLES_NOT_SUPPORTED_FOR_VERSION,
+    SolanaError,
+} from '@solana/errors';
 import { AccountLookupMeta, AccountMeta, AccountRole, Instruction, isSignerRole } from '@solana/instructions';
 
 import { AddressesByLookupTableAddress } from './addresses-by-lookup-table-address';
@@ -61,6 +65,10 @@ type WidenTransactionMessageInstructions<TTransactionMessage extends Transaction
  * size reduction is most significant when the transaction includes many accounts from the same
  * lookup table.
  *
+ * Address lookup tables are only supported by version 0 transaction messages. This function throws
+ * {@link SOLANA_ERROR__TRANSACTION__ADDRESS_LOOKUP_TABLES_NOT_SUPPORTED_FOR_VERSION} when given a
+ * transaction message of any other version.
+ *
  * @example
  * ```ts
  * import { address } from '@solana/addresses';
@@ -90,6 +98,13 @@ export function compressTransactionMessageUsingAddressLookupTables<
     transactionMessage: TTransactionMessage,
     addressesByLookupTableAddress: AddressesByLookupTableAddress,
 ): TTransactionMessage | WidenTransactionMessageInstructions<TTransactionMessage> {
+    // The type signature only accepts version 0 messages, but guard at runtime too so that untyped
+    // callers cannot produce lookup metas that other transaction versions cannot compile.
+    if ((transactionMessage as TransactionMessage).version !== 0) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__ADDRESS_LOOKUP_TABLES_NOT_SUPPORTED_FOR_VERSION, {
+            version: (transactionMessage as TransactionMessage).version,
+        });
+    }
     const programAddresses = new Set(transactionMessage.instructions.map(ix => ix.programAddress));
     const eligibleLookupAddresses = new Set(
         Object.values(addressesByLookupTableAddress)
