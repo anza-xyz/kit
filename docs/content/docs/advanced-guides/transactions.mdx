@@ -329,7 +329,8 @@ Every transaction message must include a reference to the account addresses it w
 
 <Callout type="warn">
     Addresses that are required signers of a transaction message can not be looked up in an address
-    lookup table; they must be encoded in the message in the conventional way.
+    lookup table; they must be encoded in the message in the conventional way. The same goes for the
+    nonce account of a transaction message with a durable nonce lifetime.
 </Callout>
 
 Given a transaction message and a mapping of lookup tables to the ordered addresses stored in them, the [`compressTransactionMessageUsingAddressLookupTables`](/api/functions/compressTransactionMessageUsingAddressLookupTables) function will return a new transaction message with the same instructions but with all non-signer accounts that are found in the given lookup tables represented by an [`AccountLookupMeta`](/api/interfaces/AccountLookupMeta) instead of an [`AccountMeta`](/api/interfaces/AccountMeta).

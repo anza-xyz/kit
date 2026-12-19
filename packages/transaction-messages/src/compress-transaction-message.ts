@@ -2,6 +2,7 @@ import { Address } from '@solana/addresses';
 import { AccountLookupMeta, AccountMeta, AccountRole, Instruction, isSignerRole } from '@solana/instructions';
 
 import { AddressesByLookupTableAddress } from './addresses-by-lookup-table-address';
+import { isAdvanceNonceAccountInstruction } from './durable-nonce-instruction';
 import { TransactionMessage } from './transaction-message';
 
 type Mutable<T> = {
@@ -55,7 +56,8 @@ type WidenTransactionMessageInstructions<TTransactionMessage extends Transaction
  * Given a transaction message and a mapping of lookup tables to the addresses stored in them, this
  * function will return a new transaction message with the same instructions but with all non-signer
  * accounts that are found in the given lookup tables represented by an {@link AccountLookupMeta}
- * instead of an {@link AccountMeta}.
+ * instead of an {@link AccountMeta}. The nonce account of a durable nonce transaction message is
+ * never compressed, because it must be a static account.
  *
  * This means that these accounts will take up less space in the compiled transaction message. This
  * size reduction is most significant when the transaction includes many accounts from the same
@@ -96,6 +98,13 @@ export function compressTransactionMessageUsingAddressLookupTables<
             .flatMap(a => a)
             .filter(address => !programAddresses.has(address)),
     );
+    // SIMD-0242 requires the nonce account of a durable nonce transaction to be a static account.
+    // Leave it out of every instruction, because compiling turns a static entry into a lookup entry
+    // when any instruction references the same address through a lookup table.
+    const [firstInstruction] = transactionMessage.instructions;
+    if (firstInstruction && isAdvanceNonceAccountInstruction(firstInstruction)) {
+        eligibleLookupAddresses.delete(firstInstruction.accounts[0].address);
+    }
     const newInstructions: Instruction[] = [];
     let updatedAnyInstructions = false;
     for (const instruction of transactionMessage.instructions) {
