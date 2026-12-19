@@ -1,6 +1,7 @@
 import '@solana/test-matchers/toBeFrozenObject';
 
 import { Address } from '@solana/addresses';
+import { SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION, SolanaError } from '@solana/errors';
 
 import {
     COMPUTE_BUDGET_PROGRAM_ADDRESS,
@@ -103,6 +104,29 @@ describe('setTransactionMessageComputeUnitPrice', () => {
             });
         },
     );
+
+    describe.each([{ version: 1 as const }, { version: 2 as const }])(
+        'given an unsupported v$version transaction',
+        ({ version }) => {
+            const unsupportedTx = { instructions: [], version } as unknown as LegacyOrV0TransactionMessage;
+
+            it('throws SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION when setting a price', () => {
+                expect(() => setTransactionMessageComputeUnitPrice(COMPUTE_UNIT_PRICE_A, unsupportedTx)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION, {
+                        version,
+                    }),
+                );
+            });
+
+            it('throws SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION when setting undefined', () => {
+                expect(() => setTransactionMessageComputeUnitPrice(undefined, unsupportedTx)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION, {
+                        version,
+                    }),
+                );
+            });
+        },
+    );
 });
 
 describe('getTransactionMessageComputeUnitPrice', () => {
@@ -120,6 +144,20 @@ describe('getTransactionMessageComputeUnitPrice', () => {
                     version,
                 };
                 expect(getTransactionMessageComputeUnitPrice(tx)).toBe(COMPUTE_UNIT_PRICE_A);
+            });
+        },
+    );
+
+    describe.each([{ version: 1 as const }, { version: 2 as const }])(
+        'given an unsupported v$version transaction',
+        ({ version }) => {
+            it('throws SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION', () => {
+                const unsupportedTx = { instructions: [], version } as unknown as LegacyOrV0TransactionMessage;
+                expect(() => getTransactionMessageComputeUnitPrice(unsupportedTx)).toThrow(
+                    new SolanaError(SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_PRICE_NOT_SUPPORTED_FOR_VERSION, {
+                        version,
+                    }),
+                );
             });
         },
     );
