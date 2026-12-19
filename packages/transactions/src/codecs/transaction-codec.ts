@@ -37,6 +37,7 @@ import {
 import { SignatureBytes } from '@solana/keys';
 import { getCompiledTransactionMessageDecoder, getTransactionVersionDecoder } from '@solana/transaction-messages';
 
+import { isEmptyTypedSignaturePayload } from '../empty-typed-signature';
 import { SignaturesMap, Transaction, TransactionMessageBytes } from '../transaction';
 import { assertIsTypedSignatureBytes, ED25519_SIGNATURE_SCHEME, getTypedSignatureLength } from '../typed-signatures';
 import { getSignaturesEncoderWithLength, getSignaturesEncoderWithSizePrefix } from './signatures-encoder';
@@ -482,7 +483,7 @@ function makeSignaturesMap(
             throw new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, { messageBytes });
         }
         const signatureForAddress = signatures[index];
-        if (signatureForAddress.every(b => b === 0)) {
+        if (signatureForAddress.every(b => b === 0) || isEmptyTypedSignaturePayload(signatureForAddress)) {
             signaturesMap[address] = null;
         } else {
             signaturesMap[address] = signatureForAddress as SignatureBytes;

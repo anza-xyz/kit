@@ -20,6 +20,7 @@ import {
     signTransaction,
 } from '../signatures';
 import { SignaturesMap, Transaction, TransactionMessageBytes } from '../transaction';
+import { encodeTypedSignature, ML_DSA_44_SIGNATURE_SCHEME } from '../typed-signatures';
 
 jest.mock('@solana/addresses');
 jest.mock('@solana/keys');
@@ -506,6 +507,42 @@ describe('isFullySignedTransaction', () => {
 
         expect(isFullySignedTransaction(transaction)).toBe(true);
     });
+
+    it('returns false if an ML-DSA-44 typed signature has an all-zero signature payload', () => {
+        const zeroedMlDsaSignature = encodeTypedSignature({
+            bump: 254,
+            publicKey: new Uint8Array(1312).fill(1),
+            scheme: ML_DSA_44_SIGNATURE_SCHEME,
+            signature: new Uint8Array(2420),
+        }) as ReadonlyUint8Array as SignatureBytes;
+        const transaction: Transaction & TransactionWithLifetime = {
+            lifetimeConstraint: MOCK_BLOCKHASH_LIFETIME,
+            messageBytes: new Uint8Array() as ReadonlyUint8Array as TransactionMessageBytes,
+            signatures: {
+                [mockPublicKeyAddressA]: zeroedMlDsaSignature,
+            },
+        };
+
+        expect(isFullySignedTransaction(transaction)).toBe(false);
+    });
+
+    it('returns true if an ML-DSA-44 typed signature has a non-zero signature payload', () => {
+        const nonZeroMlDsaSignature = encodeTypedSignature({
+            bump: 254,
+            publicKey: new Uint8Array(1312).fill(1),
+            scheme: ML_DSA_44_SIGNATURE_SCHEME,
+            signature: new Uint8Array(2420).fill(9),
+        }) as ReadonlyUint8Array as SignatureBytes;
+        const transaction: Transaction & TransactionWithLifetime = {
+            lifetimeConstraint: MOCK_BLOCKHASH_LIFETIME,
+            messageBytes: new Uint8Array() as ReadonlyUint8Array as TransactionMessageBytes,
+            signatures: {
+                [mockPublicKeyAddressA]: nonZeroMlDsaSignature,
+            },
+        };
+
+        expect(isFullySignedTransaction(transaction)).toBe(true);
+    });
 });
 
 describe('assertIsFullySignedTransaction', () => {
@@ -580,5 +617,27 @@ describe('assertIsFullySignedTransaction', () => {
             signatures,
         };
         expect(() => assertIsFullySignedTransaction(transaction)).not.toThrow();
+    });
+
+    it('throws if an ML-DSA-44 typed signature has an all-zero signature payload', () => {
+        const zeroedMlDsaSignature = encodeTypedSignature({
+            bump: 254,
+            publicKey: new Uint8Array(1312).fill(1),
+            scheme: ML_DSA_44_SIGNATURE_SCHEME,
+            signature: new Uint8Array(2420),
+        }) as ReadonlyUint8Array as SignatureBytes;
+        const transaction: Transaction & TransactionWithLifetime = {
+            lifetimeConstraint: MOCK_BLOCKHASH_LIFETIME,
+            messageBytes: new Uint8Array() as ReadonlyUint8Array as TransactionMessageBytes,
+            signatures: {
+                [mockPublicKeyAddressA]: zeroedMlDsaSignature,
+            },
+        };
+
+        expect(() => assertIsFullySignedTransaction(transaction)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__SIGNATURES_MISSING, {
+                addresses: [mockPublicKeyAddressA],
+            }),
+        );
     });
 });
