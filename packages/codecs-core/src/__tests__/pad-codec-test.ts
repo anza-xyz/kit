@@ -1,7 +1,19 @@
+import { createCodec } from '../codec';
 import { padLeftCodec, padRightCodec } from '../pad-codec';
 import { expectNewPostOffset, expectNewPreOffset, getMockCodec } from './__setup__';
 
+const variableSizeCodecWithMaxSize = createCodec({
+    getSizeFromValue: () => 0,
+    maxSize: 42,
+    read: (_, offset) => [null, offset],
+    write: (_, __, offset) => offset,
+});
+
 describe('padLeftCodec', () => {
+    it('adds the offset to the max size of variable-size codecs', () => {
+        expect(padLeftCodec(variableSizeCodecWithMaxSize, 4).maxSize).toBe(46);
+    });
+
     it('offsets and resizes the codec', () => {
         const mockCodec = getMockCodec({ size: 8 });
         const codec = padLeftCodec(mockCodec, 4);
@@ -24,6 +36,10 @@ describe('padLeftCodec', () => {
 });
 
 describe('padRightCodec', () => {
+    it('adds the offset to the max size of variable-size codecs', () => {
+        expect(padRightCodec(variableSizeCodecWithMaxSize, 4).maxSize).toBe(46);
+    });
+
     it('offsets and resizes the codec', () => {
         const mockCodec = getMockCodec({ size: 8 });
         const codec = padRightCodec(mockCodec, 4);
