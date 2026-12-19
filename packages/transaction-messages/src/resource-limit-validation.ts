@@ -1,4 +1,5 @@
 import {
+    SOLANA_ERROR__CODECS__NUMBER_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_LIMIT_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE,
     SolanaError,
@@ -62,6 +63,49 @@ export function assertIsValidHeapSize(heapSize: number): void {
             maxHeapSize: MAX_HEAP_SIZE,
             minHeapSize: MIN_HEAP_SIZE,
             multipleOf: HEAP_SIZE_MULTIPLE_OF,
+        });
+    }
+}
+
+/** The smallest loaded accounts data size limit accepted by the runtime (1 byte). */
+export const MIN_LOADED_ACCOUNTS_DATA_SIZE_LIMIT = 1;
+
+/** The largest loaded accounts data size limit accepted by the runtime (64 MiB). */
+export const MAX_LOADED_ACCOUNTS_DATA_SIZE_LIMIT = 64 * 1024 * 1024;
+
+/** The largest priority fee in lamports representable in a u64 config field. */
+export const MAX_PRIORITY_FEE_LAMPORTS = 0xffff_ffff_ffff_ffffn;
+
+/**
+ * Throws if the given loaded accounts data size limit is not an integer in
+ * [1, 64 MiB]. The Solana runtime rejects zero and values above 64 MiB.
+ */
+export function assertIsValidLoadedAccountsDataSizeLimit(loadedAccountsDataSizeLimit: number): void {
+    if (
+        !Number.isInteger(loadedAccountsDataSizeLimit) ||
+        loadedAccountsDataSizeLimit < MIN_LOADED_ACCOUNTS_DATA_SIZE_LIMIT ||
+        loadedAccountsDataSizeLimit > MAX_LOADED_ACCOUNTS_DATA_SIZE_LIMIT
+    ) {
+        throw new SolanaError(SOLANA_ERROR__CODECS__NUMBER_OUT_OF_RANGE, {
+            codecDescription: 'loadedAccountsDataSizeLimit',
+            max: MAX_LOADED_ACCOUNTS_DATA_SIZE_LIMIT,
+            min: MIN_LOADED_ACCOUNTS_DATA_SIZE_LIMIT,
+            value: loadedAccountsDataSizeLimit,
+        });
+    }
+}
+
+/**
+ * Throws if the given priority fee in lamports is outside the unsigned 64-bit
+ * integer range [0n, 2^64 - 1].
+ */
+export function assertIsValidPriorityFeeLamports(priorityFeeLamports: bigint): void {
+    if (priorityFeeLamports < 0n || priorityFeeLamports > MAX_PRIORITY_FEE_LAMPORTS) {
+        throw new SolanaError(SOLANA_ERROR__CODECS__NUMBER_OUT_OF_RANGE, {
+            codecDescription: 'priorityFeeLamports',
+            max: MAX_PRIORITY_FEE_LAMPORTS,
+            min: 0n,
+            value: priorityFeeLamports,
         });
     }
 }
