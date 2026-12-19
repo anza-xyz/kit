@@ -1,4 +1,8 @@
-import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_VALUE_KIND, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS,
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_VALUE_KIND,
+    SolanaError,
+} from '@solana/errors';
 
 import { CompiledTransactionConfigValue } from '../../../compile';
 import { decompileTransactionConfig } from '../config';
@@ -234,4 +238,15 @@ describe('decompileTransactionConfig', () => {
             );
         });
     });
+
+    it.each([0b100000, 0b100111, 0x80000000, 0xffffffff])(
+        'throws when unknown or reserved config mask bits are set (%i)',
+        configMask => {
+            expect(() => decompileTransactionConfig(configMask, [])).toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, {
+                    mask: configMask,
+                }),
+            );
+        },
+    );
 });
