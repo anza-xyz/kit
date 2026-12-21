@@ -249,6 +249,12 @@ rpcSubscriptions
             filters: ['tokenAccountState'],
         }) satisfies Parameters<RpcSubscriptions<ProgramNotificationsApi>['programNotifications']>[1];
     }
+    // It accepts an array of byte values as memcmp bytes.
+    {
+        ({
+            filters: [{ memcmp: { bytes: [1, 2, 3], offset: 0n } }],
+        }) satisfies Parameters<RpcSubscriptions<ProgramNotificationsApi>['programNotifications']>[1];
+    }
 }
 
 // [DESCRIBE] `dataSlice` on `programNotifications`.
