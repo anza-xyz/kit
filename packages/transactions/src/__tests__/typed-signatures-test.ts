@@ -84,6 +84,22 @@ describe('encodeTypedSignature', () => {
         );
     });
 
+    it('throws for the Ed25519 signature scheme', () => {
+        expect(() =>
+            encodeTypedSignature({
+                bump: 0,
+                publicKey: new Uint8Array(32),
+                // @ts-expect-error Ed25519 signatures are stored as plain signature bytes.
+                scheme: ED25519_SIGNATURE_SCHEME,
+                signature: new Uint8Array(64),
+            }),
+        ).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, {
+                scheme: ED25519_SIGNATURE_SCHEME,
+            }),
+        );
+    });
+
     it.each([-1, 256, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
         'throws when the bump is %s',
         bump => {

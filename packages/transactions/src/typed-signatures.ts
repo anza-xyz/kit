@@ -156,7 +156,7 @@ export type TypedSignatureInput = Readonly<{
  * @param input - The scheme, bump, public key and signature of the signer.
  * @return The typed signature bytes: `scheme || bump || publicKey || signature`.
  * @throws {@link SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED} if the scheme is
- * not supported.
+ * not supported by this encoder, including Ed25519.
  * @throws {@link SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH} if the public key or
  * signature has the wrong length for the scheme.
  * @throws {@link SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE} if `bump` is not an integer
@@ -179,7 +179,10 @@ export type TypedSignatureInput = Readonly<{
  */
 export function encodeTypedSignature({ bump, publicKey, scheme, signature }: TypedSignatureInput): TypedSignatureBytes {
     const { bumpLength, publicKeyLength, signatureLength } = getSignatureSchemeLengths(scheme);
-    if (publicKey.length !== publicKeyLength || signature.length !== signatureLength || bumpLength !== 1) {
+    if (bumpLength !== 1) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, { scheme });
+    }
+    if (publicKey.length !== publicKeyLength || signature.length !== signatureLength) {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH, {
             actualLength: 1 + bumpLength + publicKey.length + signature.length,
             expectedLength: getTypedSignatureLength(scheme),
