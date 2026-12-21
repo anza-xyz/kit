@@ -1,4 +1,10 @@
-import { getAddressDecoder, getAddressEncoder, isOffCurveAddress, isProgramDerivedAddress } from '@solana/addresses';
+import {
+    address,
+    getAddressDecoder,
+    getAddressEncoder,
+    isOffCurveAddress,
+    isProgramDerivedAddress,
+} from '@solana/addresses';
 import {
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
@@ -125,6 +131,38 @@ describe('assertTypedSignatureMatchesSignerAddress', () => {
         await expect(assertTypedSignatureMatchesSignerAddress(address, typedSignature)).resolves.toBeUndefined();
     });
 
+    it('allows raw Ed25519 signature bytes without interpreting the first byte as a scheme', async () => {
+        expect.assertions(1);
+        const signer = address('11111111111111111111111111111111');
+        await expect(
+            assertTypedSignatureMatchesSignerAddress(signer, new Uint8Array(64).fill(255)),
+        ).resolves.toBeUndefined();
+    });
+
+    it('accepts a matching noncanonical bump but rejects it for the canonical address', async () => {
+        expect.assertions(3);
+        const [canonical, bump] = await getTypedSignerAddress({
+            publicKey: publicKeyA,
+            scheme: ML_DSA_44_SIGNATURE_SCHEME,
+        });
+        expect(bump).toBe(255);
+        const alternate = address('87BtkZYFQrXkEdmZPatFdhPRzP5FWAaRuYnQByHJZN7J');
+        const signature = encodeTypedSignature({
+            bump: 1,
+            publicKey: publicKeyA,
+            scheme: ML_DSA_44_SIGNATURE_SCHEME,
+            signature: signatureBytes,
+        });
+        await expect(assertTypedSignatureMatchesSignerAddress(alternate, signature)).resolves.toBeUndefined();
+        await expect(assertTypedSignatureMatchesSignerAddress(canonical, signature)).rejects.toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH, {
+                actualBump: 1,
+                scheme: ML_DSA_44_SIGNATURE_SCHEME,
+                signerAddress: canonical,
+            }),
+        );
+    });
+
     it('resolves for a well-formed Ed25519 typed signature', async () => {
         expect.assertions(1);
         const [address] = await getTypedSignerAddress({
@@ -138,7 +176,7 @@ describe('assertTypedSignatureMatchesSignerAddress', () => {
 
     it('rejects swapped PQ signatures placed under another signer address', async () => {
         expect.assertions(1);
-        const [addressA, bumpA] = await getTypedSignerAddress({
+        const [, bumpA] = await getTypedSignerAddress({
             publicKey: publicKeyA,
             scheme: ML_DSA_44_SIGNATURE_SCHEME,
         });
@@ -155,8 +193,6 @@ describe('assertTypedSignatureMatchesSignerAddress', () => {
         await expect(assertTypedSignatureMatchesSignerAddress(addressB, typedSignatureA)).rejects.toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH, {
                 actualBump: bumpA,
-                expectedBump: bumpA,
-                expectedSignerAddress: addressA,
                 scheme: ML_DSA_44_SIGNATURE_SCHEME,
                 signerAddress: addressB,
             }),
@@ -179,8 +215,6 @@ describe('assertTypedSignatureMatchesSignerAddress', () => {
         await expect(assertTypedSignatureMatchesSignerAddress(addressA, typedSignature)).rejects.toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH, {
                 actualBump: mutatedBump,
-                expectedBump: bumpA,
-                expectedSignerAddress: addressA,
                 scheme: ML_DSA_44_SIGNATURE_SCHEME,
                 signerAddress: addressA,
             }),
@@ -195,10 +229,6 @@ describe('assertTypedSignatureMatchesSignerAddress', () => {
         });
         const flippedPublicKey = new Uint8Array(publicKeyA);
         flippedPublicKey[0] ^= 0x01;
-        const [expectedFlippedAddress, expectedFlippedBump] = await getTypedSignerAddress({
-            publicKey: flippedPublicKey,
-            scheme: ML_DSA_44_SIGNATURE_SCHEME,
-        });
         const typedSignature = encodeTypedSignature({
             bump: bumpA,
             publicKey: flippedPublicKey,
@@ -208,8 +238,6 @@ describe('assertTypedSignatureMatchesSignerAddress', () => {
         await expect(assertTypedSignatureMatchesSignerAddress(addressA, typedSignature)).rejects.toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH, {
                 actualBump: bumpA,
-                expectedBump: expectedFlippedBump,
-                expectedSignerAddress: expectedFlippedAddress,
                 scheme: ML_DSA_44_SIGNATURE_SCHEME,
                 signerAddress: addressA,
             }),

@@ -160,6 +160,19 @@ import { getAddressFromPublicKey } from '@solana/addresses';
 const address = await getAddressFromPublicKey(publicKey);
 ```
 
+### `createProgramDerivedAddress()`
+
+Derive one address using the exact seeds supplied, including a known bump as the last seed. This throws if the resulting address is on curve. Use `getProgramDerivedAddress()` to find the canonical bump.
+
+```ts
+import { address, createProgramDerivedAddress } from '@solana/addresses';
+
+const pda = await createProgramDerivedAddress({
+    programAddress: address('EfTbwNBrSqSuCNBhWUHsBoBdSMWgRU1S47daqRNgW7aK'),
+    seeds: [new Uint8Array([251])],
+});
+```
+
 ### `getProgramDerivedAddress()`
 
 Given a program's `Address` and up to 16 `Seeds`, this method will return the program derived address (PDA) associated with each.

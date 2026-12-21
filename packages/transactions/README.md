@@ -54,6 +54,19 @@ The `SendableTransaction` type is a prerequisite of functions designed to land t
 
 ### Functions
 
+#### `assertTypedSignatureMatchesSignerAddress()`
+
+Check that a typed signature's scheme, public key and supplied bump derive the expected signer address. A noncanonical bump is accepted only when it derives that address. Raw 64-byte and tagged Ed25519 signatures have no embedded key or bump to check. This helper does not verify signature authenticity.
+
+```ts
+import { assertTypedSignatureMatchesSignerAddress } from '@solana/transactions';
+
+const signature = transaction.signatures[signerAddress];
+if (signature) {
+    await assertTypedSignatureMatchesSignerAddress(signerAddress, signature);
+}
+```
+
 #### `getSignatureFromTransaction()`
 
 Given a transaction signed by its fee payer, this method will return the `Signature` that uniquely identifies it. This string can be used to look up transactions at a later date, for example on a Solana block explorer.

@@ -1078,8 +1078,6 @@ export type SolanaErrorContext = ReadonlyContextValue<
             };
             [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH]: {
                 actualBump: number;
-                expectedBump: number;
-                expectedSignerAddress: string;
                 scheme: number;
                 signerAddress: string;
             };

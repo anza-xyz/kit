@@ -940,7 +940,7 @@ export const SolanaErrorMessages: Readonly<{
     [SOLANA_ERROR__TRANSACTION__SIGNATURE_COUNT_TOO_HIGH_FOR_TRANSACTION_BYTES]:
         'The provided transaction bytes expect that there should be $numExpectedSignatures signatures, but the bytes are not long enough to contain a transaction message with this many signatures. The provided bytes are $transactionBytesLength bytes long.',
     [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH]:
-        'The typed signature for scheme $scheme does not match signer address `$signerAddress` (expected signer address `$expectedSignerAddress` with bump $expectedBump, got bump $actualBump)',
+        'The typed signature for scheme $scheme does not match signer address `$signerAddress` with the supplied bump $actualBump.',
     [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED]:
         'Typed signature scheme $scheme is not supported. Kit supports Ed25519 (0) and ML-DSA-44 (1) typed signatures.',
     [SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH]:
