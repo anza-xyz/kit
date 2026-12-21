@@ -59,9 +59,7 @@ export function fixEncoderSize<TFrom, TSize extends number>(
                 variableByteArray.length > fixedBytes ? variableByteArray.slice(0, fixedBytes) : variableByteArray;
             bytes.set(fixedByteArray, offset);
             // Pad the unwritten rest of the field with zeroes, as `encode` does.
-            if (fixedByteArray.length < fixedBytes) {
-                bytes.fill(0, offset + fixedByteArray.length, offset + fixedBytes);
-            }
+            bytes.fill(0, offset + fixedByteArray.length, offset + fixedBytes);
             return offset + fixedBytes;
         },
     });
