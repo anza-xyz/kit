@@ -12,6 +12,7 @@ import type {
     SolanaRpcResponse,
     TokenBalance,
     TransactionError,
+    TransactionId,
     TransactionSignature,
     TransactionStatus,
 } from '@solana/rpc-types';
@@ -1599,5 +1600,43 @@ void (async () => {
         .subscribe({ abortSignal: new AbortController().signal });
     for await (const notification of notifications) {
         notification.value.block?.numRewardPartitions satisfies bigint | undefined;
+    }
+})();
+
+// [DESCRIBE] ID-only block notifications.
+void (async () => {
+    const abortSignal = new AbortController().signal;
+    const defaults = await rpcSubscriptions
+        .blockNotifications('all', { transactionDetails: 'ids' })
+        .subscribe({ abortSignal });
+    for await (const { value } of defaults) {
+        if (value.block) {
+            value.block.transactionIds satisfies readonly TransactionId[];
+            // @ts-expect-error Agave omits rewards unless explicitly requested.
+            void value.block.rewards;
+        }
+    }
+    const withRewards = await rpcSubscriptions
+        .blockNotifications('all', { showRewards: true, transactionDetails: 'ids' })
+        .subscribe({ abortSignal });
+    for await (const { value } of withRewards) {
+        if (value.block) {
+            value.block.transactionIds satisfies readonly TransactionId[];
+            value.block.rewards satisfies readonly Reward[];
+            // @ts-expect-error ID-only responses omit signatures.
+            void value.block.signatures;
+        }
+    }
+    const withoutRewards = await rpcSubscriptions
+        .blockNotifications('all', { maxSupportedTransactionVersion: 2, showRewards: false, transactionDetails: 'ids' })
+        .subscribe({ abortSignal });
+    for await (const { value } of withoutRewards) {
+        if (value.block) {
+            value.block.transactionIds satisfies readonly TransactionId[];
+            // @ts-expect-error Rewards were explicitly disabled.
+            void value.block.rewards;
+            // @ts-expect-error ID-only responses omit full transactions.
+            void value.block.transactions;
+        }
     }
 })();

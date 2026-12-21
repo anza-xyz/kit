@@ -11,6 +11,7 @@ import type {
     TransactionForFullBase64,
     TransactionForFullJson,
     TransactionForFullJsonParsed,
+    TransactionId,
     UnixTimestamp,
 } from '@solana/rpc-types';
 import type { TransactionVersion } from '@solana/transaction-messages';
@@ -49,6 +50,11 @@ type BlockNotificationsNotificationBlock = Readonly<{
 type BlockNotificationsNotificationBlockWithRewards = Readonly<{
     /** Block-level rewards */
     rewards: readonly Reward[];
+}>;
+
+type BlockNotificationsNotificationBlockWithTransactionIds = Readonly<{
+    /** Lowercase hexadecimal transaction IDs in block order. */
+    transactionIds: readonly TransactionId[];
 }>;
 
 type BlockNotificationsNotificationBlockWithSignatures = Readonly<{
@@ -127,6 +133,7 @@ type BlockNotificationsCommonConfig = Readonly<{
      *   metadata.
      * - `'full'` includes the entire transaction message and its signatures.
      * - `'none'` excludes transaction details completely.
+     * - `'ids'` includes transaction IDs only, on nodes supporting this experimental mode.
      * - `'signatures'` includes transaction signatures only.
      *
      * @defaultValue "full"
@@ -135,7 +142,7 @@ type BlockNotificationsCommonConfig = Readonly<{
 }>;
 
 type BlockNotificationsEncoding = 'base58' | 'base64' | 'json' | 'jsonParsed';
-type BlockNotificationTransactionDetailsMode = 'accounts' | 'full' | 'none' | 'signatures';
+type BlockNotificationTransactionDetailsMode = 'accounts' | 'full' | 'ids' | 'none' | 'signatures';
 
 type BlockNotificationsMaxSupportedTransactionVersion = Exclude<TransactionVersion, 'legacy'>;
 
@@ -255,6 +262,70 @@ export type BlockNotificationsApi = {
                     | (BlockNotificationsNotificationBlock &
                           BlockNotificationsNotificationBlockWithRewards &
                           BlockNotificationsNotificationBlockWithSignatures)
+                    | null;
+            }>
+    >;
+    /**
+     * Subscribe to receive notifications anytime a new block reaches the specified level of
+     * commitment.
+     *
+     * The notification format is the same as seen in the {@link GetBlockApi.getBlock} RPC HTTP
+     * method.
+     *
+     * @param filter Notifications will only be produced for blocks that match this filter. Only
+     * IDs of transactions that match this filter will be included in the block.
+     *
+     * {@label transactions-ids--rewards-none}
+     * @see https://solana.com/docs/rpc/websocket/blocksubscribe
+     */
+    blockNotifications(
+        filter: BlockNotificationsFilter,
+        // transactionDetails=ids, showRewards=missing/false, encoding + maxSupportedTransactionVersion irrelevant
+        config: BlockNotificationsCommonConfig &
+            Readonly<{
+                encoding?: BlockNotificationsEncoding;
+                maxSupportedTransactionVersion?: BlockNotificationsMaxSupportedTransactionVersion;
+                showRewards?: false;
+                transactionDetails: 'ids';
+            }>,
+    ): SolanaRpcResponse<
+        BlockNotificationsNotificationBase &
+            Readonly<{
+                block:
+                    | (BlockNotificationsNotificationBlock & BlockNotificationsNotificationBlockWithTransactionIds)
+                    | null;
+            }>
+    >;
+    /**
+     * Subscribe to receive notifications anytime a new block reaches the specified level of
+     * commitment.
+     *
+     * The notification format is the same as seen in the {@link GetBlockApi.getBlock} RPC HTTP
+     * method.
+     *
+     * @param filter Notifications will only be produced for blocks that match this filter. Only
+     * IDs of transactions that match this filter will be included in the block.
+     *
+     * {@label transactions-ids--rewards-included}
+     * @see https://solana.com/docs/rpc/websocket/blocksubscribe
+     */
+    blockNotifications(
+        filter: BlockNotificationsFilter,
+        // transactionDetails=ids, showRewards=true, encoding + maxSupportedTransactionVersion irrelevant
+        config: BlockNotificationsCommonConfig &
+            Readonly<{
+                encoding?: BlockNotificationsEncoding;
+                maxSupportedTransactionVersion?: BlockNotificationsMaxSupportedTransactionVersion;
+                showRewards: true;
+                transactionDetails: 'ids';
+            }>,
+    ): SolanaRpcResponse<
+        BlockNotificationsNotificationBase &
+            Readonly<{
+                block:
+                    | (BlockNotificationsNotificationBlock &
+                          BlockNotificationsNotificationBlockWithRewards &
+                          BlockNotificationsNotificationBlockWithTransactionIds)
                     | null;
             }>
     >;
