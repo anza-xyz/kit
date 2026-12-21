@@ -1,3 +1,4 @@
+import type { Address } from '@solana/addresses';
 import { SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, SolanaError } from '@solana/errors';
 import type {
     TransactionMessage,
@@ -8,19 +9,71 @@ import type {
 import { compileTransaction } from './compile-transaction';
 import { getTransactionSize } from './transaction-size';
 import { LEGACY_TRANSACTION_SIZE_LIMIT, V1_TRANSACTION_SIZE_LIMIT } from './transaction-size-limits';
+import {
+    ED25519_SIGNATURE_SCHEME,
+    getTypedSignatureLength,
+    isSignatureScheme,
+    SignerWithSignatureScheme,
+} from './typed-signatures';
 
 /**
- * Gets the compiled transaction size of a given transaction message in bytes.
+ * Gets the size in bytes of the transaction that a given transaction message compiles to, once it
+ * is fully signed.
  *
  * @example
  * ```ts
  * const transactionSize = getTransactionMessageSize(transactionMessage);
  * ```
+ *
+ * @remarks
+ * In v2 messages (SIMD-0759), a signer that has a `scheme` (see {@link SignerWithSignatureScheme}) is
+ * counted with the length of its typed signature. Any other signer is counted as an Ed25519 signer.
+ *
+ * @see {@link getTypedSignatureLength}
  */
 export function getTransactionMessageSize(
     transactionMessage: TransactionMessage & TransactionMessageWithFeePayer,
 ): number {
-    return getTransactionSize(compileTransaction(transactionMessage));
+    const transaction = compileTransaction(transactionMessage);
+    const transactionSize = getTransactionSize(transaction);
+    if (transactionMessage.version !== 2) {
+        return transactionSize;
+    }
+    return (
+        transactionSize +
+        getExtraTypedSignaturesSize(transactionMessage, Object.keys(transaction.signatures) as Address[])
+    );
+}
+
+// The compiled transaction reserves an Ed25519 typed signature for every signer, so only add the difference.
+function getExtraTypedSignaturesSize(
+    transactionMessage: TransactionMessage & TransactionMessageWithFeePayer,
+    requiredSignerAddresses: readonly Address[],
+): number {
+    const signatureLengths = new Map<Address, number>();
+    const addSigner = (signer: object) => {
+        if (isSignerWithSignatureScheme(signer)) {
+            signatureLengths.set(signer.address, getTypedSignatureLength(signer.scheme));
+        }
+    };
+    addSigner(transactionMessage.feePayer);
+    for (const instruction of transactionMessage.instructions) {
+        for (const account of instruction.accounts ?? []) {
+            if ('signer' in account && typeof account.signer === 'object' && account.signer) {
+                addSigner(account.signer);
+            }
+        }
+    }
+    const ed25519SignatureLength = getTypedSignatureLength(ED25519_SIGNATURE_SCHEME);
+    let extraSize = 0;
+    for (const address of requiredSignerAddresses) {
+        extraSize += (signatureLengths.get(address) ?? ed25519SignatureLength) - ed25519SignatureLength;
+    }
+    return extraSize;
+}
+
+function isSignerWithSignatureScheme(value: object): value is SignerWithSignatureScheme {
+    return 'scheme' in value && typeof value.scheme === 'number' && isSignatureScheme(value.scheme);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { ED25519_SIGNATURE_SCHEME, ML_DSA_44_SIGNATURE_SCHEME } from '@solana/transactions';
+import { ED25519_SIGNATURE_SCHEME, ML_DSA_44_SIGNATURE_SCHEME, SignerWithSignatureScheme } from '@solana/transactions';
 
 import { TransactionPartialSigner } from '../transaction-partial-signer';
 import { createTypedSigner, TypedSigner } from '../typed-signer';
@@ -12,6 +12,12 @@ const publicKey = new Uint8Array(1312);
         const signer = null as unknown as Awaited<ReturnType<typeof createTypedSigner>>;
         signer satisfies TypedSigner;
         signer satisfies TransactionPartialSigner;
+    }
+
+    // It is a SignerWithSignatureScheme.
+    {
+        const signer = null as unknown as TypedSigner<'1111'>;
+        signer satisfies SignerWithSignatureScheme<'1111', typeof ML_DSA_44_SIGNATURE_SCHEME>;
     }
 
     // It accepts a signing function that returns a promise.

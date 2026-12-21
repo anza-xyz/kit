@@ -1,8 +1,13 @@
 import { SOLANA_ERROR__SIGNER__TRANSACTION_SENDING_SIGNER_MISSING, SolanaError } from '@solana/errors';
 import { SignatureBytes } from '@solana/keys';
-import { TransactionMessage, TransactionMessageWithFeePayer } from '@solana/transaction-messages';
+import {
+    getTransactionVersionDecoder,
+    TransactionMessage,
+    TransactionMessageWithFeePayer,
+} from '@solana/transaction-messages';
 import {
     assertIsFullySignedTransaction,
+    assertIsTransactionWithinSizeLimit,
     compileTransaction,
     SendableTransaction,
     Transaction,
@@ -58,6 +63,9 @@ import { assertContainsResolvableTransactionSendingSigner } from './transaction-
  * Finally, note that this function ignores {@link TransactionSendingSigner | TransactionSendingSigners}
  * as it does not send the transaction. Check out the {@link signAndSendTransactionMessageWithSigners}
  * function for more details on how to use sending signers.
+ *
+ * For v2 transactions, the size is checked again after signing, since typed signatures can be larger
+ * than Ed25519 ones.
  *
  * @see {@link partiallySignTransactionWithSigners}
  * @see {@link signTransactionMessageWithSigners}
@@ -157,7 +165,6 @@ export async function signTransactionMessageWithSigners(
  * @see {@link isTransactionMessageWithSingleSendingSigner}
  * @see {@link partiallySignTransactionMessageWithSigners}
  * @see {@link signTransactionMessageWithSigners}
- *
  */
 export async function signAndSendTransactionMessageWithSigners(
     transaction: TransactionMessage & TransactionMessageWithFeePayer & TransactionMessageWithSigners,
@@ -200,6 +207,9 @@ export async function signAndSendTransactionMessageWithSigners(
  * });
  * ```
  *
+ * @throws {@link SolanaError} with code {@link SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT} if a v2
+ * transaction is over the size limit after signing.
+ *
  * @see {@link signTransactionWithSigners}
  * @see {@link signAndSendTransactionWithSigners}
  * @see {@link partiallySignTransactionMessageWithSigners}
@@ -241,6 +251,9 @@ export async function partiallySignTransactionWithSigners(
  * // We now know the transaction is fully signed.
  * mySignedTransaction satisfies FullySignedTransaction;
  * ```
+ *
+ * @throws {@link SolanaError} with code {@link SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT} if a v2
+ * transaction is over the size limit after signing.
  *
  * @see {@link partiallySignTransactionWithSigners}
  * @see {@link signAndSendTransactionWithSigners}
@@ -294,6 +307,9 @@ export async function signTransactionWithSigners(
  *     abortSignal: myAbortController.signal,
  * });
  * ```
+ *
+ * @throws {@link SolanaError} with code {@link SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT} if a v2
+ * transaction is over the size limit after signing, before it is handed to the sending signer.
  *
  * @see {@link assertContainsResolvableTransactionSendingSigner}
  * @see {@link partiallySignTransactionWithSigners}
@@ -433,7 +449,7 @@ async function signModifyingAndPartialTransactionSigners(
         }),
     );
 
-    return Object.freeze({
+    const signedTransaction = Object.freeze({
         ...modifiedTransaction,
         signatures: Object.freeze(
             signatureDictionaries.reduce((signatures, signatureDictionary) => {
@@ -441,4 +457,15 @@ async function signModifyingAndPartialTransactionSigners(
             }, modifiedTransaction.signatures ?? {}),
         ),
     });
+
+    // Check the size of v2 transactions again, since typed signatures can be larger than Ed25519 ones.
+    if (isV2Transaction(signedTransaction)) {
+        assertIsTransactionWithinSizeLimit(signedTransaction);
+    }
+
+    return signedTransaction;
+}
+
+function isV2Transaction(transaction: Transaction): boolean {
+    return getTransactionVersionDecoder().decode(transaction.messageBytes) === 2;
 }

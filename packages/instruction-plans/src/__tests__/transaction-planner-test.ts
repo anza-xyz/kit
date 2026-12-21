@@ -15,10 +15,12 @@ import {
 import { AccountRole, Instruction } from '@solana/instructions';
 import {
     appendTransactionMessageInstructions,
+    createTransactionMessage,
+    setTransactionMessageFeePayer,
     TransactionMessage,
     TransactionMessageWithFeePayer,
 } from '@solana/transaction-messages';
-import { getTransactionMessageSize } from '@solana/transactions';
+import { getTransactionMessageSize, ML_DSA_44_SIGNATURE_SCHEME } from '@solana/transactions';
 
 import {
     createTransactionPlanner,
@@ -2538,6 +2540,39 @@ describe('createTransactionPlanner', () => {
 
             await runAndAbortPlanner(planner).catch(() => {});
             expect(createMessage).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('typed signer scenarios', () => {
+        it('splits instructions that only fit together if the fee payer is counted as an Ed25519 signer', async () => {
+            expect.assertions(1);
+            const feePayer = {
+                address: 'E9Nykp3rSdza2moQutaJ3K3RSC8E5iFERX2SqLTsQfjJ' as Address,
+                scheme: ML_DSA_44_SIGNATURE_SCHEME,
+            };
+            const createV2TransactionMessage = () => ({
+                ...setTransactionMessageFeePayer(feePayer.address, createTransactionMessage({ version: 2 })),
+                feePayer,
+            });
+            const { instruction, singleTransactionPlan } = getHelpers(createV2TransactionMessage);
+            const planner = createTransactionPlanner({ createTransactionMessage: createV2TransactionMessage });
+            // Both instructions would fit with an Ed25519 fee payer, but not with a 3,734-byte ML-DSA-44 typed signature.
+            const instructionA = instruction('A', 3_000);
+            const instructionB = instruction('B', 3_000);
+
+            await expect(
+                planner(
+                    sequentialInstructionPlan([
+                        singleInstructionPlan(instructionA),
+                        singleInstructionPlan(instructionB),
+                    ]),
+                ),
+            ).resolves.toEqual(
+                sequentialTransactionPlan([
+                    singleTransactionPlan([instructionA]),
+                    singleTransactionPlan([instructionB]),
+                ]),
+            );
         });
     });
 });
