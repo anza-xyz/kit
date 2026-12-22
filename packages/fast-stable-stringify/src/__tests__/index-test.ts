@@ -201,4 +201,10 @@ describe('fastStableStringify', function () {
         expect(stringify({ age: BigInt(100n), name: 'Hrushi' })).toMatch('{"age":100n,"name":"Hrushi"}');
         expect(stringify({ age: [BigInt(100n), BigInt(200n), BigInt(300n)] })).toMatch('{"age":[100n,200n,300n]}');
     });
+
+    it('handles symbols like JSON.stringify without throwing', () => {
+        expect(stringify(Symbol('x'))).toBeUndefined();
+        expect(stringify([Symbol('x'), 1])).toBe('[null,1]');
+        expect(stringify({ a: Symbol('x'), b: 1 })).toBe('{"b":1}');
+    });
 });

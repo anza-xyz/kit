@@ -85,6 +85,7 @@ function stringify(val: unknown, isArrayProp: boolean) {
                 }
             }
         case 'function':
+        case 'symbol':
         case 'undefined':
             return isArrayProp ? null : undefined;
         case 'bigint':
