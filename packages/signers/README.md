@@ -489,6 +489,8 @@ const myTransactionMessage = pipe(
 const myTransaction = await signTransactionMessageWithSigners(myTransactionMessage);
 ```
 
+`getTransactionMessageSize` and the transaction planner count the full typed signature of a typed signer that is set on the message, for example with `setTransactionMessageFeePayerSigner`. If the message only has the signer's address, they count an Ed25519 signature, so the signing functions check the size of a v2 transaction again after signing. When a transaction is only partially signed, this check sees the signatures added so far, so a typed signer that hasn't signed yet is counted as Ed25519 until it does.
+
 ## Storing transaction signers inside instruction account metas
 
 This package defines an alternative definition for account metas that allows us to store `TransactionSigners` inside them. This means each instruction can keep track of its own set of signers and, by extension, so can transactions.

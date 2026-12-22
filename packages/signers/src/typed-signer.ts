@@ -8,6 +8,7 @@ import {
     encodeTypedSignature,
     getTypedSignerAddress,
     SignatureScheme,
+    SignerWithSignatureScheme,
 } from '@solana/transactions';
 
 import { TransactionPartialSigner } from './transaction-partial-signer';
@@ -59,9 +60,8 @@ export type TypedSigner<TAddress extends string = string> = Readonly<{
     bump: ProgramDerivedAddressBump;
     /** The signer's public key. */
     publicKey: ReadonlyUint8Array;
-    /** The signer's signature scheme. */
-    scheme: TypedSignerScheme;
 }> &
+    SignerWithSignatureScheme<TAddress, TypedSignerScheme> &
     TransactionPartialSigner<TAddress>;
 
 /**
@@ -109,13 +109,15 @@ export type TypedSigner<TAddress extends string = string> = Readonly<{
  * ```
  *
  * @throws {@link SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED} if the scheme is
- * not supported.
+ * not supported for typed signers.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH} if the public
+ * key has the wrong length for the scheme.
  *
  * @remarks
  * When signing, the returned signer throws
  * {@link SOLANA_ERROR__SIGNER__TYPED_SIGNER_CANNOT_SIGN_TRANSACTION_VERSION} if a transaction is not
- * a v2 transaction, and {@link SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH} if the
- * public key or a signature returned by `sign` has the wrong length for the scheme.
+ * a v2 transaction, and {@link SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH} if a
+ * signature returned by `sign` has the wrong length for the scheme.
  *
  * @see {@link TypedSigner}
  * @see {@link getTypedSignerAddress}

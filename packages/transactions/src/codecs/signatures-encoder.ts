@@ -2,7 +2,7 @@ import { FixedSizeEncoder, fixEncoderSize, transformEncoder, VariableSizeEncoder
 import { getArrayEncoder, getBytesEncoder } from '@solana/codecs-data-structures';
 import { getShortU16Encoder } from '@solana/codecs-numbers';
 import { SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_SIGNATURES, SolanaError } from '@solana/errors';
-import { SignatureBytes } from '@solana/keys';
+import { assertIsSignatureBytes, SignatureBytes } from '@solana/keys';
 
 import { SignaturesMap } from '../transaction';
 
@@ -16,6 +16,8 @@ function getSignaturesToEncode(signaturesMap: SignaturesMap): SignatureBytes[] {
         if (!signature) {
             return new Uint8Array(64).fill(0) as SignatureBytes;
         }
+        // `fixEncoderSize` would silently truncate or zero-pad a signature of the wrong length.
+        assertIsSignatureBytes(signature);
         return signature;
     });
 }

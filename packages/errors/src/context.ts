@@ -228,6 +228,7 @@ import {
     SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE,
     SOLANA_ERROR__TRANSACTION__INVALID_NONCE_ACCOUNT_INDEX,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
+    SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_CANNOT_PAY_FEES,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_MUST_NOT_BE_WRITABLE,
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
@@ -1027,6 +1028,11 @@ export type SolanaErrorContext = ReadonlyContextValue<
                 numberOfStaticAccounts: number;
             };
             [SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH]: {
+                actualLength: number;
+                expectedLength: number;
+                scheme: number;
+            };
+            [SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH]: {
                 actualLength: number;
                 expectedLength: number;
                 scheme: number;

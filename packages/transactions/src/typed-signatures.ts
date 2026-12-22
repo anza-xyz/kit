@@ -9,7 +9,9 @@ import { ReadonlyUint8Array } from '@solana/codecs-core';
 import {
     isSolanaError,
     SOLANA_ERROR__ADDRESSES__INVALID_SEEDS_POINT_ON_CURVE,
+    SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
+    SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH,
     SolanaError,
@@ -41,6 +43,26 @@ export const ML_DSA_44_SIGNATURE_SCHEME = 1;
 export type SignatureScheme = typeof ED25519_SIGNATURE_SCHEME | typeof ML_DSA_44_SIGNATURE_SCHEME;
 
 /**
+ * A signer of a v2 transaction (SIMD-0759) with a known signature scheme, such as a `TypedSigner`
+ * from `@solana/signers`.
+ *
+ * {@link getTransactionMessageSize} uses the scheme of such a signer, when it is present in a v2
+ * transaction message, to account for the size of its typed signature.
+ *
+ * @typeParam TAddress - Supply a string literal to define a signer having a particular address.
+ * @typeParam TScheme - The signature scheme of the signer.
+ */
+export type SignerWithSignatureScheme<
+    TAddress extends string = string,
+    TScheme extends SignatureScheme = SignatureScheme,
+> = Readonly<{
+    /** The address of the signer. */
+    address: Address<TAddress>;
+    /** The signer's signature scheme. */
+    scheme: TScheme;
+}>;
+
+/**
  * The bytes of a typed signature in a v2 transaction (SIMD-0759): the scheme identifier followed by
  * the signer's bump, public key and signature.
  *
@@ -59,11 +81,26 @@ const SIGNATURE_SCHEME_LENGTHS: Readonly<Record<SignatureScheme, SignatureScheme
     [ML_DSA_44_SIGNATURE_SCHEME]: { bumpLength: 1, publicKeyLength: 1312, signatureLength: 2420 },
 };
 
+/**
+ * Checks whether the given number is the identifier of a supported {@link SignatureScheme}.
+ *
+ * @param putativeScheme - The putative signature scheme identifier.
+ *
+ * @example
+ * ```ts
+ * isSignatureScheme(ML_DSA_44_SIGNATURE_SCHEME); // true
+ * isSignatureScheme(2); // false
+ * ```
+ */
+export function isSignatureScheme(putativeScheme: number): putativeScheme is SignatureScheme {
+    return Object.prototype.hasOwnProperty.call(SIGNATURE_SCHEME_LENGTHS, putativeScheme);
+}
+
 function getSignatureSchemeLengths(scheme: number): SignatureSchemeLengths {
-    if (!Object.prototype.hasOwnProperty.call(SIGNATURE_SCHEME_LENGTHS, scheme)) {
+    if (!isSignatureScheme(scheme)) {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, { scheme });
     }
-    return SIGNATURE_SCHEME_LENGTHS[scheme as SignatureScheme];
+    return SIGNATURE_SCHEME_LENGTHS[scheme];
 }
 
 /**
@@ -127,8 +164,12 @@ export type TypedSignatureInput = Readonly<{
  *
  * @param input - The scheme, bump, public key and signature of the signer.
  * @return The typed signature bytes: `scheme || bump || publicKey || signature`.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED} if the scheme is
+ * not supported by this encoder, including Ed25519.
  * @throws {@link SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH} if the public key or
  * signature has the wrong length for the scheme.
+ * @throws {@link SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE} if `bump` is not an integer
+ * in the range [0, 255].
  *
  * @example
  * ```ts
@@ -151,11 +192,19 @@ export type TypedSignatureInput = Readonly<{
  */
 export function encodeTypedSignature({ bump, publicKey, scheme, signature }: TypedSignatureInput): TypedSignatureBytes {
     const { bumpLength, publicKeyLength, signatureLength } = getSignatureSchemeLengths(scheme);
-    if (publicKey.length !== publicKeyLength || signature.length !== signatureLength || bumpLength !== 1) {
+    if (bumpLength !== 1) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, { scheme });
+    }
+    if (publicKey.length !== publicKeyLength || signature.length !== signatureLength) {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH, {
             actualLength: 1 + bumpLength + publicKey.length + signature.length,
             expectedLength: getTypedSignatureLength(scheme),
             scheme,
+        });
+    }
+    if (!Number.isInteger(bump) || bump < 0 || bump > 255) {
+        throw new SolanaError(SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE, {
+            bump,
         });
     }
     const bytes = new Uint8Array(1 + bumpLength + publicKeyLength + signatureLength);
@@ -177,6 +226,10 @@ const SYSTEM_PROGRAM_ADDRESS = '11111111111111111111111111111111' as Address<'11
  *
  * @param input - The signature scheme and public key of the signer.
  * @return A tuple of the signer's address and its canonical bump.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED} if the scheme is
+ * not supported for typed signer addresses.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH} if the public
+ * key has the wrong length for the scheme.
  *
  * @example
  * ```ts
@@ -199,7 +252,17 @@ export async function getTypedSignerAddress({
 }
 
 async function getTypedSignerSeeds(publicKey: ReadonlyUint8Array, scheme: SignatureScheme) {
-    getSignatureSchemeLengths(scheme);
+    const { bumpLength, publicKeyLength } = getSignatureSchemeLengths(scheme);
+    if (bumpLength !== 1) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, { scheme });
+    }
+    if (publicKey.length !== publicKeyLength) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH, {
+            actualLength: publicKey.length,
+            expectedLength: publicKeyLength,
+            scheme,
+        });
+    }
     const publicKeyHash = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(publicKey)));
     return ['typed-signer', new Uint8Array([scheme]), publicKeyHash];
 }
@@ -209,7 +272,8 @@ async function getTypedSignerSeeds(publicKey: ReadonlyUint8Array, scheme: Signat
  * address (SIMD-0759). The supplied bump need not be canonical.
  *
  * Raw 64-byte Ed25519 signatures and their tagged representation carry no embedded public key
- * or bump. This function does not verify signature authenticity for any scheme.
+ * or bump, so this function skips the address check for them. It does not verify signature
+ * authenticity for any scheme.
  *
  * @param signerAddress - The expected signer address in the transaction's signatures map.
  * @param signature - The signature bytes from the transaction's signatures map or the wire.

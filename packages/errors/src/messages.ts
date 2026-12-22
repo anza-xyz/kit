@@ -289,6 +289,7 @@ import {
     SOLANA_ERROR__TRANSACTION__INVALID_NONCE_TRANSACTION_FIRST_INSTRUCTION_MUST_BE_ADVANCE_NONCE,
     SOLANA_ERROR__TRANSACTION__INVALID_NONCE_TRANSACTION_INSTRUCTIONS_MISSING,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
+    SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_CANNOT_PAY_FEES,
     SOLANA_ERROR__TRANSACTION__INVOKED_PROGRAMS_MUST_NOT_BE_WRITABLE,
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
@@ -939,14 +940,16 @@ export const SolanaErrorMessages: Readonly<{
         'Transaction version 0 must be encoded with signatures first. This transaction was encoded with first byte $firstByte, which is expected to be a signature count for v0 transactions.',
     [SOLANA_ERROR__TRANSACTION__SIGNATURE_COUNT_TOO_HIGH_FOR_TRANSACTION_BYTES]:
         'The provided transaction bytes expect that there should be $numExpectedSignatures signatures, but the bytes are not long enough to contain a transaction message with this many signatures. The provided bytes are $transactionBytesLength bytes long.',
-    [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH]:
-        'The typed signature for scheme $scheme does not match signer address `$signerAddress` with the supplied bump $actualBump.',
     [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED]:
         'Typed signature scheme $scheme is not supported. Kit supports Ed25519 (0) and ML-DSA-44 (1) typed signatures.',
     [SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH]:
         'Expected a typed signature using scheme $scheme to be $expectedLength bytes long, but it is $actualLength bytes long.',
+    [SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH]:
+        'Expected a typed signer public key using scheme $scheme to be $expectedLength bytes long, but it is $actualLength bytes long.',
     [SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES]:
         'Found $numUnexpectedBytes unexpected bytes after the typed signatures of a v2 transaction. Typed signatures must end at the end of the transaction.',
+    [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH]:
+        'The typed signature for scheme $scheme does not match signer address `$signerAddress` with the supplied bump $actualBump.',
     [SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE]:
         'Transaction heap size must be an integer multiple of $multipleOf bytes in the range [$minHeapSize, $maxHeapSize]. `$heapSize` given',
     [SOLANA_ERROR__TRANSACTION__INVALID_NONCE_ACCOUNT_INDEX]:
