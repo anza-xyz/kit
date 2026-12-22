@@ -144,6 +144,16 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<
                 ...messageConfig.map(
                     c => ['value', 'block', 'transactions', KEYPATH_WILDCARD, 'transaction', 'message', ...c] as const,
                 ),
+                [
+                    'value',
+                    'block',
+                    'transactions',
+                    KEYPATH_WILDCARD,
+                    'transaction',
+                    'signatures',
+                    KEYPATH_WILDCARD,
+                    'bump',
+                ],
                 ['value', 'block', 'transactions', KEYPATH_WILDCARD, 'version'],
                 ['value', 'block', 'rewards', KEYPATH_WILDCARD, 'commission'],
                 ['value', 'block', 'rewards', KEYPATH_WILDCARD, 'commissionBps'],

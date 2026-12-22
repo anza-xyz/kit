@@ -14,6 +14,11 @@ const MOCK_TOKEN_BALANCE = {
     },
 };
 
+const MOCK_TYPED_SIGNATURES = [
+    { bump: 250, publicKey: '11', scheme: 'mlDsa44', signature: '00' },
+    { bump: 251, publicKey: '33', scheme: 'mlDsa44', signature: '22' },
+] as const;
+
 function createMockChannel() {
     const messageListeners: ((message: unknown) => void)[] = [];
     let lastSent: { id?: number } | undefined;
@@ -92,6 +97,26 @@ describe('the default response transformer for Solana RPC subscriptions', () => 
             },
         );
         expect(notification.value.block.transactions[0].version).toBe(0);
+    });
+    it('leaves block notification typed signature bumps as numbers for every signer', async () => {
+        expect.assertions(1);
+        const api = createSolanaRpcSubscriptionsApi_UNSTABLE();
+        const notification = await subscribeAndNotify(
+            api.blockNotifications('all', {
+                encoding: 'json',
+                maxSupportedTransactionVersion: 2,
+                transactionDetails: 'full',
+            }).execute,
+            'blockNotification',
+            {
+                value: {
+                    block: {
+                        transactions: [{ transaction: { signatures: MOCK_TYPED_SIGNATURES }, version: 2 }],
+                    },
+                },
+            },
+        );
+        expect(notification.value.block.transactions[0].transaction.signatures).toStrictEqual(MOCK_TYPED_SIGNATURES);
     });
     it('leaves block notification transaction `loadedAccountsDataSize` as a number', async () => {
         expect.assertions(1);
