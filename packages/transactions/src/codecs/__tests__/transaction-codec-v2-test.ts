@@ -2,8 +2,10 @@ import { Address } from '@solana/addresses';
 import { ReadonlyUint8Array } from '@solana/codecs-core';
 import {
     SOLANA_ERROR__CODECS__INVALID_BYTE_LENGTH,
+    SOLANA_ERROR__TRANSACTION__FEE_PAYER_SIGNATURE_MISSING,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
     SOLANA_ERROR__TRANSACTION__MESSAGE_SIGNATURES_MISMATCH,
+    SOLANA_ERROR__TRANSACTION__SIGNATURES_MISSING,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
     SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES,
     SolanaError,
@@ -11,7 +13,11 @@ import {
 import { SignatureBytes } from '@solana/keys';
 import { getCompiledTransactionMessageEncoder } from '@solana/transaction-messages';
 
-import { assertIsFullySignedTransaction, isFullySignedTransaction } from '../../signatures';
+import {
+    assertIsFullySignedTransaction,
+    getSignatureFromTransaction,
+    isFullySignedTransaction,
+} from '../../signatures';
 import { Transaction, TransactionMessageBytes } from '../../transaction';
 import { getTransactionSize } from '../../transaction-size';
 import { encodeTypedSignature, ML_DSA_44_SIGNATURE_SCHEME } from '../../typed-signatures';
@@ -126,7 +132,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
         expect(decoded).toStrictEqual({ messageBytes, signatures: { [ED25519_SIGNER]: null } });
     });
 
-    it('decodes an ML-DSA-44 typed signature with an all-zero signature payload as a missing signature', () => {
+    it('round-trips an unsigned ML-DSA-44 placeholder without losing the public key or bump', () => {
         const messageBytes = getV2MessageBytes([ML_DSA_SIGNER]);
         const zeroedMlDsaSignature = encodeTypedSignature({
             bump: 254,
@@ -134,10 +140,17 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
             scheme: ML_DSA_44_SIGNATURE_SCHEME,
             signature: new Uint8Array(2420),
         });
-        const decoded = decoder.decode(new Uint8Array([...messageBytes, ...zeroedMlDsaSignature]));
-        expect(decoded).toStrictEqual({ messageBytes, signatures: { [ML_DSA_SIGNER]: null } });
+        const encoded = new Uint8Array([...messageBytes, ...zeroedMlDsaSignature]);
+        const decoded = decoder.decode(encoded);
+        expect(decoded).toStrictEqual({ messageBytes, signatures: { [ML_DSA_SIGNER]: zeroedMlDsaSignature } });
+        expect(getTransactionEncoder().encode(decoded)).toStrictEqual(encoded);
+        expect(() => getSignatureFromTransaction(decoded)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__FEE_PAYER_SIGNATURE_MISSING),
+        );
         expect(isFullySignedTransaction(decoded)).toBe(false);
-        expect(() => assertIsFullySignedTransaction(decoded)).toThrow(SolanaError);
+        expect(() => assertIsFullySignedTransaction(decoded)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__SIGNATURES_MISSING, { addresses: [ML_DSA_SIGNER] }),
+        );
     });
 
     it('keeps a non-zero ML-DSA-44 typed signature as present and fully signed', () => {
