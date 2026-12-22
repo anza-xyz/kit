@@ -2,7 +2,7 @@ import { SOLANA_ERROR__CODECS__INVALID_BYTE_LENGTH, SolanaError } from '@solana/
 
 import { createCodec } from '../codec';
 import { fixCodecSize, fixDecoderSize, fixEncoderSize } from '../fix-codec-size';
-import { b, getMockCodec } from './__setup__';
+import { b, base16, getMockCodec } from './__setup__';
 
 describe('fixCodecSize', () => {
     it('keeps same-sized byte arrays as-is', () => {
@@ -130,6 +130,26 @@ describe('fixEncoderSize', () => {
         });
         expect(fixEncoderSize(mockCodec, 10).encode('hello')).toStrictEqual(b('08050c0c0f0000000000'));
         expect(mockCodec.write).toHaveBeenCalledWith('hello', expect.any(Uint8Array), 0);
+    });
+
+    it('zero-pads the rest of the field when writing a shorter value into existing bytes', () => {
+        const encoder = fixEncoderSize(base16, 4);
+
+        const shortBytes = new Uint8Array(b('aa41424344bb'));
+        expect(encoder.write('4869', shortBytes, 1)).toBe(5);
+        expect(shortBytes).toStrictEqual(b('aa48690000bb'));
+
+        const emptyBytes = new Uint8Array(b('aa41424344bb'));
+        expect(encoder.write('', emptyBytes, 1)).toBe(5);
+        expect(emptyBytes).toStrictEqual(b('aa00000000bb'));
+
+        const exactBytes = new Uint8Array(b('aa41424344bb'));
+        expect(encoder.write('48697961', exactBytes, 1)).toBe(5);
+        expect(exactBytes).toStrictEqual(b('aa48697961bb'));
+
+        const longBytes = new Uint8Array(b('aa41424344bb'));
+        expect(encoder.write('48656c6c6f', longBytes, 1)).toBe(5);
+        expect(longBytes).toStrictEqual(b('aa48656c6cbb'));
     });
 });
 
