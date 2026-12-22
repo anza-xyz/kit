@@ -49,7 +49,17 @@ function getEnvelopeShapeFromMessageBytes(messageBytes: ReadonlyUint8Array): Env
     }
 
     const version = getTransactionVersionDecoder().decode(messageBytes);
-    return version === 1 ? 'messageFirst' : 'signaturesFirst';
+    switch (version) {
+        case 'legacy':
+        case 0:
+            return 'signaturesFirst';
+        case 1:
+            return 'messageFirst';
+        default:
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
+    }
 }
 
 function getEnvelopeShapeFromTransactionBytes(transactionBytes: ReadonlyUint8Array): EnvelopeShape {

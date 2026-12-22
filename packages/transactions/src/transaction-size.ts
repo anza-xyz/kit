@@ -1,6 +1,14 @@
-import { SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT,
+    SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
+    SolanaError,
+} from '@solana/errors';
 import type { NominalType } from '@solana/nominal-types';
-import type { TransactionMessage, TransactionMessageWithinSizeLimit } from '@solana/transaction-messages';
+import {
+    getTransactionVersionDecoder,
+    type TransactionMessage,
+    type TransactionMessageWithinSizeLimit,
+} from '@solana/transaction-messages';
 
 import { getTransactionEncoder } from './codecs';
 import { Transaction } from './transaction';
@@ -54,13 +62,18 @@ export type SetTransactionWithinSizeLimitFromTransactionMessage<
  * @see {@link assertIsTransactionWithinSizeLimit}
  */
 export function getTransactionSizeLimit(transaction: Transaction): number {
-    const VERSION_FLAG_MASK = 0b10000000;
-    const VERSION_NUMBER_MASK = 0b01111111;
-    const firstByte = transaction.messageBytes[0];
-    // Legacy messages have no version byte — their first byte is the number of required
-    // signatures, which has the version flag (high bit) unset.
-    const isVersionOne = (firstByte & VERSION_FLAG_MASK) !== 0 && (firstByte & VERSION_NUMBER_MASK) === 1;
-    return isVersionOne ? V1_TRANSACTION_SIZE_LIMIT : LEGACY_TRANSACTION_SIZE_LIMIT;
+    const version = getTransactionVersionDecoder().decode(transaction.messageBytes);
+    switch (version) {
+        case 'legacy':
+        case 0:
+            return LEGACY_TRANSACTION_SIZE_LIMIT;
+        case 1:
+            return V1_TRANSACTION_SIZE_LIMIT;
+        default:
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
+    }
 }
 
 /**

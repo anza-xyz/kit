@@ -1,4 +1,8 @@
-import { SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT,
+    SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
+    SolanaError,
+} from '@solana/errors';
 import type {
     TransactionMessage,
     TransactionMessageWithFeePayer,
@@ -36,7 +40,18 @@ export function getTransactionMessageSize(
 export function getTransactionMessageSizeLimit(
     transactionMessage: TransactionMessage & TransactionMessageWithFeePayer,
 ): number {
-    return transactionMessage.version === 1 ? V1_TRANSACTION_SIZE_LIMIT : LEGACY_TRANSACTION_SIZE_LIMIT;
+    const { version } = transactionMessage;
+    switch (version) {
+        case 'legacy':
+        case 0:
+            return LEGACY_TRANSACTION_SIZE_LIMIT;
+        case 1:
+            return V1_TRANSACTION_SIZE_LIMIT;
+        default:
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
+    }
 }
 
 /**

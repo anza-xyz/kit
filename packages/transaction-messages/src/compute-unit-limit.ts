@@ -1,3 +1,4 @@
+import { SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, SolanaError } from '@solana/errors';
 import type { Instruction } from '@solana/instructions';
 
 import {
@@ -33,11 +34,17 @@ import { areV1ConfigsEqual, isV1ConfigEmpty } from './v1-transaction-config';
  * ```
  */
 export function getTransactionMessageComputeUnitLimit(transactionMessage: TransactionMessage): number | undefined {
-    switch (transactionMessage.version) {
+    const { version } = transactionMessage;
+    switch (version) {
+        case 'legacy':
+        case 0:
+            return getTransactionMessageComputeUnitLimitUsingInstruction(transactionMessage);
         case 1:
             return transactionMessage.config?.computeUnitLimit;
         default:
-            return getTransactionMessageComputeUnitLimitUsingInstruction(transactionMessage);
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
     }
 }
 
@@ -78,14 +85,20 @@ export function setTransactionMessageComputeUnitLimit<TTransactionMessage extend
     if (computeUnitLimit !== undefined) {
         assertIsValidComputeUnitLimit(computeUnitLimit);
     }
-    switch (transactionMessage.version) {
+    const { version } = transactionMessage;
+    switch (version) {
+        case 'legacy':
+        case 0:
+            return setTransactionMessageComputeUnitLimitUsingInstruction(computeUnitLimit, transactionMessage);
         case 1:
             return setTransactionMessageComputeUnitLimitUsingConfig(
                 computeUnitLimit,
                 transactionMessage,
             ) as TTransactionMessage;
         default:
-            return setTransactionMessageComputeUnitLimitUsingInstruction(computeUnitLimit, transactionMessage);
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
     }
 }
 

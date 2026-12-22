@@ -1,16 +1,14 @@
 import {
     combineCodec,
     createDecoder,
-    transformEncoder,
+    createEncoder,
     VariableSizeCodec,
     VariableSizeDecoder,
     VariableSizeEncoder,
 } from '@solana/codecs-core';
-import { getPatternMatchDecoder, getPatternMatchEncoder } from '@solana/codecs-data-structures';
 import { SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, SolanaError } from '@solana/errors';
 
 import { CompiledTransactionMessage, CompiledTransactionMessageWithLifetime } from '../compile/message';
-import { MAX_SUPPORTED_TRANSACTION_VERSION } from '../transaction-message';
 import {
     getMessageDecoder as getLegacyMessageDecoder,
     getMessageEncoder as getLegacyMessageEncoder,
@@ -30,22 +28,24 @@ export function getCompiledTransactionMessageEncoder(): VariableSizeEncoder<
     CompiledTransactionMessage | (CompiledTransactionMessage & CompiledTransactionMessageWithLifetime)
 > {
     type Value = CompiledTransactionMessage | (CompiledTransactionMessage & CompiledTransactionMessageWithLifetime);
-    return transformEncoder(
-        getPatternMatchEncoder([
-            [(m: Value) => m.version === 'legacy', getLegacyMessageEncoder()],
-            [(m: Value) => m.version === 0, getV0MessageEncoder()],
-            [(m: Value) => m.version === 1, getV1MessageEncoder()],
-        ]),
-        value => {
-            // check version is valid before encoding, so we don't get the generic pattern match error
-            if (value.version !== 'legacy' && value.version > MAX_SUPPORTED_TRANSACTION_VERSION) {
+    function getMessageEncoder({ version }: Value): VariableSizeEncoder<Value> {
+        switch (version) {
+            case 'legacy':
+                return getLegacyMessageEncoder() as VariableSizeEncoder<Value>;
+            case 0:
+                return getV0MessageEncoder() as VariableSizeEncoder<Value>;
+            case 1:
+                return getV1MessageEncoder() as VariableSizeEncoder<Value>;
+            default:
                 throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-                    unsupportedVersion: value.version,
+                    unsupportedVersion: version satisfies never,
                 });
-            }
-            return value;
-        },
-    );
+        }
+    }
+    return createEncoder({
+        getSizeFromValue: value => getMessageEncoder(value).getSizeFromValue(value),
+        write: (value, bytes, offset) => getMessageEncoder(value).write(value, bytes, offset),
+    });
 }
 
 /**
@@ -64,11 +64,18 @@ export function getCompiledTransactionMessageDecoder(): VariableSizeDecoder<
         read(bytes, offset) {
             const [version] = getTransactionVersionDecoder().read(bytes, offset);
 
-            return getPatternMatchDecoder([
-                [() => version === 'legacy', getLegacyMessageDecoder() as ReturnType],
-                [() => version === 0, getV0MessageDecoder() as ReturnType],
-                [() => version === 1, getV1MessageDecoder() as ReturnType],
-            ]).read(bytes, offset);
+            switch (version) {
+                case 'legacy':
+                    return (getLegacyMessageDecoder() as ReturnType).read(bytes, offset);
+                case 0:
+                    return (getV0MessageDecoder() as ReturnType).read(bytes, offset);
+                case 1:
+                    return (getV1MessageDecoder() as ReturnType).read(bytes, offset);
+                default:
+                    throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                        unsupportedVersion: version satisfies never,
+                    });
+            }
         },
     });
 }

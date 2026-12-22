@@ -1,5 +1,10 @@
 import { address } from '@solana/addresses';
-import { SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, SolanaError } from '@solana/errors';
+import type { ReadonlyUint8Array } from '@solana/codecs-core';
+import {
+    SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT,
+    SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
+    SolanaError,
+} from '@solana/errors';
 import { pipe } from '@solana/functional';
 import type { Blockhash } from '@solana/rpc-types';
 import {
@@ -10,6 +15,7 @@ import {
 } from '@solana/transaction-messages';
 
 import { compileTransaction } from '../compile-transaction';
+import type { Transaction, TransactionMessageBytes } from '../transaction';
 import {
     assertIsTransactionWithinSizeLimit,
     getTransactionSize,
@@ -120,6 +126,17 @@ describe('getTransactionSizeLimit', () => {
     it('returns the v1 size limit for a v1 transaction', () => {
         expect(getTransactionSizeLimit(compileTransaction(SMALL_V1_TRANSACTION_MESSAGE))).toBe(
             V1_TRANSACTION_SIZE_LIMIT,
+        );
+    });
+
+    it('throws for a transaction with an unsupported version', () => {
+        const transaction: Transaction = {
+            // A version byte for version 2: the version flag (0x80) set on 2.
+            messageBytes: new Uint8Array([0x82]) as ReadonlyUint8Array as TransactionMessageBytes,
+            signatures: {},
+        };
+        expect(() => getTransactionSizeLimit(transaction)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, { unsupportedVersion: 2 }),
         );
     });
 });

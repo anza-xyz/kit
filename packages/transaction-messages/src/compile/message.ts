@@ -74,17 +74,18 @@ export function compileTransactionMessage<
 ): ForwardTransactionMessageLifetime<CompiledTransactionMessage, TTransactionMessage> {
     type ReturnType = ForwardTransactionMessageLifetime<CompiledTransactionMessage, TTransactionMessage>;
 
-    const version = transactionMessage.version;
-    if (version === 'legacy') {
-        return compileLegacyTransactionMessage(transactionMessage) as ReturnType;
-    } else if (version === 0) {
-        return compileV0TransactionMessage(transactionMessage) as ReturnType;
-    } else if (version === 1) {
-        return compileV1TransactionMessage(transactionMessage) as ReturnType;
-    } else {
-        throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-            unsupportedVersion: version,
-        });
+    const { version } = transactionMessage;
+    switch (version) {
+        case 'legacy':
+            return compileLegacyTransactionMessage(transactionMessage) as ReturnType;
+        case 0:
+            return compileV0TransactionMessage(transactionMessage) as ReturnType;
+        case 1:
+            return compileV1TransactionMessage(transactionMessage) as ReturnType;
+        default:
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
     }
 }
 
