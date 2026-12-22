@@ -11,6 +11,7 @@ import {
 import { Signature, SignatureBytes, signBytes } from '@solana/keys';
 import { Brand, NominalType } from '@solana/nominal-types';
 
+import { isEmptyTypedSignaturePayload } from './empty-typed-signature';
 import { Transaction } from './transaction';
 
 /**
@@ -79,7 +80,7 @@ export function getSignatureFromTransaction(transaction: Transaction): Signature
     // We have ordered signatures from the compiled message accounts
     // first signature is the fee payer
     const signatureBytes = Object.values(transaction.signatures)[0];
-    if (!signatureBytes) {
+    if (!signatureBytes || isEmptyTypedSignaturePayload(signatureBytes)) {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__FEE_PAYER_SIGNATURE_MISSING);
     }
     if (transaction.messageBytes[0] === V2_VERSION_BYTE) {
@@ -212,7 +213,9 @@ export async function signTransaction<TTransaction extends Transaction>(
 export function isFullySignedTransaction<TTransaction extends Transaction>(
     transaction: TTransaction,
 ): transaction is FullySignedTransaction & TTransaction {
-    return Object.entries(transaction.signatures).every(([_, signatureBytes]) => !!signatureBytes);
+    return Object.entries(transaction.signatures).every(
+        ([_, signatureBytes]) => !!signatureBytes && !isEmptyTypedSignaturePayload(signatureBytes),
+    );
 }
 
 /**
@@ -244,7 +247,7 @@ export function assertIsFullySignedTransaction<TTransaction extends Transaction>
 ): asserts transaction is FullySignedTransaction & TTransaction {
     const missingSigs: Address[] = [];
     Object.entries(transaction.signatures).forEach(([address, signatureBytes]) => {
-        if (!signatureBytes) {
+        if (!signatureBytes || isEmptyTypedSignaturePayload(signatureBytes)) {
             missingSigs.push(address as Address);
         }
     });
