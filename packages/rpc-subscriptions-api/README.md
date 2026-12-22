@@ -45,6 +45,18 @@ try {
 
 These types represent the RPC subscription methods available on a specific Solana cluster.
 
+### Block notification transaction IDs
+
+Nodes that support the experimental v2 transaction prototype can include compact transaction lookup IDs in block notifications. Subscribe with `transactionDetails: 'ids'` and `showRewards: false`. The notification's `block.transactionIds` is ordered by transaction and contains `TransactionId` values.
+
+```ts
+const notifications = await rpcSubscriptions
+    .blockNotifications('all', { showRewards: false, transactionDetails: 'ids' })
+    .subscribe({ abortSignal });
+```
+
+`TransactionId` values are distinct from base58 transaction signatures. Nodes without the experimental RPC support may not accept this mode, and its shape may change.
+
 ## Functions
 
 ### `createSolanaRpcSubscriptionsApi(config)`

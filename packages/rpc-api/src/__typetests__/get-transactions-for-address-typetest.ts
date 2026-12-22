@@ -2,11 +2,13 @@ import type { Address } from '@solana/addresses';
 import type { Signature } from '@solana/keys';
 import type { Rpc } from '@solana/rpc-spec';
 import type {
+    Base58EncodedBytes,
     Base58EncodedDataResponse,
     Base64EncodedDataResponse,
     Commitment,
     Slot,
     TransactionError,
+    TransactionSignature,
     UnixTimestamp,
 } from '@solana/rpc-types';
 import type { TransactionVersion } from '@solana/transaction-messages';
@@ -115,6 +117,37 @@ void (async () => {
 
     // [DESCRIBE] getTransactionsForAddress full mode
 
+    // A v2-capable request can return structured signatures alongside pre-v2 strings.
+    {
+        const json = await rpc
+            .getTransactionsForAddress(address, { maxSupportedTransactionVersion: 2, transactionDetails: 'full' })
+            .send();
+        const parsed = await rpc
+            .getTransactionsForAddress(address, {
+                encoding: 'jsonParsed',
+                maxSupportedTransactionVersion: 2,
+                transactionDetails: 'full',
+            })
+            .send();
+        json.data[0].transaction.signatures satisfies readonly TransactionSignature[];
+        parsed.data[0].transaction.signatures satisfies readonly TransactionSignature[];
+        // @ts-expect-error A v2 signature is an object.
+        json.data[0].transaction.signatures satisfies readonly Base58EncodedBytes[];
+        // @ts-expect-error Parsed transactions can also include v2 signatures.
+        parsed.data[0].transaction.signatures satisfies readonly Base58EncodedBytes[];
+    }
+
+    {
+        const response = await rpc
+            .getTransactionsForAddress(address, {
+                encoding: 'json',
+                maxSupportedTransactionVersion: 1,
+                transactionDetails: 'full',
+            })
+            .send();
+        response.data[0].transaction.signatures satisfies readonly Base58EncodedBytes[];
+    }
+
     // jsonParsed encoding, no `maxSupportedTransactionVersion`: legacy results omit the
     // versioned-only fields (`version`, `addressTableLookups`, `loadedAddresses`)
     {
@@ -125,6 +158,7 @@ void (async () => {
             element.slot satisfies Slot;
             element.blockTime satisfies UnixTimestamp | null;
             element.transactionIndex satisfies number;
+            element.transaction.signatures satisfies readonly Base58EncodedBytes[];
             element.transaction.message.accountKeys satisfies readonly { pubkey: Address }[];
             // @ts-expect-error `version` is absent unless `maxSupportedTransactionVersion` is set.
             element.version satisfies TransactionVersion;
@@ -150,6 +184,7 @@ void (async () => {
             })
             .send();
         for (const element of response.data) {
+            element.transaction.signatures satisfies readonly Base58EncodedBytes[];
             element.version satisfies TransactionVersion;
             element.transaction.message.addressTableLookups satisfies readonly unknown[];
             if (element.meta) {
@@ -223,6 +258,7 @@ void (async () => {
     {
         const response = await rpc.getTransactionsForAddress(address, { transactionDetails: 'full' }).send();
         for (const element of response.data) {
+            element.transaction.signatures satisfies readonly Base58EncodedBytes[];
             element.transaction.message.accountKeys satisfies readonly Address[];
             // @ts-expect-error `version` is absent unless `maxSupportedTransactionVersion` is set.
             element.version satisfies TransactionVersion;
@@ -237,6 +273,7 @@ void (async () => {
             .getTransactionsForAddress(address, { maxSupportedTransactionVersion: 0, transactionDetails: 'full' })
             .send();
         for (const element of response.data) {
+            element.transaction.signatures satisfies readonly Base58EncodedBytes[];
             element.transaction.message.accountKeys satisfies readonly Address[];
             element.version satisfies TransactionVersion;
             element.transaction.message.addressTableLookups satisfies readonly unknown[];

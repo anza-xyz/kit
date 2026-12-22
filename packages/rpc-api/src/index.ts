@@ -295,6 +295,7 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                     ...c,
                 ]),
                 ...messageConfig.map(c => ['transactions', KEYPATH_WILDCARD, 'transaction', 'message', ...c] as const),
+                ['transactions', KEYPATH_WILDCARD, 'transaction', 'signatures', KEYPATH_WILDCARD, 'bump'],
                 ['transactions', KEYPATH_WILDCARD, 'version'],
                 ['rewards', KEYPATH_WILDCARD, 'commission'],
                 ['rewards', KEYPATH_WILDCARD, 'commissionBps'],
@@ -351,6 +352,7 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                 ['meta', 'rewards', KEYPATH_WILDCARD, 'commissionBps'],
                 ...innerInstructionsConfigs.map(c => ['meta', 'innerInstructions', KEYPATH_WILDCARD, ...c]),
                 ...messageConfig.map(c => ['transaction', 'message', ...c] as const),
+                ['transaction', 'signatures', KEYPATH_WILDCARD, 'bump'],
                 ['version'],
             ],
             getTransactionsForAddress: [
@@ -371,6 +373,7 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                     ...c,
                 ]),
                 ...messageConfig.map(c => ['data', KEYPATH_WILDCARD, 'transaction', 'message', ...c] as const),
+                ['data', KEYPATH_WILDCARD, 'transaction', 'signatures', KEYPATH_WILDCARD, 'bump'],
                 ['data', KEYPATH_WILDCARD, 'version'],
             ],
             getVersion: [['feature-set']],

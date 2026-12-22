@@ -67,6 +67,11 @@ type GetTransactionApiResponseBase = Readonly<{
     /** The slot during which this transaction was processed */
     slot: Slot;
     /**
+     * Lowercase hex RPC lookup key for this transaction: the first signature before v2 (128
+     * characters) or the v2 message hash (64 characters). Omitted by older RPC servers.
+     */
+    transactionId?: TransactionId;
+    /**
      * The 0 based index of the transaction within its block.
      *
      * This field was added in Agave 4.0
@@ -124,7 +129,7 @@ export type GetTransactionApiResponseBase58<TMaxSupportedTransactionVersion exte
 export type GetTransactionApiResponseJson<TMaxSupportedTransactionVersion extends TransactionVersion | void = void> =
     GetTransactionApiResponseEnvelope<TMaxSupportedTransactionVersion> & {
         meta: TransactionMetaNotParsed<TMaxSupportedTransactionVersion>;
-        transaction: TransactionJson &
+        transaction: TransactionJson<TMaxSupportedTransactionVersion> &
             (TMaxSupportedTransactionVersion extends void ? Record<string, never> : TransactionAddressTableLookups);
     };
 
@@ -137,7 +142,7 @@ export type GetTransactionApiResponseJsonParsed<
     TMaxSupportedTransactionVersion extends TransactionVersion | void = void,
 > = GetTransactionApiResponseEnvelope<TMaxSupportedTransactionVersion> & {
     meta: (TransactionMetaBase & TransactionMetaInnerInstructionsParsed) | null;
-    transaction: TransactionJsonParsed &
+    transaction: TransactionJsonParsed<TMaxSupportedTransactionVersion> &
         (TMaxSupportedTransactionVersion extends void ? Record<string, never> : TransactionAddressTableLookups);
 };
 

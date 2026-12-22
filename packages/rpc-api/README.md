@@ -46,6 +46,17 @@ const schedule = await rpc.getLeaderSchedule(null, { keyByVoteAccount: true }).s
 
 The option defaults to `false`. The optional `identity` filter always takes a validator identity, including when `keyByVoteAccount` is `true`.
 
+### Block transaction IDs
+
+Nodes that support the experimental v2 transaction prototype can return a compact list of transaction lookup IDs from `getBlock`. Request `transactionDetails: 'ids'` and set `rewards: false`. The response contains `transactionIds` in block order. Each value is a `TransactionId`, which is distinct from a base58 transaction signature.
+
+```ts
+const block = await rpc.getBlock(slot, { rewards: false, transactionDetails: 'ids' }).send();
+const transactionIds = block?.transactionIds ?? [];
+```
+
+Full `getBlock` and `getTransaction` responses may also include an optional `transactionId`. Older nodes omit these fields. The v2 RPC prototype may change.
+
 ## Functions
 
 ### `createSolanaRpcApi(config)`

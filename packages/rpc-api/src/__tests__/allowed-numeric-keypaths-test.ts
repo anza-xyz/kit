@@ -22,6 +22,11 @@ const MOCK_TRANSACTION_CONFIG = {
     priorityFee: 5_000,
 };
 
+const MOCK_TYPED_SIGNATURES = [
+    { bump: 250, publicKey: '11', scheme: 'mlDsa44', signature: '00' },
+    { bump: 251, publicKey: '33', scheme: 'mlDsa44', signature: '22' },
+] as const;
+
 const MOCK_TOKEN_BALANCE = {
     accountIndex: 1,
     mint: 'So11111111111111111111111111111111111111112',
@@ -138,6 +143,19 @@ describe('the default response transformer for the Solana RPC', () => {
             expect(transactionConfig?.loadedAccountsDataSizeLimit).toBe(65_536);
             expect(transactionConfig?.priorityFee).toBe(5_000n);
         });
+        it('leaves typed signature bumps as numbers for every signer', async () => {
+            expect.assertions(1);
+            const rpc = createMockRpc<GetTransactionApi>({
+                meta: null,
+                slot: 1,
+                transaction: { signatures: MOCK_TYPED_SIGNATURES },
+                version: 2,
+            });
+            const result = await rpc
+                .getTransaction(MOCK_SIGNATURE, { encoding: 'json', maxSupportedTransactionVersion: 2 })
+                .send();
+            expect(result?.transaction.signatures).toStrictEqual(MOCK_TYPED_SIGNATURES);
+        });
         it('leaves token balance `decimals` and `uiAmount` as numbers', async () => {
             expect.assertions(2);
             const rpc = createMockRpc<GetTransactionApi>({
@@ -208,6 +226,15 @@ describe('the default response transformer for the Solana RPC', () => {
             expect(transactionConfig?.loadedAccountsDataSizeLimit).toBe(65_536);
             expect(transactionConfig?.priorityFee).toBe(5_000n);
         });
+        it('leaves typed signature bumps as numbers for every transaction signer', async () => {
+            expect.assertions(1);
+            const rpc = createMockRpc<GetBlockApi>({
+                blockhash: '4nHvMbxHURt2AXd7yQpKSKM5XCVKQiNbfsFmvPtHNJnJ',
+                transactions: [{ meta: null, transaction: { signatures: MOCK_TYPED_SIGNATURES }, version: 2 }],
+            });
+            const result = await rpc.getBlock(1n, { encoding: 'json', maxSupportedTransactionVersion: 2 }).send();
+            expect(result?.transactions[0].transaction.signatures).toStrictEqual(MOCK_TYPED_SIGNATURES);
+        });
         it('leaves token balance `decimals` and `uiAmount` as numbers', async () => {
             expect.assertions(1);
             const rpc = createMockRpc<GetBlockApi>({
@@ -250,6 +277,20 @@ describe('the default response transformer for the Solana RPC', () => {
                 })
                 .send();
             expect(result.data[0].version).toBe(0);
+        });
+        it('leaves typed signature bumps as numbers for every transaction signer', async () => {
+            expect.assertions(1);
+            const rpc = createMockRpc<GetTransactionsForAddressApi>({
+                data: [{ meta: null, transaction: { signatures: MOCK_TYPED_SIGNATURES }, version: 2 }],
+            });
+            const result = await rpc
+                .getTransactionsForAddress('11111111111111111111111111111111' as Address, {
+                    encoding: 'json',
+                    maxSupportedTransactionVersion: 2,
+                    transactionDetails: 'full',
+                })
+                .send();
+            expect(result.data[0].transaction.signatures).toStrictEqual(MOCK_TYPED_SIGNATURES);
         });
         it('leaves token balance `decimals` and `uiAmount` as numbers', async () => {
             expect.assertions(2);

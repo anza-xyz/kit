@@ -1,4 +1,5 @@
 import type { Address } from '@solana/addresses';
+import type { Brand } from '@solana/nominal-types';
 
 import type { Blockhash } from './blockhash';
 import type { Base58EncodedBytes, Base58EncodedDataResponse, Base64EncodedDataResponse } from './encoded-bytes';
@@ -8,6 +9,57 @@ import type { TransactionError } from './transaction-error';
 import type { SignedLamports } from './typed-numbers';
 
 type TransactionVersion = 'legacy' | 0 | 1 | 2;
+
+/**
+ * The lookup ID of a transaction: 64 lowercase hex characters encoding the BLAKE3 hash of
+ * `solana-tx-message-v1` followed by the transaction's message bytes for v2 transactions
+ * (SIMD-0759), or 128 lowercase hex characters encoding the first signature for pre-v2
+ * transactions in Agave's hex transaction ID format.
+ *
+ * It is returned by RPC methods such as `sendTransaction`, `getSignaturesForAddress`,
+ * `getTransaction` (`transactionId`), `getBlock` (`transactionDetails: 'ids'` and full
+ * `transactionId`), and `logsNotifications`, and is accepted wherever the RPC accepts a
+ * transaction signature. It is not a `Signature`, so `isSignature` and `assertIsSignature` reject
+ * it.
+ *
+ * This follows the transaction ID prototype in the reference implementation of SIMD-0759, which
+ * may still change.
+ */
+export type TransactionId = Brand<string, 'TransactionId'>;
+
+/**
+ * Structured Ed25519 signature entry returned in JSON RPC responses for v2 transactions.
+ */
+export type Ed25519TransactionSignature = Readonly<{
+    scheme: 'ed25519';
+    /** Lowercase hex-encoded 64-byte Ed25519 signature */
+    signature: string;
+}>;
+
+/**
+ * Structured ML-DSA-44 post-quantum signature entry returned in JSON RPC responses for v2
+ * transactions.
+ */
+export type MlDsa44TransactionSignature = Readonly<{
+    /** PDA derivation bump used to derive the signer's on-chain address from its public key */
+    bump: number;
+    /** Lowercase hex-encoded 1,312-byte ML-DSA-44 public key */
+    publicKey: string;
+    scheme: 'mlDsa44';
+    /** Lowercase hex-encoded 2,420-byte ML-DSA-44 signature */
+    signature: string;
+}>;
+
+/**
+ * Structured signature entry returned in JSON RPC responses for v2 transactions.
+ */
+export type StructuredTransactionSignature = Ed25519TransactionSignature | MlDsa44TransactionSignature;
+
+/**
+ * A signature entry in a JSON RPC transaction response: a base-58 string for pre-v2 transactions,
+ * or a {@link StructuredTransactionSignature} object for v2 transactions.
+ */
+export type TransactionSignature = Base58EncodedBytes | StructuredTransactionSignature;
 
 type AddressTableLookup = Readonly<{
     /** Address of the address lookup table account. */
@@ -213,14 +265,15 @@ type TransactionForAccountsMetaBase = Readonly<{
     status: TransactionStatus;
 }>;
 
-type TransactionWithSignatures = Readonly<{
+type TransactionWithSignatures<TMaxSupportedTransactionVersion extends TransactionVersion | void = void> = Readonly<{
     /**
      * An ordered list of signatures belonging to the accounts required to sign this transaction.
      *
-     * Each signature is an Ed25519 signature of the transaction message using the private key
-     * associated with the account required to sign the transaction.
+     * For pre-v2 transactions, each signature is a base-58 encoded Ed25519 signature. For v2
+     * transactions, each entry is a {@link StructuredTransactionSignature} object carrying the
+     * signature scheme and lowercase hex signature bytes.
      */
-    signatures: readonly Base58EncodedBytes[];
+    signatures: readonly (2 extends TMaxSupportedTransactionVersion ? TransactionSignature : Base58EncodedBytes)[];
 }>;
 
 // Accounts
@@ -245,7 +298,7 @@ export type TransactionForAccounts<TMaxSupportedTransactionVersion extends Trans
                   /** Parsed accounts */
                   accountKeys: readonly TransactionParsedAccountVersioned[];
               }> &
-                  TransactionWithSignatures;
+                  TransactionWithSignatures<TMaxSupportedTransactionVersion>;
               /** The transaction version */
               version: TransactionVersion;
           }>;
@@ -320,6 +373,8 @@ export type TransactionForFullBase58<TMaxSupportedTransactionVersion extends Tra
               meta: (TransactionForFullMetaBase & TransactionForFullMetaInnerInstructionsUnparsed) | null;
               /** Partial transactions */
               transaction: Base58EncodedDataResponse;
+              /** Lowercase hex RPC lookup key for this transaction, when reported by the node. */
+              transactionId?: TransactionId;
           }>
         : Readonly<{
               /** Transaction meta */
@@ -330,6 +385,8 @@ export type TransactionForFullBase58<TMaxSupportedTransactionVersion extends Tra
                   | null;
               /** Partial transactions */
               transaction: Base58EncodedDataResponse;
+              /** Lowercase hex RPC lookup key for this transaction, when reported by the node. */
+              transactionId?: TransactionId;
               /** The transaction version */
               version: TransactionVersion;
           }>;
@@ -343,6 +400,8 @@ export type TransactionForFullBase64<TMaxSupportedTransactionVersion extends Tra
               meta: (TransactionForFullMetaBase & TransactionForFullMetaInnerInstructionsUnparsed) | null;
               /** Partial transactions */
               transaction: Base64EncodedDataResponse;
+              /** Lowercase hex RPC lookup key for this transaction, when reported by the node. */
+              transactionId?: TransactionId;
           }>
         : Readonly<{
               /** Transaction meta */
@@ -353,19 +412,23 @@ export type TransactionForFullBase64<TMaxSupportedTransactionVersion extends Tra
                   | null;
               /** Partial transactions */
               transaction: Base64EncodedDataResponse;
+              /** Lowercase hex RPC lookup key for this transaction, when reported by the node. */
+              transactionId?: TransactionId;
               /** The transaction version */
               version: TransactionVersion;
           }>;
 
 // JsonParsed
 
-type TransactionForFullTransactionJsonParsedBase = Readonly<{
+type TransactionForFullTransactionJsonParsedBase<
+    TMaxSupportedTransactionVersion extends TransactionVersion | void = void,
+> = Readonly<{
     message: Readonly<{
         instructions: readonly (ParsedTransactionInstruction | PartiallyDecodedTransactionInstruction)[];
     }> &
         TransactionMessageBase;
 }> &
-    TransactionWithSignatures;
+    TransactionWithSignatures<TMaxSupportedTransactionVersion>;
 
 export type TransactionForFullJsonParsed<TMaxSupportedTransactionVersion extends TransactionVersion | void> =
     TMaxSupportedTransactionVersion extends void
@@ -377,6 +440,8 @@ export type TransactionForFullJsonParsed<TMaxSupportedTransactionVersion extends
                       accountKeys: readonly TransactionParsedAccountLegacy[];
                   }>;
               };
+              /** Lowercase hex RPC lookup key for this transaction, when reported by the node. */
+              transactionId?: TransactionId;
           }>
         : Readonly<{
               meta:
@@ -385,32 +450,37 @@ export type TransactionForFullJsonParsed<TMaxSupportedTransactionVersion extends
                         TransactionForFullMetaLoadedAddresses)
                   | null;
               transaction: TransactionForFullTransactionAddressTableLookups &
-                  TransactionForFullTransactionJsonParsedBase & {
+                  TransactionForFullTransactionJsonParsedBase<TMaxSupportedTransactionVersion> & {
                       message: Readonly<{
                           /** Parsed accounts */
                           accountKeys: readonly TransactionParsedAccountLegacy[];
                       }>;
                   };
+              /** Lowercase hex RPC lookup key for this transaction, when reported by the node. */
+              transactionId?: TransactionId;
               version: TransactionVersion;
           }>;
 
 // Json
 
-type TransactionForFullTransactionJsonBase = Readonly<{
-    message: Readonly<{
-        /** An ordered list of addresses belonging to the accounts loaded by this transaction */
-        accountKeys: readonly Address[];
-        instructions: readonly TransactionInstruction[];
+type TransactionForFullTransactionJsonBase<TMaxSupportedTransactionVersion extends TransactionVersion | void = void> =
+    Readonly<{
+        message: Readonly<{
+            /** An ordered list of addresses belonging to the accounts loaded by this transaction */
+            accountKeys: readonly Address[];
+            instructions: readonly TransactionInstruction[];
+        }> &
+            TransactionMessageBase;
     }> &
-        TransactionMessageBase;
-}> &
-    TransactionWithSignatures;
+        TransactionWithSignatures<TMaxSupportedTransactionVersion>;
 
 export type TransactionForFullJson<TMaxSupportedTransactionVersion extends TransactionVersion | void> =
     TMaxSupportedTransactionVersion extends void
         ? Readonly<{
               meta: (TransactionForFullMetaBase & TransactionForFullMetaInnerInstructionsUnparsed) | null;
               transaction: TransactionForFullTransactionJsonBase;
+              /** Lowercase hex RPC lookup key for this transaction, when reported by the node. */
+              transactionId?: TransactionId;
           }>
         : Readonly<{
               meta:
@@ -418,7 +488,10 @@ export type TransactionForFullJson<TMaxSupportedTransactionVersion extends Trans
                         TransactionForFullMetaInnerInstructionsUnparsed &
                         TransactionForFullMetaLoadedAddresses)
                   | null;
-              transaction: TransactionForFullTransactionAddressTableLookups & TransactionForFullTransactionJsonBase;
+              transaction: TransactionForFullTransactionAddressTableLookups &
+                  TransactionForFullTransactionJsonBase<TMaxSupportedTransactionVersion>;
+              /** Lowercase hex RPC lookup key for this transaction, when reported by the node. */
+              transactionId?: TransactionId;
               version: TransactionVersion;
           }>;
 

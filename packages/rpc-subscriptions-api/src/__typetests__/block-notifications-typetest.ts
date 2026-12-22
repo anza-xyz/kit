@@ -12,6 +12,8 @@ import type {
     SolanaRpcResponse,
     TokenBalance,
     TransactionError,
+    TransactionId,
+    TransactionSignature,
     TransactionStatus,
 } from '@solana/rpc-types';
 import type { TransactionVersion } from '@solana/transaction-messages';
@@ -445,7 +447,7 @@ type ExpectedTransactionForAccountsBaseVersioned = {
             source: 'lookupTable' | 'transaction';
             writable: boolean;
         }>[];
-        signatures: readonly Base58EncodedBytes[];
+        signatures: readonly TransactionSignature[];
     };
     version: TransactionVersion;
 };
@@ -1242,7 +1244,7 @@ type ExpectedMetaForFullJsonParsedLoadedAddresses = Readonly<{
     };
 }>;
 
-type ExpectedTransactionForFullJsonParsedBase = {
+type ExpectedTransactionForFullJsonParsedBase<TSignature = Base58EncodedBytes> = {
     message: {
         header: {
             numReadonlySignedAccounts: number;
@@ -1252,7 +1254,7 @@ type ExpectedTransactionForFullJsonParsedBase = {
         instructions: readonly ExpectedTransactionInstructionForFullJsonParsed[];
         recentBlockhash: Blockhash;
     };
-    signatures: readonly Base58EncodedBytes[];
+    signatures: readonly TSignature[];
 };
 
 type ExpectedTransactionForFullJsonParsedLegacy = {
@@ -1271,7 +1273,7 @@ type ExpectedTransactionForFullJsonParsedLegacy = {
 
 type ExpectedTransactionForFullJsonParsedVersioned = {
     meta: (ExpectedMetaForFullJsonParsedBase & ExpectedMetaForFullJsonParsedLoadedAddresses) | null;
-    transaction: ExpectedTransactionForFullJsonParsedBase & {
+    transaction: ExpectedTransactionForFullJsonParsedBase<TransactionSignature> & {
         message: Readonly<{
             accountKeys: readonly Readonly<{
                 pubkey: string;
@@ -1427,7 +1429,7 @@ type ExpectedMetaForFullJsonLoadedAddresses = Readonly<{
     };
 }>;
 
-type ExpectedTransactionForFullJsonBase = {
+type ExpectedTransactionForFullJsonBase<TSignature = Base58EncodedBytes> = {
     message: {
         accountKeys: readonly Address[];
         header: {
@@ -1438,7 +1440,7 @@ type ExpectedTransactionForFullJsonBase = {
         instructions: readonly ExpectedTransactionInstructionForFullJson[];
         recentBlockhash: Blockhash;
     };
-    signatures: readonly Base58EncodedBytes[];
+    signatures: readonly TSignature[];
 };
 
 type ExpectedTransactionForFullJsonLegacy = {
@@ -1448,7 +1450,7 @@ type ExpectedTransactionForFullJsonLegacy = {
 
 type ExpectedTransactionForFullJsonVersioned = {
     meta: (ExpectedMetaForFullJsonBase & ExpectedMetaForFullJsonLoadedAddresses) | null;
-    transaction: ExpectedTransactionForFullJsonBase;
+    transaction: ExpectedTransactionForFullJsonBase<TransactionSignature>;
     version: TransactionVersion;
 };
 
@@ -1541,7 +1543,7 @@ rpcSubscriptions.blockNotifications('all', {
 }) satisfies PendingRpcSubscriptionsRequest<
     BlockNotificationsApiNotificationBase &
         BlockNotificationsApiNotificationWithRewards &
-        BlockNotificationsApiNotificationWithTransactions<ExpectedTransactionForFullJsonLegacy>
+        BlockNotificationsApiNotificationWithTransactions<ExpectedTransactionForFullJsonVersioned>
 >;
 rpcSubscriptions
     .blockNotifications('all', {
@@ -1552,7 +1554,7 @@ rpcSubscriptions
     AsyncIterable<
         BlockNotificationsApiNotificationBase &
             BlockNotificationsApiNotificationWithRewards &
-            BlockNotificationsApiNotificationWithTransactions<ExpectedTransactionForFullJsonLegacy>
+            BlockNotificationsApiNotificationWithTransactions<ExpectedTransactionForFullJsonVersioned>
     >
 >;
 
@@ -1598,5 +1600,43 @@ void (async () => {
         .subscribe({ abortSignal: new AbortController().signal });
     for await (const notification of notifications) {
         notification.value.block?.numRewardPartitions satisfies bigint | undefined;
+    }
+})();
+
+// [DESCRIBE] ID-only block notifications.
+void (async () => {
+    const abortSignal = new AbortController().signal;
+    const defaults = await rpcSubscriptions
+        .blockNotifications('all', { transactionDetails: 'ids' })
+        .subscribe({ abortSignal });
+    for await (const { value } of defaults) {
+        if (value.block) {
+            value.block.transactionIds satisfies readonly TransactionId[];
+            // @ts-expect-error Agave omits rewards unless explicitly requested.
+            void value.block.rewards;
+        }
+    }
+    const withRewards = await rpcSubscriptions
+        .blockNotifications('all', { showRewards: true, transactionDetails: 'ids' })
+        .subscribe({ abortSignal });
+    for await (const { value } of withRewards) {
+        if (value.block) {
+            value.block.transactionIds satisfies readonly TransactionId[];
+            value.block.rewards satisfies readonly Reward[];
+            // @ts-expect-error ID-only responses omit signatures.
+            void value.block.signatures;
+        }
+    }
+    const withoutRewards = await rpcSubscriptions
+        .blockNotifications('all', { maxSupportedTransactionVersion: 2, showRewards: false, transactionDetails: 'ids' })
+        .subscribe({ abortSignal });
+    for await (const { value } of withoutRewards) {
+        if (value.block) {
+            value.block.transactionIds satisfies readonly TransactionId[];
+            // @ts-expect-error Rewards were explicitly disabled.
+            void value.block.rewards;
+            // @ts-expect-error ID-only responses omit full transactions.
+            void value.block.transactions;
+        }
     }
 })();
