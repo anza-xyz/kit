@@ -41,7 +41,6 @@ import { getSignaturesEncoderWithLength, getSignaturesEncoderWithSizePrefix } fr
 type EnvelopeShape = 'messageFirst' | 'signaturesFirst';
 
 const SIGNATURE_COUNT_FLAG_MASK = 0b10000000;
-const VERSION_FLAG_MASK = 0b01111111;
 
 function getEnvelopeShapeFromMessageBytes(messageBytes: ReadonlyUint8Array): EnvelopeShape {
     if (messageBytes.length === 0) {
@@ -73,19 +72,25 @@ function getEnvelopeShapeFromTransactionBytes(transactionBytes: ReadonlyUint8Arr
     }
     // If the first byte is not a signature count, then we must have message bytes first,
     // and the first byte of the message must be the version byte
-    const version = firstByte & VERSION_FLAG_MASK;
-    if (version === 0) {
-        throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_ZERO_MUST_BE_ENCODED_WITH_SIGNATURES_FIRST, {
-            firstByte,
-            transactionBytes,
-        });
+    const version = getTransactionVersionDecoder().decode(transactionBytes);
+    switch (version) {
+        case 'legacy':
+            // Unreachable: the version flag is set, so this is not a legacy message.
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, {
+                messageBytes: transactionBytes,
+            });
+        case 0:
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_ZERO_MUST_BE_ENCODED_WITH_SIGNATURES_FIRST, {
+                firstByte,
+                transactionBytes,
+            });
+        case 1:
+            return 'messageFirst';
+        default:
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
     }
-    if (version === 1) {
-        return 'messageFirst';
-    }
-    throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-        unsupportedVersion: version,
-    });
 }
 
 /**

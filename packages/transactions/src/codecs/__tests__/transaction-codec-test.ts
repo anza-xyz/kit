@@ -6,6 +6,7 @@ import {
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
     SOLANA_ERROR__TRANSACTION__MESSAGE_SIGNATURES_MISMATCH,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
+    SOLANA_ERROR__TRANSACTION__VERSION_ZERO_MUST_BE_ENCODED_WITH_SIGNATURES_FIRST,
     SolanaError,
 } from '@solana/errors';
 import { SignatureBytes } from '@solana/keys';
@@ -1381,6 +1382,25 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
             expect(() => decoder.decode(encodedTransaction)).toThrow(
                 new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
                     unsupportedVersion: 2,
+                }),
+            );
+        });
+    });
+
+    describe('v0 transactions encoded with the message first', () => {
+        it('should throw because v0 transactions must be encoded with the signatures first', () => {
+            const encodedTransaction = new Uint8Array([
+                /** VERSION HEADER */
+                128, // 0 + version mask
+
+                /** REST OF TRANSACTION (arbitrary) */
+                ...new Uint8Array(100).fill(1),
+            ]);
+
+            expect(() => decoder.decode(encodedTransaction)).toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_ZERO_MUST_BE_ENCODED_WITH_SIGNATURES_FIRST, {
+                    firstByte: 128,
+                    transactionBytes: encodedTransaction,
                 }),
             );
         });

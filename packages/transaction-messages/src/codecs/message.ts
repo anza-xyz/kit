@@ -28,14 +28,18 @@ export function getCompiledTransactionMessageEncoder(): VariableSizeEncoder<
     CompiledTransactionMessage | (CompiledTransactionMessage & CompiledTransactionMessageWithLifetime)
 > {
     type Value = CompiledTransactionMessage | (CompiledTransactionMessage & CompiledTransactionMessageWithLifetime);
+    // Each encoder is built on first use and reused afterwards.
+    let legacyMessageEncoder: VariableSizeEncoder<Value> | undefined;
+    let v0MessageEncoder: VariableSizeEncoder<Value> | undefined;
+    let v1MessageEncoder: VariableSizeEncoder<Value> | undefined;
     function getMessageEncoder({ version }: Value): VariableSizeEncoder<Value> {
         switch (version) {
             case 'legacy':
-                return getLegacyMessageEncoder() as VariableSizeEncoder<Value>;
+                return (legacyMessageEncoder ??= getLegacyMessageEncoder() as VariableSizeEncoder<Value>);
             case 0:
-                return getV0MessageEncoder() as VariableSizeEncoder<Value>;
+                return (v0MessageEncoder ??= getV0MessageEncoder() as VariableSizeEncoder<Value>);
             case 1:
-                return getV1MessageEncoder() as VariableSizeEncoder<Value>;
+                return (v1MessageEncoder ??= getV1MessageEncoder() as VariableSizeEncoder<Value>);
             default:
                 throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
                     unsupportedVersion: version satisfies never,
@@ -59,6 +63,10 @@ export function getCompiledTransactionMessageDecoder(): VariableSizeDecoder<
     CompiledTransactionMessage & CompiledTransactionMessageWithLifetime
 > {
     type ReturnType = VariableSizeDecoder<CompiledTransactionMessage & CompiledTransactionMessageWithLifetime>;
+    // Each decoder is built on first use and reused afterwards.
+    let legacyMessageDecoder: ReturnType | undefined;
+    let v0MessageDecoder: ReturnType | undefined;
+    let v1MessageDecoder: ReturnType | undefined;
 
     return createDecoder({
         read(bytes, offset) {
@@ -66,11 +74,11 @@ export function getCompiledTransactionMessageDecoder(): VariableSizeDecoder<
 
             switch (version) {
                 case 'legacy':
-                    return (getLegacyMessageDecoder() as ReturnType).read(bytes, offset);
+                    return (legacyMessageDecoder ??= getLegacyMessageDecoder() as ReturnType).read(bytes, offset);
                 case 0:
-                    return (getV0MessageDecoder() as ReturnType).read(bytes, offset);
+                    return (v0MessageDecoder ??= getV0MessageDecoder() as ReturnType).read(bytes, offset);
                 case 1:
-                    return (getV1MessageDecoder() as ReturnType).read(bytes, offset);
+                    return (v1MessageDecoder ??= getV1MessageDecoder() as ReturnType).read(bytes, offset);
                 default:
                     throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
                         unsupportedVersion: version satisfies never,
