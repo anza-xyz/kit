@@ -1,10 +1,19 @@
-import { Address, getProgramDerivedAddress, ProgramDerivedAddress, ProgramDerivedAddressBump } from '@solana/addresses';
+import {
+    Address,
+    createProgramDerivedAddress,
+    getProgramDerivedAddress,
+    ProgramDerivedAddress,
+    ProgramDerivedAddressBump,
+} from '@solana/addresses';
 import { ReadonlyUint8Array } from '@solana/codecs-core';
 import {
+    isSolanaError,
+    SOLANA_ERROR__ADDRESSES__INVALID_SEEDS_POINT_ON_CURVE,
     SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
+    SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH,
     SolanaError,
 } from '@solana/errors';
 import type { Brand } from '@solana/nominal-types';
@@ -164,8 +173,12 @@ export type TypedSignatureInput = Readonly<{
  *
  * @example
  * ```ts
+ * import { getAddressEncoder } from '@solana/addresses';
+ * import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
+ *
  * const [address, bump] = await getTypedSignerAddress({ publicKey, scheme: ML_DSA_44_SIGNATURE_SCHEME });
- * const signature = mlDsa44.sign(transaction.messageBytes, secretKey);
+ * const context = getAddressEncoder().encode(address);
+ * const signature = ml_dsa44.sign(transaction.messageBytes, secretKey, { context });
  * const signedTransaction = {
  *     ...transaction,
  *     signatures: {
@@ -232,6 +245,13 @@ export async function getTypedSignerAddress({
     publicKey: ReadonlyUint8Array;
     scheme: Exclude<SignatureScheme, typeof ED25519_SIGNATURE_SCHEME>;
 }>): Promise<ProgramDerivedAddress> {
+    return await getProgramDerivedAddress({
+        programAddress: SYSTEM_PROGRAM_ADDRESS,
+        seeds: await getTypedSignerSeeds(publicKey, scheme),
+    });
+}
+
+async function getTypedSignerSeeds(publicKey: ReadonlyUint8Array, scheme: SignatureScheme) {
     const { bumpLength, publicKeyLength } = getSignatureSchemeLengths(scheme);
     if (bumpLength !== 1) {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, { scheme });
@@ -244,8 +264,60 @@ export async function getTypedSignerAddress({
         });
     }
     const publicKeyHash = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(publicKey)));
-    return await getProgramDerivedAddress({
-        programAddress: SYSTEM_PROGRAM_ADDRESS,
-        seeds: ['typed-signer', new Uint8Array([scheme]), publicKeyHash],
+    return ['typed-signer', new Uint8Array([scheme]), publicKeyHash];
+}
+
+/**
+ * Asserts that a typed signature's embedded scheme, bump and public key derive the given signer
+ * address (SIMD-0759). The supplied bump need not be canonical.
+ *
+ * Raw 64-byte Ed25519 signatures and their tagged representation carry no embedded public key
+ * or bump, so this function skips the address check for them. It does not verify signature
+ * authenticity for any scheme.
+ *
+ * @param signerAddress - The expected signer address in the transaction's signatures map.
+ * @param signature - The signature bytes from the transaction's signatures map or the wire.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED} if the scheme is
+ * not supported.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH} if the byte length
+ * does not match the scheme.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH} if the embedded bump
+ * or public key does not derive `signerAddress`.
+ *
+ * @see {@link getTypedSignerAddress}
+ */
+export async function assertTypedSignatureMatchesSignerAddress(
+    signerAddress: Address,
+    signature: ReadonlyUint8Array,
+): Promise<void> {
+    if (signature.length === SIGNATURE_SCHEME_LENGTHS[ED25519_SIGNATURE_SCHEME].signatureLength) {
+        return;
+    }
+    assertIsTypedSignatureBytes(signature);
+    const scheme = signature[0] as SignatureScheme;
+    if (scheme === ED25519_SIGNATURE_SCHEME) {
+        return;
+    }
+    const { publicKeyLength } = getSignatureSchemeLengths(scheme);
+    const actualBump = signature[1];
+    const publicKey = signature.subarray(2, 2 + publicKeyLength);
+    const seeds = await getTypedSignerSeeds(publicKey, scheme);
+    try {
+        const derivedAddress = await createProgramDerivedAddress({
+            programAddress: SYSTEM_PROGRAM_ADDRESS,
+            seeds: [...seeds, new Uint8Array([actualBump])],
+        });
+        if (derivedAddress === signerAddress) {
+            return;
+        }
+    } catch (error) {
+        if (!isSolanaError(error, SOLANA_ERROR__ADDRESSES__INVALID_SEEDS_POINT_ON_CURVE)) {
+            throw error;
+        }
+    }
+    throw new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH, {
+        actualBump,
+        scheme,
+        signerAddress,
     });
 }
