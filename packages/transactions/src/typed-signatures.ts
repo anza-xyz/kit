@@ -1,7 +1,9 @@
 import { Address, getProgramDerivedAddress, ProgramDerivedAddress, ProgramDerivedAddressBump } from '@solana/addresses';
 import { ReadonlyUint8Array } from '@solana/codecs-core';
 import {
+    SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
+    SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
     SolanaError,
 } from '@solana/errors';
@@ -153,8 +155,12 @@ export type TypedSignatureInput = Readonly<{
  *
  * @param input - The scheme, bump, public key and signature of the signer.
  * @return The typed signature bytes: `scheme || bump || publicKey || signature`.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED} if the scheme is
+ * not supported by this encoder, including Ed25519.
  * @throws {@link SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH} if the public key or
  * signature has the wrong length for the scheme.
+ * @throws {@link SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE} if `bump` is not an integer
+ * in the range [0, 255].
  *
  * @example
  * ```ts
@@ -173,11 +179,19 @@ export type TypedSignatureInput = Readonly<{
  */
 export function encodeTypedSignature({ bump, publicKey, scheme, signature }: TypedSignatureInput): TypedSignatureBytes {
     const { bumpLength, publicKeyLength, signatureLength } = getSignatureSchemeLengths(scheme);
-    if (publicKey.length !== publicKeyLength || signature.length !== signatureLength || bumpLength !== 1) {
+    if (bumpLength !== 1) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, { scheme });
+    }
+    if (publicKey.length !== publicKeyLength || signature.length !== signatureLength) {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH, {
             actualLength: 1 + bumpLength + publicKey.length + signature.length,
             expectedLength: getTypedSignatureLength(scheme),
             scheme,
+        });
+    }
+    if (!Number.isInteger(bump) || bump < 0 || bump > 255) {
+        throw new SolanaError(SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE, {
+            bump,
         });
     }
     const bytes = new Uint8Array(1 + bumpLength + publicKeyLength + signatureLength);
@@ -199,6 +213,10 @@ const SYSTEM_PROGRAM_ADDRESS = '11111111111111111111111111111111' as Address<'11
  *
  * @param input - The signature scheme and public key of the signer.
  * @return A tuple of the signer's address and its canonical bump.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED} if the scheme is
+ * not supported for typed signer addresses.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH} if the public
+ * key has the wrong length for the scheme.
  *
  * @example
  * ```ts
@@ -214,7 +232,17 @@ export async function getTypedSignerAddress({
     publicKey: ReadonlyUint8Array;
     scheme: Exclude<SignatureScheme, typeof ED25519_SIGNATURE_SCHEME>;
 }>): Promise<ProgramDerivedAddress> {
-    getSignatureSchemeLengths(scheme);
+    const { bumpLength, publicKeyLength } = getSignatureSchemeLengths(scheme);
+    if (bumpLength !== 1) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED, { scheme });
+    }
+    if (publicKey.length !== publicKeyLength) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNER_PUBLIC_KEY_LENGTH, {
+            actualLength: publicKey.length,
+            expectedLength: publicKeyLength,
+            scheme,
+        });
+    }
     const publicKeyHash = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(publicKey)));
     return await getProgramDerivedAddress({
         programAddress: SYSTEM_PROGRAM_ADDRESS,
