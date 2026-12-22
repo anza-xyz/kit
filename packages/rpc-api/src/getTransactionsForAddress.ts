@@ -282,7 +282,7 @@ type GetTransactionsForAddressFullJsonParsed<TMaxSupportedTransactionVersion ext
               GetTransactionsForAddressVersion &
               Readonly<{
                   meta: GetTransactionsForAddressFullMetaParsedVersioned;
-                  transaction: TransactionAddressTableLookups & TransactionJsonParsed;
+                  transaction: TransactionAddressTableLookups & TransactionJsonParsed<TMaxSupportedTransactionVersion>;
               }>;
 
 /**
@@ -302,7 +302,7 @@ type GetTransactionsForAddressFullJson<TMaxSupportedTransactionVersion extends T
               GetTransactionsForAddressVersion &
               Readonly<{
                   meta: GetTransactionsForAddressFullMetaNotParsedVersioned;
-                  transaction: TransactionAddressTableLookups & TransactionJson;
+                  transaction: TransactionAddressTableLookups & TransactionJson<TMaxSupportedTransactionVersion>;
               }>;
 
 /**
@@ -326,6 +326,11 @@ type GetTransactionsForAddressFullEncoded<
               meta: GetTransactionsForAddressFullMetaNotParsedVersioned;
               transaction: TTransaction;
           }>;
+
+type VersionedJsonConfig<TVersion extends GetTransactionsForAddressMaxSupportedTransactionVersion> =
+    GetTransactionsForAddressCommonConfig &
+        GetTransactionsForAddressFullOnlyConfig &
+        Readonly<{ maxSupportedTransactionVersion: TVersion; transactionDetails: 'full' }>;
 
 /**
  * The `getTransactionsForAddress` method, which returns the transactions that load a given address.
@@ -351,13 +356,16 @@ export type GetTransactionsForAddressApi = {
      */
     getTransactionsForAddress(
         address: Address,
-        config: GetTransactionsForAddressCommonConfig &
-            GetTransactionsForAddressFullOnlyConfig &
-            Readonly<{
-                encoding: 'jsonParsed';
-                maxSupportedTransactionVersion: GetTransactionsForAddressMaxSupportedTransactionVersion;
-                transactionDetails: 'full';
-            }>,
+        config: Readonly<{ encoding: 'jsonParsed' }> & VersionedJsonConfig<0 | 1>,
+    ): GetTransactionsForAddressApiResponse<GetTransactionsForAddressFullJsonParsed<0 | 1>>;
+    /**
+     * A v2-capable request can also return structured signatures.
+     * {@label full-parsed--v2-capable}
+     */
+    getTransactionsForAddress(
+        address: Address,
+        config: Readonly<{ encoding: 'jsonParsed' }> &
+            VersionedJsonConfig<GetTransactionsForAddressMaxSupportedTransactionVersion>,
     ): GetTransactionsForAddressApiResponse<
         GetTransactionsForAddressFullJsonParsed<GetTransactionsForAddressMaxSupportedTransactionVersion>
     >;
@@ -484,13 +492,16 @@ export type GetTransactionsForAddressApi = {
      */
     getTransactionsForAddress(
         address: Address,
-        config: GetTransactionsForAddressCommonConfig &
-            GetTransactionsForAddressFullOnlyConfig &
-            Readonly<{
-                encoding?: 'json';
-                maxSupportedTransactionVersion: GetTransactionsForAddressMaxSupportedTransactionVersion;
-                transactionDetails: 'full';
-            }>,
+        config: Readonly<{ encoding?: 'json' }> & VersionedJsonConfig<0 | 1>,
+    ): GetTransactionsForAddressApiResponse<GetTransactionsForAddressFullJson<0 | 1>>;
+    /**
+     * A v2-capable request can also return structured signatures.
+     * {@label full-json--v2-capable}
+     */
+    getTransactionsForAddress(
+        address: Address,
+        config: Readonly<{ encoding?: 'json' }> &
+            VersionedJsonConfig<GetTransactionsForAddressMaxSupportedTransactionVersion>,
     ): GetTransactionsForAddressApiResponse<
         GetTransactionsForAddressFullJson<GetTransactionsForAddressMaxSupportedTransactionVersion>
     >;

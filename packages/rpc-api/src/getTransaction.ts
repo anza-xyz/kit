@@ -67,17 +67,17 @@ type GetTransactionApiResponseBase = Readonly<{
     /** The slot during which this transaction was processed */
     slot: Slot;
     /**
+     * Lowercase hex RPC lookup key for this transaction: the first signature before v2 (128
+     * characters) or the v2 message hash (64 characters). Omitted by older RPC servers.
+     */
+    transactionId?: TransactionId;
+    /**
      * The 0 based index of the transaction within its block.
      *
      * This field was added in Agave 4.0
      * (see https://github.com/anza-xyz/agave/pull/9683) and is omitted by
      * older versions of the RPC server.
      */
-    /**
-     * Lowercase hex RPC lookup key for this transaction: the first signature before v2 (128
-     * characters) or the v2 message hash (64 characters). Omitted by older RPC servers.
-     */
-    transactionId?: TransactionId;
     transactionIndex?: number;
 }>;
 
