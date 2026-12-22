@@ -21,14 +21,8 @@ describe('v2 transaction ID confirmation', () => {
     ])('forwards the hex ID and cancels both RPC paths on $mode', async ({ trigger, expected }) => {
         expect.assertions(5);
         const controller = new AbortController();
-        let signalStarted!: () => void;
-        const started = new Promise<void>(resolve => {
-            signalStarted = resolve;
-        });
-        let rejectTimeout!: (reason: Error) => void;
-        const timeout = new Promise<never>((_, reject) => {
-            rejectTimeout = reject;
-        });
+        const { promise: started, resolve: signalStarted } = Promise.withResolvers<void>();
+        const { promise: timeout, reject: rejectTimeout } = Promise.withResolvers<never>();
         const subscribe = jest.fn().mockResolvedValue({
             [Symbol.asyncIterator]: jest.fn().mockReturnValue({
                 next: () =>

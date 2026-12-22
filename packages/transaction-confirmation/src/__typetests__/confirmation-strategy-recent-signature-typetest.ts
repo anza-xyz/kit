@@ -69,28 +69,44 @@ const rpcSubscriptionsTestnet = null as unknown as RpcSubscriptionsTestnet<Signa
         rpcSubscriptions,
     });
 
-    // It accepts a hex TransactionId in createRecentSignatureConfirmationPromiseFactory.
-    void getRecentSignatureConfirmationPromise({
-        abortSignal,
-        commitment: 'confirmed',
-        signature: transactionId,
-    });
+    {
+        // It accepts a hex TransactionId in createRecentSignatureConfirmationPromiseFactory.
+        void getRecentSignatureConfirmationPromise({
+            abortSignal,
+            commitment: 'confirmed',
+            signature: transactionId,
+        });
+    }
 
-    // It accepts a hex TransactionId in raceStrategies.
-    void raceStrategies(
-        transactionId,
-        {
+    {
+        // It rejects a plain string in createRecentSignatureConfirmationPromiseFactory.
+        void getRecentSignatureConfirmationPromise({
+            abortSignal,
+            commitment: 'confirmed',
+            // @ts-expect-error Transaction IDs and signatures are branded strings.
+            signature: 'abc',
+        });
+    }
+
+    {
+        // It accepts a hex TransactionId in raceStrategies.
+        void raceStrategies(
+            transactionId,
+            {
+                commitment: 'confirmed',
+                getRecentSignatureConfirmationPromise,
+            },
+            () => [],
+        );
+    }
+
+    {
+        // It accepts a hex TransactionId in waitForRecentTransactionConfirmationUntilTimeout.
+        void waitForRecentTransactionConfirmationUntilTimeout({
             commitment: 'confirmed',
             getRecentSignatureConfirmationPromise,
-        },
-        () => [],
-    );
-
-    // It accepts a hex TransactionId in waitForRecentTransactionConfirmationUntilTimeout.
-    void waitForRecentTransactionConfirmationUntilTimeout({
-        commitment: 'confirmed',
-        getRecentSignatureConfirmationPromise,
-        getTimeoutPromise,
-        signature: transactionId,
-    });
+            getTimeoutPromise,
+            signature: transactionId,
+        });
+    }
 }
