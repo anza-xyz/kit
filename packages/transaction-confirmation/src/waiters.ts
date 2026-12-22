@@ -2,6 +2,7 @@ import { Signature } from '@solana/keys';
 import {
     getSignatureFromTransaction,
     Transaction,
+    TransactionId,
     TransactionWithBlockhashLifetime,
     TransactionWithDurableNonceLifetime,
 } from '@solana/transactions';
@@ -28,10 +29,10 @@ interface WaitForRecentTransactionWithBlockhashLifetimeConfirmationConfig extend
 interface WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig extends BaseTransactionConfirmationStrategyConfig {
     getTimeoutPromise: typeof getTimeoutPromise;
     /**
-     * A 64 byte Ed25519 signature, encoded as a base-58 string, that uniquely identifies a
-     * transaction by virtue of being the first or only signature in its list of signatures.
+     * The first base58-encoded Ed25519 signature for legacy, v0 and v1 transactions, or the
+     * hexadecimal transaction ID for v2 transactions.
      */
-    signature: Signature;
+    signature: Signature | TransactionId;
 }
 
 /**

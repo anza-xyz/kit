@@ -5,6 +5,7 @@ import { safeRace } from '@solana/promises';
 import type { GetSignatureStatusesApi, Rpc } from '@solana/rpc';
 import type { RpcSubscriptions, SignatureNotificationsApi } from '@solana/rpc-subscriptions';
 import { type Commitment, commitmentComparator } from '@solana/rpc-types';
+import type { TransactionId } from '@solana/transactions';
 
 type GetRecentSignatureConfirmationPromiseFn = (config: {
     abortSignal: AbortSignal;
@@ -14,10 +15,10 @@ type GetRecentSignatureConfirmationPromiseFn = (config: {
      */
     commitment: Commitment;
     /**
-     * A 64 byte Ed25519 signature, encoded as a base-58 string, that uniquely identifies a
-     * transaction by virtue of being the first or only signature in its list of signatures.
+     * The first base58-encoded Ed25519 signature for legacy, v0 and v1 transactions, or the
+     * hexadecimal transaction ID for v2 transactions.
      */
-    signature: Signature;
+    signature: Signature | TransactionId;
 }) => Promise<void>;
 
 type CreateRecentSignatureConfirmationPromiseFactoryConfig<TCluster> = {

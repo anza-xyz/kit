@@ -75,6 +75,8 @@ try {
 
 The status of recently-landed transactions is available in the network's status cache. A recent signature confirmation promise resolves when a transaction achieves the target confirmation commitment, and throws when the transaction fails with an error.
 
+The `signature` argument accepts the first base58-encoded Ed25519 signature for legacy, v0, and v1 transactions. For v2 transactions, pass the hexadecimal `TransactionId` instead. `sendTransaction` returns it, and `getSignatureFromTransaction` derives it from a v2 transaction. V2 transaction IDs are experimental and may change.
+
 ```ts
 import { createRecentSignatureConfirmationPromiseFactory } from '@solana/transaction-confirmation';
 
