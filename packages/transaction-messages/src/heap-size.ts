@@ -1,3 +1,4 @@
+import { SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, SolanaError } from '@solana/errors';
 import type { Instruction } from '@solana/instructions';
 
 import {
@@ -32,11 +33,17 @@ import { areV1ConfigsEqual, isV1ConfigEmpty } from './v1-transaction-config';
  * ```
  */
 export function getTransactionMessageHeapSize(transactionMessage: TransactionMessage): number | undefined {
-    switch (transactionMessage.version) {
+    const { version } = transactionMessage;
+    switch (version) {
+        case 'legacy':
+        case 0:
+            return getTransactionMessageHeapSizeUsingInstruction(transactionMessage);
         case 1:
             return transactionMessage.config?.heapSize;
         default:
-            return getTransactionMessageHeapSizeUsingInstruction(transactionMessage);
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
     }
 }
 
@@ -74,11 +81,17 @@ export function setTransactionMessageHeapSize<TTransactionMessage extends Transa
     if (heapSize !== undefined) {
         assertIsValidHeapSize(heapSize);
     }
-    switch (transactionMessage.version) {
+    const { version } = transactionMessage;
+    switch (version) {
+        case 'legacy':
+        case 0:
+            return setTransactionMessageHeapSizeUsingInstruction(heapSize, transactionMessage);
         case 1:
             return setTransactionMessageHeapSizeUsingConfig(heapSize, transactionMessage) as TTransactionMessage;
         default:
-            return setTransactionMessageHeapSizeUsingInstruction(heapSize, transactionMessage);
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
     }
 }
 

@@ -1,7 +1,7 @@
 import { Decoder, Encoder } from '@solana/codecs-core';
 import { SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, SolanaError } from '@solana/errors';
 
-import { TransactionVersion } from '../../transaction-message';
+import { MAX_SUPPORTED_TRANSACTION_VERSION, TransactionVersion } from '../../transaction-message';
 import {
     getTransactionVersionCodec,
     getTransactionVersionDecoder,
@@ -85,3 +85,15 @@ describe.each([getTransactionVersionCodec, getTransactionVersionDecoder])(
         });
     },
 );
+
+describe('the unsupported version error message', () => {
+    it('states the current max supported version', () => {
+        // The message in `@solana/errors` hard-codes this number, so it must be updated whenever a version is added.
+        const { message } = new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+            unsupportedVersion: MAX_SUPPORTED_TRANSACTION_VERSION + 1,
+        });
+        expect(message).toMatch(
+            new RegExp(`The current max supported version is ${MAX_SUPPORTED_TRANSACTION_VERSION}\\.`),
+        );
+    });
+});

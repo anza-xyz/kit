@@ -58,17 +58,17 @@ export function decompileTransactionMessage(
     compiledTransactionMessage: CompiledTransactionMessage & CompiledTransactionMessageWithLifetime,
     config?: DecompileTransactionMessageConfig,
 ): TransactionMessage & TransactionMessageWithFeePayer & TransactionMessageWithLifetime {
-    const version = compiledTransactionMessage.version;
-
-    if (version === 'legacy') {
-        return decompileLegacyTransactionMessage(compiledTransactionMessage, config);
-    } else if (version === 0) {
-        return decompileV0TransactionMessage(compiledTransactionMessage, config);
-    } else if (version === 1) {
-        return decompileV1TransactionMessage(compiledTransactionMessage, config);
-    } else {
-        throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-            unsupportedVersion: version,
-        });
+    const { version } = compiledTransactionMessage;
+    switch (version) {
+        case 'legacy':
+            return decompileLegacyTransactionMessage(compiledTransactionMessage, config);
+        case 0:
+            return decompileV0TransactionMessage(compiledTransactionMessage, config);
+        case 1:
+            return decompileV1TransactionMessage(compiledTransactionMessage, config);
+        default:
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
     }
 }

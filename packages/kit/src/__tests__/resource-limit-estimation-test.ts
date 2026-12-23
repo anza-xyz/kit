@@ -4,6 +4,7 @@ import {
     SOLANA_ERROR__TRANSACTION__FAILED_TO_ESTIMATE_COMPUTE_LIMIT,
     SOLANA_ERROR__TRANSACTION__FAILED_TO_ESTIMATE_LOADED_ACCOUNTS_DATA_SIZE_LIMIT,
     SOLANA_ERROR__TRANSACTION__FAILED_WHEN_SIMULATING_TO_ESTIMATE_RESOURCE_LIMITS,
+    SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SolanaError,
 } from '@solana/errors';
 import { pipe } from '@solana/functional';
@@ -270,6 +271,19 @@ describe('estimateResourceLimitsFactory', () => {
         await expect(estimateResourceLimitsFactory({ rpc })(MOCK_V0_MESSAGE)).rejects.toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__FAILED_TO_ESTIMATE_COMPUTE_LIMIT, { cause }),
         );
+    });
+
+    it('throws for a transaction message with an unsupported version', async () => {
+        expect.assertions(2);
+        const message = {
+            ...MOCK_V1_MESSAGE,
+            lifetimeConstraint: MOCK_BLOCKHASH_LIFETIME_CONSTRAINT,
+            version: 2,
+        } as unknown as TransactionMessage & TransactionMessageWithFeePayer;
+        await expect(estimateResourceLimitsFactory({ rpc })(message)).rejects.toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, { unsupportedVersion: 2 }),
+        );
+        expect(simulateTransaction).not.toHaveBeenCalled();
     });
 });
 
