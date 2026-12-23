@@ -126,7 +126,7 @@ export function unwrapOptionRecursively<T>(input: T): UnwrappedOption<T>;
 export function unwrapOptionRecursively<T, U>(input: T, fallback: () => U): UnwrappedOption<T, U>;
 export function unwrapOptionRecursively<T, U = null>(input: T, fallback?: () => U): UnwrappedOption<T, U> {
     // Types to bypass.
-    if (!input || ArrayBuffer.isView(input)) {
+    if (!input || ArrayBuffer.isView(input) || input instanceof Date) {
         return input as UnwrappedOption<T, U>;
     }
 
