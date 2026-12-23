@@ -127,10 +127,10 @@ export function getBitArrayDecoder<TSize extends number>(
         read(bytes, offset) {
             assertByteArrayHasEnoughBytesForCodec('bitArray', size, bytes, offset);
             const booleans: boolean[] = [];
-            let slice = bytes.slice(offset, offset + size);
-            slice = backward ? slice.reverse() : slice;
+            const slice = bytes.subarray(offset, offset + size);
 
-            slice.forEach(byte => {
+            for (let index = 0; index < slice.length; index++) {
+                let byte = slice[backward ? slice.length - 1 - index : index];
                 for (let i = 0; i < 8; i += 1) {
                     if (backward) {
                         booleans.push(Boolean(byte & 1));
@@ -140,7 +140,7 @@ export function getBitArrayDecoder<TSize extends number>(
                         byte <<= 1;
                     }
                 }
-            });
+            }
 
             return [booleans, offset + size];
         },

@@ -105,7 +105,8 @@ export function reverseDecoder<TTo, TSize extends number>(
     return createDecoder({
         ...decoder,
         read: (bytes, offset) => {
-            const reversedBytes = bytes.slice();
+            // Buffer.slice() shares memory with the input.
+            const reversedBytes = new Uint8Array(bytes);
             copySourceToTargetInReverse(
                 bytes /* source */,
                 reversedBytes /* target_WILL_MUTATE */,
