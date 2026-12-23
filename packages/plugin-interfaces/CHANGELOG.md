@@ -1,5 +1,20 @@
 # @solana/plugin-interfaces
 
+## 8.8.0
+
+### Patch Changes
+
+- Updated dependencies [[`b827601`](https://github.com/anza-xyz/kit/commit/b827601e681b9dec316ec03c5b18eb5180bcfc4d), [`68a7650`](https://github.com/anza-xyz/kit/commit/68a76502621c7a18106eef1395e23440fef681d2), [`f905808`](https://github.com/anza-xyz/kit/commit/f905808ae3f546c877caf2b45e64d915356cba04)]:
+  - @solana/transactions@8.8.0
+  - @solana/rpc-types@8.8.0
+  - @solana/accounts@8.8.0
+  - @solana/addresses@8.8.0
+  - @solana/instruction-plans@8.8.0
+  - @solana/keys@8.8.0
+  - @solana/rpc-spec@8.8.0
+  - @solana/rpc-subscriptions-spec@8.8.0
+  - @solana/signers@8.8.0
+
 ## 8.7.0
 
 ### Patch Changes

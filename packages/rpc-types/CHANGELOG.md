@@ -1,5 +1,35 @@
 # @solana/rpc-types
 
+## 8.8.0
+
+### Minor Changes
+
+- [#2259](https://github.com/anza-xyz/kit/pull/2259) [`f905808`](https://github.com/anza-xyz/kit/commit/f905808ae3f546c877caf2b45e64d915356cba04) Thanks [@mcintyre94](https://github.com/mcintyre94)! - The `memcmp` filter used by `getProgramAccounts` and `programNotifications` now accepts `bytes` as an array of byte values, as defined by the Solana RPC spec. This saves encoding the comparison bytes as base58 or base64 first. `encoding` is not accepted with this form.
+  
+  ```ts
+  const accounts = await rpc
+      .getProgramAccounts(programAddress, {
+          filters: [{ memcmp: { bytes: Array.from(discriminator), offset: 0n } }],
+      })
+      .send();
+  ```
+
+### Patch Changes
+
+- [#2258](https://github.com/anza-xyz/kit/pull/2258) [`68a7650`](https://github.com/anza-xyz/kit/commit/68a76502621c7a18106eef1395e23440fef681d2) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Fix RPC request and response types that disagreed with what the server accepts and returns:
+  
+  - The `commitment` option of `getBlock` and `blockNotifications` was typed as `Omit<Commitment, 'processed'>`, which accepted any string. It now only accepts `'confirmed'` or `'finalized'`.
+  - `getTransaction` no longer accepts `commitment: 'processed'` or `maxSupportedTransactionVersion: 'legacy'`. The server rejects both with an invalid params error.
+  - In versioned `jsonParsed` transactions returned by `getBlock` and `blockNotifications`, the `source` of each account key can now be `'lookupTable'` as well as `'transaction'`.
+- Updated dependencies [[`b827601`](https://github.com/anza-xyz/kit/commit/b827601e681b9dec316ec03c5b18eb5180bcfc4d), [`eebc608`](https://github.com/anza-xyz/kit/commit/eebc60887f8531c53d9e4016eeb99661e5939e61)]:
+  - @solana/errors@8.8.0
+  - @solana/codecs-core@8.8.0
+  - @solana/addresses@8.8.0
+  - @solana/codecs-numbers@8.8.0
+  - @solana/codecs-strings@8.8.0
+  - @solana/fixed-points@8.8.0
+  - @solana/nominal-types@8.8.0
+
 ## 8.7.0
 
 ### Minor Changes

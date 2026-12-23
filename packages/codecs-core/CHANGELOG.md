@@ -1,5 +1,13 @@
 # @solana/codecs-core
 
+## 8.8.0
+
+### Patch Changes
+
+- [#2305](https://github.com/anza-xyz/kit/pull/2305) [`eebc608`](https://github.com/anza-xyz/kit/commit/eebc60887f8531c53d9e4016eeb99661e5939e61) Thanks [@ahmetenesdur](https://github.com/ahmetenesdur)! - `fixEncoderSize` now zeroes the unwritten rest of the field when `write` encodes a value shorter than the fixed size, so writing into existing bytes produces the same bytes as `encode`.
+- Updated dependencies [[`b827601`](https://github.com/anza-xyz/kit/commit/b827601e681b9dec316ec03c5b18eb5180bcfc4d)]:
+  - @solana/errors@8.8.0
+
 ## 8.7.0
 
 ### Patch Changes
