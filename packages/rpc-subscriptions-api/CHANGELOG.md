@@ -1,5 +1,23 @@
 # @solana/rpc-subscriptions-api
 
+## 8.8.0
+
+### Patch Changes
+
+- [#2258](https://github.com/anza-xyz/kit/pull/2258) [`68a7650`](https://github.com/anza-xyz/kit/commit/68a76502621c7a18106eef1395e23440fef681d2) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Fix RPC request and response types that disagreed with what the server accepts and returns:
+  
+  - The `commitment` option of `getBlock` and `blockNotifications` was typed as `Omit<Commitment, 'processed'>`, which accepted any string. It now only accepts `'confirmed'` or `'finalized'`.
+  - `getTransaction` no longer accepts `commitment: 'processed'` or `maxSupportedTransactionVersion: 'legacy'`. The server rejects both with an invalid params error.
+  - In versioned `jsonParsed` transactions returned by `getBlock` and `blockNotifications`, the `source` of each account key can now be `'lookupTable'` as well as `'transaction'`.
+- Updated dependencies [[`b827601`](https://github.com/anza-xyz/kit/commit/b827601e681b9dec316ec03c5b18eb5180bcfc4d), [`68a7650`](https://github.com/anza-xyz/kit/commit/68a76502621c7a18106eef1395e23440fef681d2), [`f905808`](https://github.com/anza-xyz/kit/commit/f905808ae3f546c877caf2b45e64d915356cba04)]:
+  - @solana/transaction-messages@8.8.0
+  - @solana/transactions@8.8.0
+  - @solana/rpc-types@8.8.0
+  - @solana/addresses@8.8.0
+  - @solana/keys@8.8.0
+  - @solana/rpc-subscriptions-spec@8.8.0
+  - @solana/rpc-transformers@8.8.0
+
 ## 8.7.0
 
 ### Minor Changes

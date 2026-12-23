@@ -1,5 +1,17 @@
 # @solana/codecs
 
+## 8.8.0
+
+### Patch Changes
+
+- Updated dependencies [[`eebc608`](https://github.com/anza-xyz/kit/commit/eebc60887f8531c53d9e4016eeb99661e5939e61)]:
+  - @solana/codecs-core@8.8.0
+  - @solana/codecs-data-structures@8.8.0
+  - @solana/codecs-numbers@8.8.0
+  - @solana/codecs-strings@8.8.0
+  - @solana/fixed-points@8.8.0
+  - @solana/options@8.8.0
+
 ## 8.7.0
 
 ### Patch Changes

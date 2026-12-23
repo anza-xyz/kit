@@ -1,5 +1,39 @@
 # @solana/kit
 
+## 8.8.0
+
+### Patch Changes
+
+- [#2310](https://github.com/anza-xyz/kit/pull/2310) [`b827601`](https://github.com/anza-xyz/kit/commit/b827601e681b9dec316ec03c5b18eb5180bcfc4d) Thanks [@lorisleiva](https://github.com/lorisleiva)! - Throw `SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED` instead of falling back to legacy behaviour when a function receives a transaction or transaction message with an unsupported version. Previously, the compute unit limit, heap size and loaded accounts data size helpers treated any version other than 1 as a legacy or v0 message and added Compute Budget instructions to it, `getTransactionSizeLimit` and `getTransactionMessageSizeLimit` returned the legacy size limit, and the transaction encoder used the legacy envelope. This can only happen with JavaScript callers or values cast to a transaction message type, since TypeScript already rejects unsupported versions.
+- Updated dependencies [[`b827601`](https://github.com/anza-xyz/kit/commit/b827601e681b9dec316ec03c5b18eb5180bcfc4d), [`68a7650`](https://github.com/anza-xyz/kit/commit/68a76502621c7a18106eef1395e23440fef681d2), [`f905808`](https://github.com/anza-xyz/kit/commit/f905808ae3f546c877caf2b45e64d915356cba04)]:
+  - @solana/errors@8.8.0
+  - @solana/transaction-messages@8.8.0
+  - @solana/transactions@8.8.0
+  - @solana/rpc-api@8.8.0
+  - @solana/rpc-types@8.8.0
+  - @solana/accounts@8.8.0
+  - @solana/addresses@8.8.0
+  - @solana/instruction-plans@8.8.0
+  - @solana/instructions@8.8.0
+  - @solana/keys@8.8.0
+  - @solana/offchain-messages@8.8.0
+  - @solana/program-client-core@8.8.0
+  - @solana/programs@8.8.0
+  - @solana/rpc@8.8.0
+  - @solana/rpc-spec-types@8.8.0
+  - @solana/rpc-subscriptions@8.8.0
+  - @solana/signers@8.8.0
+  - @solana/subscribable@8.8.0
+  - @solana/sysvars@8.8.0
+  - @solana/transaction-confirmation@8.8.0
+  - @solana/transaction-introspection@8.8.0
+  - @solana/plugin-interfaces@8.8.0
+  - @solana/codecs@8.8.0
+  - @solana/rpc-parsed-types@8.8.0
+  - @solana/functional@8.8.0
+  - @solana/plugin-core@8.8.0
+  - @solana/promises@8.8.0
+
 ## 8.7.0
 
 ### Patch Changes

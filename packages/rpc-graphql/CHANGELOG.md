@@ -1,5 +1,18 @@
 # @solana/rpc-graphql
 
+## 8.8.0
+
+### Patch Changes
+
+- [#2258](https://github.com/anza-xyz/kit/pull/2258) [`68a7650`](https://github.com/anza-xyz/kit/commit/68a76502621c7a18106eef1395e23440fef681d2) Thanks [@mcintyre94](https://github.com/mcintyre94)! - Fix RPC request and response types that disagreed with what the server accepts and returns:
+  
+  - The `commitment` option of `getBlock` and `blockNotifications` was typed as `Omit<Commitment, 'processed'>`, which accepted any string. It now only accepts `'confirmed'` or `'finalized'`.
+  - `getTransaction` no longer accepts `commitment: 'processed'` or `maxSupportedTransactionVersion: 'legacy'`. The server rejects both with an invalid params error.
+  - In versioned `jsonParsed` transactions returned by `getBlock` and `blockNotifications`, the `source` of each account key can now be `'lookupTable'` as well as `'transaction'`.
+- Updated dependencies []:
+  - @solana/codecs-strings@8.8.0
+  - @solana/fast-stable-stringify@8.8.0
+
 ## 8.7.0
 
 ### Minor Changes

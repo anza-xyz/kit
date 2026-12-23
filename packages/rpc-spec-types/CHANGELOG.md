@@ -1,5 +1,12 @@
 # @solana/rpc-spec-types
 
+## 8.8.0
+
+### Patch Changes
+
+- Updated dependencies [[`b827601`](https://github.com/anza-xyz/kit/commit/b827601e681b9dec316ec03c5b18eb5180bcfc4d)]:
+  - @solana/errors@8.8.0
+
 ## 8.7.0
 
 ### Minor Changes

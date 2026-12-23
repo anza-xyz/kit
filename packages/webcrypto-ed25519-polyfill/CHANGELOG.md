@@ -1,5 +1,9 @@
 # @solana/webcrypto-ed25519-polyfill
 
+## 8.8.0
+
+No changes in this release.
+
 ## 8.7.0
 
 ### Patch Changes
