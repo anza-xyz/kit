@@ -340,6 +340,7 @@ import {
     SOLANA_ERROR__TRANSACTION_ERROR__WOULD_EXCEED_MAX_VOTE_COST_LIMIT,
     SOLANA_ERROR__TRANSACTION_INTROSPECTION__CANNOT_DECODE_JSON_PARSED_TRANSACTION,
     SOLANA_ERROR__TRANSACTION_INTROSPECTION__UNRECOGNIZED_GET_TRANSACTION_RESPONSE,
+    SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED,
     SOLANA_ERROR__WALLET__ACCOUNT_NOT_AVAILABLE,
     SOLANA_ERROR__WALLET__FEATURE_VERSION_UNSUPPORTED,
     SOLANA_ERROR__WALLET__INVALID_MESSAGE_SIGNATURE,
@@ -959,6 +960,8 @@ export const SolanaErrorMessages: Readonly<{
         '`$hookName` was called outside of a `ClientProvider`. Mount a `<ClientProvider client={client}>` in the ancestor tree.',
     [SOLANA_ERROR__REACT__SUBSCRIPTION_CLOSED_WITHOUT_ERROR]:
         'The subscription closed in an error state but did not report an error.',
+    [SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED]:
+        'Transaction $signature was submitted but confirmation is unknown. Check its status before resending. Confirmation error: $causeMessage',
     [SOLANA_ERROR__WALLET__NOT_CONNECTED]: 'Cannot $operation: no wallet connected',
     [SOLANA_ERROR__WALLET__NO_SIGNER_CONNECTED]: 'No signing wallet connected (status: $status)',
     [SOLANA_ERROR__WALLET__SIGNER_NOT_AVAILABLE]: 'Connected wallet does not support signing',

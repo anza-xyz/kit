@@ -169,6 +169,10 @@ try {
 }
 ```
 
+Both send-and-confirm factories can throw `SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED` when the RPC returns a signature and confirmation becomes unavailable. The single-transaction client preserves this error. Use `error.context.signature` to check the transaction with `getSignatureStatuses`. The original confirmation failure is available as `error.cause`.
+
+A missing status does not establish that the transaction failed. A submission request can also fail after a proxy forwarded it. Check the original transaction's status and lifetime before signing a replacement.
+
 ### `sendAndConfirmDurableNonceTransactionFactory({rpc, rpcSubscriptions})`
 
 Returns a function that you can call to send a nonce-based transaction to the network and to wait until it has been confirmed.

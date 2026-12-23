@@ -244,6 +244,7 @@ import {
     SOLANA_ERROR__TRANSACTION_ERROR__INSUFFICIENT_FUNDS_FOR_RENT,
     SOLANA_ERROR__TRANSACTION_ERROR__PROGRAM_EXECUTION_TEMPORARILY_RESTRICTED,
     SOLANA_ERROR__TRANSACTION_ERROR__UNKNOWN,
+    SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED,
     SOLANA_ERROR__WALLET__ACCOUNT_NOT_AVAILABLE,
     SOLANA_ERROR__WALLET__FEATURE_VERSION_UNSUPPORTED,
     SOLANA_ERROR__WALLET__INVALID_MESSAGE_SIGNATURE,
@@ -956,6 +957,13 @@ export type SolanaErrorContext = ReadonlyContextValue<
             [SOLANA_ERROR__TRANSACTION_ERROR__UNKNOWN]: {
                 errorName: string;
                 transactionErrorContext?: unknown;
+            };
+            [SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED]: {
+                causeMessage: string;
+                logs?: readonly string[];
+                preflightData?: Omit<RpcSimulateTransactionResult, 'err'>;
+                signature: string;
+                transactionPlanResult?: unknown;
             };
             [SOLANA_ERROR__TRANSACTION__ADDRESSES_CANNOT_SIGN_TRANSACTION]: {
                 expectedAddresses: readonly string[];

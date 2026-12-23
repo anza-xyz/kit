@@ -1,3 +1,13 @@
+import {
+    isSolanaError,
+    SOLANA_ERROR__BLOCK_HEIGHT_EXCEEDED,
+    SOLANA_ERROR__INSTRUCTION_ERROR__UNKNOWN,
+    SOLANA_ERROR__INVALID_NONCE,
+    SOLANA_ERROR__NONCE_ACCOUNT_NOT_FOUND,
+    SOLANA_ERROR__TRANSACTION_ERROR__UNKNOWN,
+    SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED,
+    SolanaError,
+} from '@solana/errors';
 import type { Signature } from '@solana/keys';
 import type { Rpc, SendTransactionApi } from '@solana/rpc';
 import { Commitment, commitmentComparator } from '@solana/rpc-types';
@@ -87,6 +97,31 @@ export async function sendTransaction_INTERNAL_ONLY_DO_NOT_EXPORT({
         .send({ abortSignal });
 }
 
+function rethrowConfirmationError(cause: unknown, signature: Signature, abortSignal?: AbortSignal): never {
+    if (!signature || (abortSignal?.aborted && cause === abortSignal.reason)) {
+        throw cause;
+    }
+    if (isSolanaError(cause)) {
+        const code = cause.context.__code;
+        // Preserve lifetime errors and the two 1000-code ranges reserved for on-chain failures.
+        if (
+            code === SOLANA_ERROR__BLOCK_HEIGHT_EXCEEDED ||
+            code === SOLANA_ERROR__INVALID_NONCE ||
+            code === SOLANA_ERROR__NONCE_ACCOUNT_NOT_FOUND ||
+            (code >= SOLANA_ERROR__INSTRUCTION_ERROR__UNKNOWN &&
+                code < SOLANA_ERROR__INSTRUCTION_ERROR__UNKNOWN + 1000) ||
+            (code >= SOLANA_ERROR__TRANSACTION_ERROR__UNKNOWN && code < SOLANA_ERROR__TRANSACTION_ERROR__UNKNOWN + 1000)
+        ) {
+            throw cause;
+        }
+    }
+    throw new SolanaError(SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED, {
+        cause,
+        causeMessage: cause instanceof Error ? cause.message : String(cause),
+        signature,
+    });
+}
+
 export async function sendAndConfirmDurableNonceTransaction_INTERNAL_ONLY_DO_NOT_EXPORT({
     abortSignal,
     commitment,
@@ -102,11 +137,15 @@ export async function sendAndConfirmDurableNonceTransaction_INTERNAL_ONLY_DO_NOT
         rpc,
         transaction,
     });
-    await confirmDurableNonceTransaction({
-        abortSignal,
-        commitment,
-        transaction,
-    });
+    try {
+        await confirmDurableNonceTransaction({
+            abortSignal,
+            commitment,
+            transaction,
+        });
+    } catch (cause) {
+        rethrowConfirmationError(cause, transactionSignature, abortSignal);
+    }
     return transactionSignature;
 }
 
@@ -125,10 +164,14 @@ export async function sendAndConfirmTransactionWithBlockhashLifetime_INTERNAL_ON
         rpc,
         transaction,
     });
-    await confirmRecentTransaction({
-        abortSignal,
-        commitment,
-        transaction,
-    });
+    try {
+        await confirmRecentTransaction({
+            abortSignal,
+            commitment,
+            transaction,
+        });
+    } catch (cause) {
+        rethrowConfirmationError(cause, transactionSignature, abortSignal);
+    }
     return transactionSignature;
 }
