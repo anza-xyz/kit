@@ -19,6 +19,8 @@ import type {
     TransactionMetaLoadedAddresses,
 } from './transaction-meta';
 
+type GetTransactionMaxSupportedTransactionVersion = Exclude<TransactionVersion, 'legacy'>;
+
 type GetTransactionCommonConfig<TMaxSupportedTransactionVersion> = Readonly<{
     /**
      * Fetch the transaction details as of the highest slot that has reached this level of
@@ -29,7 +31,7 @@ type GetTransactionCommonConfig<TMaxSupportedTransactionVersion> = Readonly<{
      * is `"confirmed"` unless configured otherwise. Unmitigated by an API layer on the client, the
      * default commitment applied by the server is `"finalized"`.
      */
-    commitment?: Commitment;
+    commitment?: Exclude<Commitment, 'processed'>;
     /**
      * Determines how the transaction should be encoded in the response.
      *
@@ -166,7 +168,7 @@ export type GetTransactionApi = {
      * {@label parsed--base64-instruction-data}
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
-    getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
         signature: Signature,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
@@ -190,7 +192,7 @@ export type GetTransactionApi = {
      * {@label parsed}
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
-    getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
         signature: Signature,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
@@ -211,7 +213,7 @@ export type GetTransactionApi = {
      * {@label base64}
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
-    getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
         signature: Signature,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
@@ -231,7 +233,7 @@ export type GetTransactionApi = {
      * {@label base58}
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
-    getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
         signature: Signature,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
@@ -244,7 +246,7 @@ export type GetTransactionApi = {
      * {@label json--base64-instruction-data}
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
-    getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
         signature: Signature,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
@@ -264,7 +266,7 @@ export type GetTransactionApi = {
      * {@label json}
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
-    getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
         signature: Signature,
         config?: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{

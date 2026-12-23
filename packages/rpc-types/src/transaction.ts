@@ -414,7 +414,7 @@ export type TransactionForFullJsonParsed<
               TransactionForFullTransactionJsonParsedBase<TEncoding> & {
                   message: Readonly<{
                       /** Parsed accounts */
-                      accountKeys: readonly TransactionParsedAccountLegacy[];
+                      accountKeys: readonly TransactionParsedAccountVersioned[];
                   }>;
               };
           version: TransactionVersion;
