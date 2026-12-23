@@ -34,23 +34,14 @@ export function resolveProgramAccounts(fieldName?: string) {
         info: GraphQLResolveInfo,
     ): Promise<AccountResult[] | null> => {
         const programAddress = fieldName ? parent[fieldName] : args.programAddress;
-        let filters: (GetProgramAccountsDatasizeFilter | GetProgramAccountsMemcmpFilter)[] | undefined = [];
-        if (args.memcmpFilters) {
-            filters.concat(
-                args.memcmpFilters.map(memcmpFilter => ({
-                    memcmp: memcmpFilter,
-                })),
-            );
-        }
-        if (args.dataSizeFilters) {
-            filters = filters.concat(args.dataSizeFilters);
-        }
-        if (filters.length === 0) {
-            filters = undefined;
-        }
 
         if (programAddress) {
-            const argsSet = buildProgramAccountsLoaderArgSetFromResolveInfo({ ...args, filters, programAddress }, info);
+            const { dataSizeFilters, memcmpFilters, ...loaderArgs } = args;
+            const filters = [...(memcmpFilters ?? []).map(memcmp => ({ memcmp })), ...(dataSizeFilters ?? [])];
+            const argsSet = buildProgramAccountsLoaderArgSetFromResolveInfo(
+                { ...loaderArgs, filters: filters.length ? filters : undefined, programAddress },
+                info,
+            );
             const loadedProgramAccountsLists = await context.loaders.programAccounts.loadMany(argsSet);
 
             const result: {
