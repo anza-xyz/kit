@@ -45,6 +45,7 @@ describe('sendAndConfirmTransaction', () => {
         );
     });
     it('reports the RPC signature when confirmation fails after submission', async () => {
+        expect.assertions(1);
         const cause = new Error('connection lost');
         sendTransaction.mockResolvedValue('rpc-signature');
         confirmRecentTransaction.mockRejectedValue(cause);
@@ -62,6 +63,7 @@ describe('sendAndConfirmTransaction', () => {
         });
     });
     it('preserves a submission error when the RPC did not acknowledge the transaction', async () => {
+        expect.assertions(2);
         const cause = new Error('connection lost');
         sendTransaction.mockRejectedValue(cause);
         await expect(
@@ -76,12 +78,13 @@ describe('sendAndConfirmTransaction', () => {
         expect(confirmRecentTransaction).not.toHaveBeenCalled();
     });
     it('preserves an explicit abort during confirmation', async () => {
+        expect.assertions(1);
         const controller = new AbortController();
         const reason = new Error('cancelled by user');
         sendTransaction.mockResolvedValue('rpc-signature');
-        confirmRecentTransaction.mockImplementation(async () => {
+        confirmRecentTransaction.mockImplementation(() => {
             controller.abort(reason);
-            throw reason;
+            return Promise.reject(reason);
         });
         await expect(
             sendAndConfirmTransactionWithBlockhashLifetime_INTERNAL_ONLY_DO_NOT_EXPORT({
@@ -94,6 +97,7 @@ describe('sendAndConfirmTransaction', () => {
         ).rejects.toBe(reason);
     });
     it('preserves an on-chain transaction failure', async () => {
+        expect.assertions(1);
         const cause = new SolanaError(SOLANA_ERROR__TRANSACTION_ERROR__INSUFFICIENT_FUNDS_FOR_FEE);
         sendTransaction.mockResolvedValue('rpc-signature');
         confirmRecentTransaction.mockRejectedValue(cause);
@@ -264,6 +268,7 @@ describe('sendAndConfirmDurableNonceTransaction', () => {
         );
     });
     it('reports the RPC signature when confirmation fails after submission', async () => {
+        expect.assertions(1);
         const cause = new Error('connection lost');
         sendTransaction.mockResolvedValue('rpc-signature');
         confirmDurableNonceTransaction.mockRejectedValue(cause);
@@ -281,6 +286,7 @@ describe('sendAndConfirmDurableNonceTransaction', () => {
         });
     });
     it('preserves a submission error when the RPC did not acknowledge the transaction', async () => {
+        expect.assertions(2);
         const cause = new Error('connection lost');
         sendTransaction.mockRejectedValue(cause);
         await expect(
@@ -295,6 +301,7 @@ describe('sendAndConfirmDurableNonceTransaction', () => {
         expect(confirmDurableNonceTransaction).not.toHaveBeenCalled();
     });
     it('preserves an on-chain transaction failure', async () => {
+        expect.assertions(1);
         const cause = new SolanaError(SOLANA_ERROR__TRANSACTION_ERROR__INSUFFICIENT_FUNDS_FOR_FEE);
         sendTransaction.mockResolvedValue('rpc-signature');
         confirmDurableNonceTransaction.mockRejectedValue(cause);
