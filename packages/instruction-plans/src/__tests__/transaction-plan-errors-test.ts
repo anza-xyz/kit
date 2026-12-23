@@ -9,6 +9,7 @@ import {
     SOLANA_ERROR__TRANSACTION__FAILED_WHEN_SIMULATING_TO_ESTIMATE_COMPUTE_LIMIT,
     SOLANA_ERROR__TRANSACTION__FAILED_WHEN_SIMULATING_TO_ESTIMATE_RESOURCE_LIMITS,
     SOLANA_ERROR__TRANSACTION_ERROR__INSUFFICIENT_FUNDS_FOR_FEE,
+    SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED,
     SolanaError,
 } from '@solana/errors';
 import { Signature } from '@solana/keys';
@@ -73,6 +74,23 @@ function createPreflightError(
 }
 
 describe('createFailedToSendTransactionError', () => {
+    it('preserves the confirmation error code, original cause and non-enumerable plan result', () => {
+        const cause = new Error('connection lost');
+        const confirmationError = new SolanaError(SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED, {
+            cause,
+            causeMessage: cause.message,
+            signature: 'rpc-signature',
+        });
+        const result = failedSingleTransactionPlanResult(createMessage('A'), confirmationError);
+        const error = createFailedToSendTransactionError(result);
+        expect(error.context.__code).toBe(SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED);
+        expect(error.cause).toBe(cause);
+        expect(error.context.transactionPlanResult).toBe(result);
+        expect(Object.keys(error.context)).not.toContain('transactionPlanResult');
+        expect(error.message).toContain('rpc-signature');
+        expect(error.message).toContain('connection lost');
+    });
+
     describe('given a failed result with a preflight error', () => {
         it('unwraps the preflight error and sets the cause to the inner error', () => {
             const innerError = new SolanaError(SOLANA_ERROR__TRANSACTION_ERROR__INSUFFICIENT_FUNDS_FOR_FEE);

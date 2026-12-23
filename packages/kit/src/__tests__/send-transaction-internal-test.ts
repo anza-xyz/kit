@@ -1,3 +1,8 @@
+import {
+    SOLANA_ERROR__TRANSACTION_ERROR__INSUFFICIENT_FUNDS_FOR_FEE,
+    SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED,
+    SolanaError,
+} from '@solana/errors';
 import { Signature } from '@solana/keys';
 import type { Rpc, SendTransactionApi } from '@solana/rpc';
 import type { Commitment } from '@solana/rpc-types';
@@ -38,6 +43,69 @@ describe('sendAndConfirmTransaction', () => {
         jest.mocked(getBase64EncodedWireTransaction).mockReturnValue(
             'MOCK_WIRE_TRANSACTION' as Base64EncodedWireTransaction,
         );
+    });
+    it('reports the RPC signature when confirmation fails after submission', async () => {
+        const cause = new Error('connection lost');
+        sendTransaction.mockResolvedValue('rpc-signature');
+        confirmRecentTransaction.mockRejectedValue(cause);
+        await expect(
+            sendAndConfirmTransactionWithBlockhashLifetime_INTERNAL_ONLY_DO_NOT_EXPORT({
+                abortSignal: new AbortController().signal,
+                commitment: 'confirmed',
+                confirmRecentTransaction,
+                rpc,
+                transaction: MOCK_TRANSACTION,
+            }),
+        ).rejects.toMatchObject({
+            cause,
+            context: { __code: SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED, signature: 'rpc-signature' },
+        });
+    });
+    it('preserves a submission error when the RPC did not acknowledge the transaction', async () => {
+        const cause = new Error('connection lost');
+        sendTransaction.mockRejectedValue(cause);
+        await expect(
+            sendAndConfirmTransactionWithBlockhashLifetime_INTERNAL_ONLY_DO_NOT_EXPORT({
+                abortSignal: new AbortController().signal,
+                commitment: 'confirmed',
+                confirmRecentTransaction,
+                rpc,
+                transaction: MOCK_TRANSACTION,
+            }),
+        ).rejects.toBe(cause);
+        expect(confirmRecentTransaction).not.toHaveBeenCalled();
+    });
+    it('preserves an explicit abort during confirmation', async () => {
+        const controller = new AbortController();
+        const reason = new Error('cancelled by user');
+        sendTransaction.mockResolvedValue('rpc-signature');
+        confirmRecentTransaction.mockImplementation(async () => {
+            controller.abort(reason);
+            throw reason;
+        });
+        await expect(
+            sendAndConfirmTransactionWithBlockhashLifetime_INTERNAL_ONLY_DO_NOT_EXPORT({
+                abortSignal: controller.signal,
+                commitment: 'confirmed',
+                confirmRecentTransaction,
+                rpc,
+                transaction: MOCK_TRANSACTION,
+            }),
+        ).rejects.toBe(reason);
+    });
+    it('preserves an on-chain transaction failure', async () => {
+        const cause = new SolanaError(SOLANA_ERROR__TRANSACTION_ERROR__INSUFFICIENT_FUNDS_FOR_FEE);
+        sendTransaction.mockResolvedValue('rpc-signature');
+        confirmRecentTransaction.mockRejectedValue(cause);
+        await expect(
+            sendAndConfirmTransactionWithBlockhashLifetime_INTERNAL_ONLY_DO_NOT_EXPORT({
+                abortSignal: new AbortController().signal,
+                commitment: 'confirmed',
+                confirmRecentTransaction,
+                rpc,
+                transaction: MOCK_TRANSACTION,
+            }),
+        ).rejects.toBe(cause);
     });
     it('encodes the transaction into wire format before sending', () => {
         sendAndConfirmTransactionWithBlockhashLifetime_INTERNAL_ONLY_DO_NOT_EXPORT({
@@ -194,6 +262,51 @@ describe('sendAndConfirmDurableNonceTransaction', () => {
         jest.mocked(getBase64EncodedWireTransaction).mockReturnValue(
             'MOCK_WIRE_TRANSACTION' as Base64EncodedWireTransaction,
         );
+    });
+    it('reports the RPC signature when confirmation fails after submission', async () => {
+        const cause = new Error('connection lost');
+        sendTransaction.mockResolvedValue('rpc-signature');
+        confirmDurableNonceTransaction.mockRejectedValue(cause);
+        await expect(
+            sendAndConfirmDurableNonceTransaction_INTERNAL_ONLY_DO_NOT_EXPORT({
+                abortSignal: new AbortController().signal,
+                commitment: 'confirmed',
+                confirmDurableNonceTransaction,
+                rpc,
+                transaction: MOCK_DURABLE_NONCE_TRANSACTION,
+            }),
+        ).rejects.toMatchObject({
+            cause,
+            context: { __code: SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED, signature: 'rpc-signature' },
+        });
+    });
+    it('preserves a submission error when the RPC did not acknowledge the transaction', async () => {
+        const cause = new Error('connection lost');
+        sendTransaction.mockRejectedValue(cause);
+        await expect(
+            sendAndConfirmDurableNonceTransaction_INTERNAL_ONLY_DO_NOT_EXPORT({
+                abortSignal: new AbortController().signal,
+                commitment: 'confirmed',
+                confirmDurableNonceTransaction,
+                rpc,
+                transaction: MOCK_DURABLE_NONCE_TRANSACTION,
+            }),
+        ).rejects.toBe(cause);
+        expect(confirmDurableNonceTransaction).not.toHaveBeenCalled();
+    });
+    it('preserves an on-chain transaction failure', async () => {
+        const cause = new SolanaError(SOLANA_ERROR__TRANSACTION_ERROR__INSUFFICIENT_FUNDS_FOR_FEE);
+        sendTransaction.mockResolvedValue('rpc-signature');
+        confirmDurableNonceTransaction.mockRejectedValue(cause);
+        await expect(
+            sendAndConfirmDurableNonceTransaction_INTERNAL_ONLY_DO_NOT_EXPORT({
+                abortSignal: new AbortController().signal,
+                commitment: 'confirmed',
+                confirmDurableNonceTransaction,
+                rpc,
+                transaction: MOCK_DURABLE_NONCE_TRANSACTION,
+            }),
+        ).rejects.toBe(cause);
     });
     it('encodes the transaction into wire format before sending', () => {
         sendAndConfirmDurableNonceTransaction_INTERNAL_ONLY_DO_NOT_EXPORT({

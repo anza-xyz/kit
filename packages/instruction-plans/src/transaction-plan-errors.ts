@@ -1,11 +1,13 @@
 import {
     isSimulationError,
+    isSolanaError,
     type RpcSimulateTransactionResult,
     SOLANA_ERROR__FAILED_TO_SEND_TRANSACTION,
     SOLANA_ERROR__FAILED_TO_SEND_TRANSACTIONS,
     SOLANA_ERROR__FAILED_TO_SIGN_TRANSACTION,
     SOLANA_ERROR__FAILED_TO_SIGN_TRANSACTIONS,
     SOLANA_ERROR__INSTRUCTION_PLANS__FAILED_TO_EXECUTE_TRANSACTION_PLAN,
+    SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED,
     SolanaError,
 } from '@solana/errors';
 
@@ -25,7 +27,8 @@ type PreflightData = Omit<RpcSimulateTransactionResult, 'err'>;
  * Creates a {@link SolanaError} with the {@link SOLANA_ERROR__FAILED_TO_SEND_TRANSACTION}
  * error code from a failed or canceled {@link SingleTransactionPlanResult}.
  *
- * This is a high-level error designed for user-facing transaction send failures.
+ * If the RPC acknowledged submission but confirmation was inconclusive, this preserves
+ * {@link SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED} and the RPC signature.
  * It unwraps simulation errors (such as preflight failures) to expose the
  * underlying transaction error as the `cause`, and extracts preflight data
  * and logs into the error context for easy access.
@@ -62,7 +65,22 @@ export function createFailedToSendTransactionError<
 >(
     result: CanceledSingleTransactionPlanResult<TContext> | FailedSingleTransactionPlanResult<TContext>,
     abortReason?: unknown,
-): SolanaError<typeof SOLANA_ERROR__FAILED_TO_SEND_TRANSACTION> {
+): SolanaError<
+    typeof SOLANA_ERROR__FAILED_TO_SEND_TRANSACTION | typeof SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED
+> {
+    if (
+        result.status === 'failed' &&
+        isSolanaError(result.error, SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED)
+    ) {
+        const {
+            cause,
+            context: { causeMessage, signature },
+        } = result.error;
+        return new SolanaError(
+            SOLANA_ERROR__TRANSACTION_SUBMITTED_BUT_NOT_CONFIRMED,
+            withTransactionPlanResult({ cause, causeMessage, signature }, result),
+        );
+    }
     return new SolanaError(
         SOLANA_ERROR__FAILED_TO_SEND_TRANSACTION,
         getSingleFailureContext(result, abortReason, true /* includeSubmissionIndicator */),
