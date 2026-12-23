@@ -27,6 +27,35 @@ describe('program accounts resolver', () => {
         };
         rpcGraphQL = createSolanaRpcGraphQL(rpc);
     });
+    const memcmpFilter = { memcmp: { bytes: 'dGVzdA==', encoding: 'base64', offset: 0n } };
+    it.each([
+        { filters: [memcmpFilter], name: 'alone', variables: {} },
+        {
+            filters: [memcmpFilter, { dataSize: 9n }],
+            name: 'with a size filter',
+            variables: { dataSizeFilters: [{ dataSize: 9n }] },
+        },
+    ])('forwards a memcmp filter $name to getProgramAccounts', async ({ filters, variables }) => {
+        expect.assertions(1);
+        const source = /* GraphQL */ `
+            query testQuery($dataSizeFilters: [ProgramAccountsDataSizeFilter]) {
+                programAccounts(
+                    programAddress: "AmtpVzo6H6qQCP9dH9wfu5hfa8kKaAFpTJ4aamPYR6V6"
+                    memcmpFilters: [{ bytes: "dGVzdA==", encoding: BASE_64, offset: 0 }]
+                    dataSizeFilters: $dataSizeFilters
+                ) {
+                    address
+                }
+            }
+        `;
+        rpcGraphQL.query(source, variables).catch(() => {});
+        await jest.runAllTimersAsync();
+        expect(rpc.getProgramAccounts).toHaveBeenCalledWith('AmtpVzo6H6qQCP9dH9wfu5hfa8kKaAFpTJ4aamPYR6V6', {
+            commitment: 'confirmed',
+            encoding: 'base64',
+            filters,
+        });
+    });
     describe('inline fragments', () => {
         it('will resolve inline fragments with `jsonParsed` when `jsonParsed` fields are requested', async () => {
             expect.assertions(2);
