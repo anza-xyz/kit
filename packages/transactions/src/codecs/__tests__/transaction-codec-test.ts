@@ -135,7 +135,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
 
     describe('for a legacy transaction', () => {
         describe('for a transaction with a single signature', () => {
-            const addressBytes = new Uint8Array(64).fill(11);
+            const addressBytes = new Uint8Array(32).fill(11);
             const address = 'k7FaK87WHGVXzkaoHb7CdVPgkKDQhZ29VLDeBVbDfYn' as Address;
 
             it('should decode the transaction correctly when the signature is defined', () => {
@@ -150,10 +150,13 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     /** STATIC ADDRESSES */
                     2, // Number of static accounts
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
+                    ...new Uint8Array(32).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -186,10 +189,13 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     /** STATIC ADDRESSES */
                     2, // Number of static accounts
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
+                    ...new Uint8Array(32).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -223,10 +229,13 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     /** STATIC ADDRESSES */
                     2, // Number of static accounts
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
+                    ...new Uint8Array(32).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -270,10 +279,13 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(21),
+                    ...new Uint8Array(32).fill(21),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -311,10 +323,13 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(21),
+                    ...new Uint8Array(32).fill(21),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -352,10 +367,13 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(21),
+                    ...new Uint8Array(32).fill(21),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -393,10 +411,13 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(21),
+                    ...new Uint8Array(32).fill(21),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -430,6 +451,12 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     2, // Number of static accounts
                     ...address1Bytes,
                     ...address2Bytes,
+
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -461,8 +488,11 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address3Bytes,
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -484,7 +514,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
 
     describe('for a v0 transaction', () => {
         describe('for a transaction with a single signature', () => {
-            const addressBytes = new Uint8Array(64).fill(11);
+            const addressBytes = new Uint8Array(32).fill(11);
             const address = 'k7FaK87WHGVXzkaoHb7CdVPgkKDQhZ29VLDeBVbDfYn' as Address;
 
             it('should decode the transaction correctly when the signature is defined', () => {
@@ -501,10 +531,16 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     /** STATIC ADDRESSES */
                     2, // Number of static accounts
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
+                    ...new Uint8Array(32).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
+
+                    /** ADDRESS TABLE LOOKUPS */
+                    0, // no address table lookups
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -539,10 +575,16 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     /** STATIC ADDRESSES */
                     2, // Number of static accounts
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
+                    ...new Uint8Array(32).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
+
+                    /** ADDRESS TABLE LOOKUPS */
+                    0, // no address table lookups
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -578,10 +620,16 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     /** STATIC ADDRESSES */
                     2, // Number of static accounts
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
+                    ...new Uint8Array(32).fill(12),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
+
+                    /** ADDRESS TABLE LOOKUPS */
+                    0, // no address table lookups
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -627,10 +675,16 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(21),
+                    ...new Uint8Array(32).fill(21),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
+
+                    /** ADDRESS TABLE LOOKUPS */
+                    0, // no address table lookups
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -670,10 +724,16 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(21),
+                    ...new Uint8Array(32).fill(21),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
+
+                    /** ADDRESS TABLE LOOKUPS */
+                    0, // no address table lookups
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -713,10 +773,16 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(21),
+                    ...new Uint8Array(32).fill(21),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
+
+                    /** ADDRESS TABLE LOOKUPS */
+                    0, // no address table lookups
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -756,10 +822,16 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(21),
+                    ...new Uint8Array(32).fill(21),
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
+
+                    /** ADDRESS TABLE LOOKUPS */
+                    0, // no address table lookups
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -795,6 +867,15 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     2, // Number of static accounts
                     ...address1Bytes,
                     ...address2Bytes,
+
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
+
+                    /** ADDRESS TABLE LOOKUPS */
+                    0, // no address table lookups
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -828,8 +909,14 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address3Bytes,
 
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    /** LIFETIME TOKEN */
+                    ...new Uint8Array(32).fill(1),
+
+                    /** INSTRUCTIONS */
+                    0, // no instructions
+
+                    /** ADDRESS TABLE LOOKUPS */
+                    0, // no address table lookups
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -851,7 +938,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
 
     describe('for a v1 transaction', () => {
         describe('for a transaction with a single signature', () => {
-            const addressBytes = new Uint8Array(64).fill(11);
+            const addressBytes = new Uint8Array(32).fill(11);
             const address = 'k7FaK87WHGVXzkaoHb7CdVPgkKDQhZ29VLDeBVbDfYn' as Address;
 
             it('should decode the transaction correctly when the signature is defined', () => {
@@ -876,17 +963,14 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     0, 0, 0, 0, 0, 0, 0, 0, // arbitrary, 32 bytes
 
                     /** NUM INSTRUCTIONS */
-                    1, // arbitrary
+                    0, // no instructions
 
                     /** NUM ACCOUNTS */
                     2,
 
                     /** STATIC ADDRESSES */
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
-
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    ...new Uint8Array(32).fill(12),
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -931,17 +1015,14 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     0, 0, 0, 0, 0, 0, 0, 0, // arbitrary, 32 bytes
 
                     /** NUM INSTRUCTIONS */
-                    1, // arbitrary
+                    0, // no instructions
 
                     /** NUM ACCOUNTS */
                     2,
 
                     /** STATIC ADDRESSES */
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
-
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    ...new Uint8Array(32).fill(12),
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -986,17 +1067,14 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     0, 0, 0, 0, 0, 0, 0, 0, // arbitrary, 32 bytes
 
                     /** NUM INSTRUCTIONS */
-                    1, // arbitrary
+                    0, // no instructions
 
                     /** NUM ACCOUNTS */
                     2,
 
                     /** STATIC ADDRESSES */
                     ...addressBytes,
-                    ...new Uint8Array(64).fill(12),
-
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    ...new Uint8Array(32).fill(12),
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -1050,7 +1128,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     0, 0, 0, 0, 0, 0, 0, 0, // arbitrary, 32 bytes
 
                     /** NUM INSTRUCTIONS */
-                    1, // arbitrary
+                    0, // no instructions
 
                     /** NUM ACCOUNTS */
                     4,
@@ -1059,10 +1137,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(12),
-
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    ...new Uint8Array(32).fill(12),
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -1110,7 +1185,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     0, 0, 0, 0, 0, 0, 0, 0, // arbitrary, 32 bytes
 
                     /** NUM INSTRUCTIONS */
-                    1, // arbitrary
+                    0, // no instructions
 
                     /** NUM ACCOUNTS */
                     4,
@@ -1119,10 +1194,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(12),
-
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    ...new Uint8Array(32).fill(12),
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -1170,7 +1242,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     0, 0, 0, 0, 0, 0, 0, 0, // arbitrary, 32 bytes
 
                     /** NUM INSTRUCTIONS */
-                    1, // arbitrary
+                    0, // no instructions
 
                     /** NUM ACCOUNTS */
                     4,
@@ -1179,10 +1251,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address2Bytes,
                     ...address3Bytes,
-                    ...new Uint8Array(64).fill(12),
-
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
+                    ...new Uint8Array(32).fill(12),
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -1224,7 +1293,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...new Uint8Array(32), // arbitrary
 
                     /** NUM INSTRUCTIONS */
-                    1, // arbitrary
+                    0, // no instructions
 
                     /** NUM ACCOUNTS */
                     2,
@@ -1232,9 +1301,6 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     /** STATIC ADDRESSES */
                     ...address1Bytes,
                     ...address2Bytes,
-
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
@@ -1270,7 +1336,7 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...new Uint8Array(32), // arbitrary
 
                     /** NUM INSTRUCTIONS */
-                    1, // arbitrary
+                    0, // no instructions
 
                     /** NUM ACCOUNTS */
                     3,
@@ -1279,9 +1345,6 @@ describe.each([getTransactionDecoder, getTransactionCodec])('Transaction decoder
                     ...address1Bytes,
                     ...address1Bytes,
                     ...address3Bytes,
-
-                    /** REST OF TRANSACTION MESSAGE (arbitrary) */
-                    ...new Uint8Array(100).fill(1),
                 ]) as ReadonlyUint8Array as TransactionMessageBytes;
 
                 const encodedTransaction = new Uint8Array([
