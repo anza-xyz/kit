@@ -1,4 +1,8 @@
-import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS,
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS,
+    SolanaError,
+} from '@solana/errors';
 
 import { assertIsValidComputeUnitLimit, assertIsValidHeapSize } from './resource-limit-validation';
 import { TransactionMessage, TransactionVersion } from './transaction-message';
@@ -157,6 +161,46 @@ export const TRANSACTION_CONFIG_PRIORITY_FEE_LAMPORTS_BIT_MASK = 0b11;
 export const TRANSACTION_CONFIG_COMPUTE_UNIT_LIMIT_BIT_MASK = 0b100;
 export const TRANSACTION_CONFIG_LOADED_ACCOUNTS_DATA_SIZE_LIMIT_BIT_MASK = 0b1000;
 export const TRANSACTION_CONFIG_HEAP_SIZE_BIT_MASK = 0b10000;
+
+/**
+ * The bits of a transaction config mask that are assigned to a config value.
+ *
+ * Validators reject transactions whose config mask sets any other bit. New bits are only assigned
+ * by future proposals, so a version of Kit that supports them will add them to this mask.
+ *
+ * @see {@link assertIsValidTransactionConfigMask}
+ */
+export const TRANSACTION_CONFIG_ALLOWED_BIT_MASK =
+    TRANSACTION_CONFIG_PRIORITY_FEE_LAMPORTS_BIT_MASK |
+    TRANSACTION_CONFIG_COMPUTE_UNIT_LIMIT_BIT_MASK |
+    TRANSACTION_CONFIG_LOADED_ACCOUNTS_DATA_SIZE_LIMIT_BIT_MASK |
+    TRANSACTION_CONFIG_HEAP_SIZE_BIT_MASK;
+
+/**
+ * Asserts that a transaction config mask is one that validators accept: it only sets bits in
+ * {@link TRANSACTION_CONFIG_ALLOWED_BIT_MASK}, and sets both or neither of the two priority fee
+ * bits.
+ *
+ * @param mask - The transaction config mask to check.
+ *
+ * @throws {SolanaError} Throws `SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS` if
+ * the mask sets a bit that is not assigned to a config value.
+ * @throws {SolanaError} Throws `SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS`
+ * if only one of the two priority fee bits is set.
+ *
+ * @example
+ * ```ts
+ * assertIsValidTransactionConfigMask(0b111); // priority fee and compute unit limit
+ * assertIsValidTransactionConfigMask(0b100000); // throws: bit 5 is not assigned
+ * ```
+ */
+export function assertIsValidTransactionConfigMask(mask: number): void {
+    if ((mask & ~TRANSACTION_CONFIG_ALLOWED_BIT_MASK) !== 0) {
+        throw new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, { mask });
+    }
+    // Throws if only one of the two priority fee bits is set.
+    transactionConfigMaskHasPriorityFee(mask);
+}
 
 /**
  * Checks whether the transaction config mask indicates a priority fee is present.

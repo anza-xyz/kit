@@ -1,5 +1,6 @@
 import { Address } from '@solana/addresses';
 import { Decoder, Encoder, ReadonlyUint8Array } from '@solana/codecs-core';
+import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, SolanaError } from '@solana/errors';
 
 import { CompiledTransactionMessage, CompiledTransactionMessageWithLifetime } from '../../../compile/message';
 import { getMessageCodec, getMessageDecoder, getMessageEncoder } from '../message';
@@ -543,5 +544,22 @@ describe.each([getMessageCodec, getMessageDecoder])('V1 Transaction message deco
             numStaticAccounts: 3,
             version: 1,
         });
+    });
+
+    it('throws when the config mask sets a bit that is not assigned', () => {
+        // prettier-ignore
+        const bytes = new Uint8Array([
+            129, // 1 + version mask
+            1, 0, 0, // header
+            0b100000, 0, 0, 0, // config mask, with bit 5 set
+            ...new Uint8Array(32).fill(1), // lifetime token
+            0, // numInstructions
+            1, // numStaticAccounts
+            ...new Uint8Array(32).fill(7), // static addresses
+            ...new Uint8Array(4).fill(9), // a config value for bit 5
+        ]);
+        expect(() => decoder.decode(bytes)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, { mask: 0b100000 }),
+        );
     });
 });

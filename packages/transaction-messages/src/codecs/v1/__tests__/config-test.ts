@@ -1,4 +1,8 @@
-import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS,
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS,
+    SolanaError,
+} from '@solana/errors';
 
 import { CompiledTransactionConfigValue } from '../../../compile/v1/config';
 import { getCompiledTransactionConfigValuesDecoder, getCompiledTransactionConfigValuesEncoder } from '../config';
@@ -192,6 +196,13 @@ describe('getTransactionConfigValuesDecoder', () => {
         const mask = 0b10;
         expect(() => getCompiledTransactionConfigValuesDecoder(mask)).toThrow(
             new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, { mask }),
+        );
+    });
+
+    it('should throw an error if the mask sets a bit that is not assigned', () => {
+        const mask = 0b100000;
+        expect(() => getCompiledTransactionConfigValuesDecoder(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, { mask }),
         );
     });
 });
