@@ -19,6 +19,16 @@ Signer plugins install a `TransactionSigner` on the client as the `payer`, the `
 | [Anza](https://www.anza.xyz/) | [`@solana/kit-plugin-signer`](https://www.npmjs.com/package/@solana/kit-plugin-signer) | `generatedSignerWithSol`, `generatedPayerWithSol`, `generatedIdentityWithSol` | Generate a signer and airdrop SOL to it in one step.             |
 | [Anza](https://www.anza.xyz/) | [`@solana/kit-plugin-signer`](https://www.npmjs.com/package/@solana/kit-plugin-signer) | `airdropSigner`, `airdropPayer`, `airdropIdentity`                            | Airdrop SOL to a signer that is already installed on the client. |
 
+## Wallet plugins
+
+Wallet plugins add `client.wallet`, which lists the user's browser wallets and connects to them. See [Use a browser wallet signer](/docs/guides/setting-up-signers#use-a-browser-wallet-signer) for an example.
+
+| Maintainer                    | Package                                                                                | Plugins                         | Description                                                              |
+| ----------------------------- | -------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------ |
+| [Anza](https://www.anza.xyz/) | [`@solana/kit-plugin-wallet`](https://www.npmjs.com/package/@solana/kit-plugin-wallet) | `walletSigner`                  | Use the connected browser wallet as both the `payer` and the `identity`. |
+| [Anza](https://www.anza.xyz/) | [`@solana/kit-plugin-wallet`](https://www.npmjs.com/package/@solana/kit-plugin-wallet) | `walletPayer`, `walletIdentity` | Use the connected browser wallet for only one of the two roles.          |
+| [Anza](https://www.anza.xyz/) | [`@solana/kit-plugin-wallet`](https://www.npmjs.com/package/@solana/kit-plugin-wallet) | `walletWithoutSigner`           | Add `client.wallet` without installing a `payer` or an `identity`.       |
+
 ## RPC plugins
 
 RPC plugins install Solana RPC connectivity on the client. LiteSVM is included here because it implements a subset of the same RPC API in-process, with no network involved.
