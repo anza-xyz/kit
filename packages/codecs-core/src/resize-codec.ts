@@ -25,7 +25,8 @@ type AnyCodec = Codec<any>;
  *
  * This function modifies the size of an encoder using a provided transformation function.
  * For fixed-size encoders, it updates the `fixedSize` property, and for variable-size
- * encoders, it adjusts the size calculation based on the encoded value.
+ * encoders, it adjusts the size calculation based on the encoded value and resizes
+ * the `maxSize` property, if any.
  *
  * If the new size is negative, an error will be thrown.
  *
@@ -80,6 +81,7 @@ export function resizeEncoder<TEncoder extends AnyEncoder>(
     }
     return createEncoder({
         ...encoder,
+        ...(encoder.maxSize != null ? { maxSize: resize(encoder.maxSize) } : {}),
         getSizeFromValue: value => {
             const newSize = resize(encoder.getSizeFromValue(value));
             if (newSize < 0) {
@@ -98,7 +100,7 @@ export function resizeEncoder<TEncoder extends AnyEncoder>(
  *
  * This function modifies the size of a decoder using a provided transformation function.
  * For fixed-size decoders, it updates the `fixedSize` property to reflect the new size.
- * Variable-size decoders remain unchanged, as their size is determined dynamically.
+ * For variable-size decoders, it resizes the `maxSize` property, if any.
  *
  * If the new size is negative, an error will be thrown.
  *
@@ -150,6 +152,9 @@ export function resizeDecoder<TDecoder extends AnyDecoder>(
             });
         }
         return createDecoder({ ...decoder, fixedSize }) as TDecoder;
+    }
+    if (decoder.maxSize != null) {
+        return createDecoder({ ...decoder, maxSize: resize(decoder.maxSize) }) as TDecoder;
     }
     return decoder;
 }
