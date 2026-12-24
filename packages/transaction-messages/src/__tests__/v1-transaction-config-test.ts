@@ -3,13 +3,16 @@ import '@solana/test-matchers/toBeFrozenObject';
 import {
     SOLANA_ERROR__TRANSACTION__COMPUTE_UNIT_LIMIT_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS,
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS,
     SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE,
     SolanaError,
 } from '@solana/errors';
 
 import { TransactionMessage } from '../transaction-message';
 import {
+    assertIsValidTransactionConfigMask,
     setTransactionMessageConfig,
+    TRANSACTION_CONFIG_ALLOWED_BIT_MASK,
     transactionConfigMaskHasComputeUnitLimit,
     transactionConfigMaskHasHeapSize,
     transactionConfigMaskHasLoadedAccountsDataSizeLimit,
@@ -294,6 +297,51 @@ describe('transactionConfigMaskHasHeapSize', () => {
     it('returns false when bit 4 is unset but other bits are set', () => {
         const mask = 0b01111;
         expect(transactionConfigMaskHasHeapSize(mask)).toBe(false);
+    });
+});
+
+describe('assertIsValidTransactionConfigMask', () => {
+    it('accepts a mask without any bit set', () => {
+        expect(() => assertIsValidTransactionConfigMask(0)).not.toThrow();
+    });
+
+    it('accepts a mask with every allowed bit set', () => {
+        expect(() => assertIsValidTransactionConfigMask(TRANSACTION_CONFIG_ALLOWED_BIT_MASK)).not.toThrow();
+    });
+
+    it('throws when bit 5, which is not assigned, is set', () => {
+        const mask = 0b100000;
+        expect(() => assertIsValidTransactionConfigMask(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, { mask }),
+        );
+    });
+
+    it('throws when bit 31, which is not assigned, is set', () => {
+        const mask = 0x80000000;
+        expect(() => assertIsValidTransactionConfigMask(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, { mask }),
+        );
+    });
+
+    it('throws when an unassigned bit is set alongside allowed bits', () => {
+        const mask = 0b100111;
+        expect(() => assertIsValidTransactionConfigMask(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, { mask }),
+        );
+    });
+
+    it('throws when only the first priority fee bit is set', () => {
+        const mask = 0b01;
+        expect(() => assertIsValidTransactionConfigMask(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, { mask }),
+        );
+    });
+
+    it('throws when only the second priority fee bit is set', () => {
+        const mask = 0b10;
+        expect(() => assertIsValidTransactionConfigMask(mask)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, { mask }),
+        );
     });
 });
 

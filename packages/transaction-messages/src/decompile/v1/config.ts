@@ -2,6 +2,7 @@ import { SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_VALUE_KIND, SolanaError } fro
 
 import { CompiledTransactionConfigValue } from '../../compile/v1/config';
 import {
+    assertIsValidTransactionConfigMask,
     transactionConfigMaskHasComputeUnitLimit,
     transactionConfigMaskHasHeapSize,
     transactionConfigMaskHasLoadedAccountsDataSizeLimit,
@@ -22,6 +23,8 @@ type SupportedConfig = [keyof V1TransactionConfig, 'u32' | 'u64', (mask: number)
  * @param configValues - The config values, ordered by mask bit.
  * @return The decoded config, containing only the fields present in the mask.
  *
+ * @throws {SolanaError} Throws `SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS` if the
+ * mask sets a bit that is not assigned to a config value.
  * @throws {SolanaError} Throws `SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS`
  * if only one of the two priority fee bits is set.
  * @throws {SolanaError} Throws `SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_VALUE_KIND` if a value's
@@ -42,6 +45,7 @@ export function decompileTransactionConfig(
     configMask: number,
     configValues: CompiledTransactionConfigValue[],
 ): V1TransactionConfig {
+    assertIsValidTransactionConfigMask(configMask);
     const supportedConfigs: SupportedConfig[] = [
         ['priorityFeeLamports', 'u64', transactionConfigMaskHasPriorityFee],
         ['computeUnitLimit', 'u32', transactionConfigMaskHasComputeUnitLimit],
