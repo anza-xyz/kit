@@ -510,6 +510,27 @@ A few things to note about the manual approach:
 - **Immutability**: Each transaction helper returns a new object with a narrower type, ensuring that required fields (fee payer, lifetime, etc.) are set before the transaction can be signed or sent. The `pipe` function chains these transformations together.
 - **Signatures**: Transaction signatures are deterministically known before sending. The `getSignatureFromTransaction` helper extracts the signature from the signed transaction, and `sendAndConfirm` does not return it.
 
+## Using an Anchor program
+
+If your program is written in Anchor, you can use it with Kit today. The Anchor 1.x TypeScript client (`@anchor-lang/core`) is built on Web3.js, but that doesn't mean your app has to stay on Web3.js.
+
+The cleanest option is to generate a Kit client from your program's Anchor IDL with Codama. The Codama CLI detects Anchor IDLs on its own and converts them, so the steps are the same as for any other program. [Generating program plugins](/docs/plugins/generating-program-plugins) walks through them. The generated package gives you typed instruction builders and account fetchers, both as standalone functions and as a client plugin.
+
+If you'd rather keep your existing Anchor client, you can still build instructions with it and send them through Kit. Build the instruction as usual, convert it with `fromLegacyTransactionInstruction` from `@solana/compat`, and pass it to your Kit client:
+
+```ts
+import { fromLegacyTransactionInstruction } from '@solana/compat';
+
+// Build the instruction with your existing Anchor program client.
+const legacyInstruction = await program.methods.initialize().accounts({}).instruction();
+
+// Convert it to a Kit instruction and send it with a Kit client.
+const instruction = fromLegacyTransactionInstruction(legacyInstruction);
+await client.sendTransaction([instruction]);
+```
+
+Replace `initialize()` and `accounts({})` with your program's method, arguments, and accounts. The converted instruction keeps the signer roles from the original, but it doesn't carry any signer objects. The client's payer signs as the fee payer, so if another account has to sign as well, attach its signer to the instruction with `addSignersToInstruction` before sending it.
+
 ## Closing words
 
 We've now explored the key differences between Web3.js and Kit, giving you a solid foundation for upgrading your project. Since Kit is a complete rewrite, there's no simple step-by-step migration guide, and the process may take some time.
