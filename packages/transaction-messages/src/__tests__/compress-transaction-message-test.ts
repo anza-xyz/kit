@@ -7,6 +7,7 @@ import { AccountLookupMeta, AccountMeta, AccountRole, Instruction } from '@solan
 import { AddressesByLookupTableAddress } from '../addresses-by-lookup-table-address';
 import { compressTransactionMessageUsingAddressLookupTables } from '../compress-transaction-message';
 import { createTransactionMessage } from '../create-transaction-message';
+import { Nonce, setTransactionMessageLifetimeUsingDurableNonce } from '../durable-nonce';
 import { appendTransactionMessageInstruction, appendTransactionMessageInstructions } from '../instructions';
 
 const programAddress = 'program' as Address;
@@ -615,6 +616,55 @@ describe('compressTransactionMessageUsingAddressLookupTables', () => {
         expect(result.instructions[1].accounts![0]).toStrictEqual({
             address: programAddressA,
             role: AccountRole.READONLY,
+        });
+    });
+
+    describe('given a transaction message with a durable nonce lifetime', () => {
+        const nonceAccountAddress = 'nonceAccount' as Address;
+        const lookupTableAddress = 'lookupTableAddress' as Address;
+        const transactionMessage = setTransactionMessageLifetimeUsingDurableNonce(
+            {
+                nonce: '123' as Nonce,
+                nonceAccountAddress,
+                nonceAuthorityAddress: 'nonceAuthority' as Address,
+            },
+            createTransactionMessage({ version: 0 }),
+        );
+        const lookupTables: AddressesByLookupTableAddress = {
+            [lookupTableAddress]: [nonceAccountAddress],
+        };
+
+        it('should not replace the nonce account with a lookup table', () => {
+            const result = compressTransactionMessageUsingAddressLookupTables(transactionMessage, lookupTables);
+            expect(result.instructions[0].accounts![0]).toStrictEqual({
+                address: nonceAccountAddress,
+                role: AccountRole.WRITABLE,
+            });
+        });
+
+        it('should not replace the nonce account with a lookup table when it appears in another instruction', () => {
+            const otherAddress = 'otherAddress' as Address;
+            const result = compressTransactionMessageUsingAddressLookupTables(
+                appendTransactionMessageInstruction(
+                    {
+                        accounts: [
+                            { address: nonceAccountAddress, role: AccountRole.READONLY },
+                            { address: otherAddress, role: AccountRole.READONLY },
+                        ],
+                        programAddress,
+                    },
+                    transactionMessage,
+                ),
+                { [lookupTableAddress]: [nonceAccountAddress, otherAddress] },
+            );
+            expect(result.instructions[0].accounts![0]).toStrictEqual({
+                address: nonceAccountAddress,
+                role: AccountRole.WRITABLE,
+            });
+            expect(result.instructions[1].accounts).toStrictEqual([
+                { address: nonceAccountAddress, role: AccountRole.READONLY },
+                { address: otherAddress, addressIndex: 1, lookupTableAddress, role: AccountRole.READONLY },
+            ]);
         });
     });
 });

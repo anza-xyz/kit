@@ -225,7 +225,7 @@ This type represents a mapping of lookup table addresses to the addresses of the
 
 #### `compressTransactionMessageUsingAddressLookupTables`
 
-Given a transaction message and a mapping of lookup tables to the addresses stored in them, this function will return a new transaction message with the same instructions but with all non-signer accounts that are found in the given lookup tables represented by an `AccountLookupMeta` instead of an `AccountMeta`.
+Given a transaction message and a mapping of lookup tables to the addresses stored in them, this function will return a new transaction message with the same instructions but with all non-signer accounts that are found in the given lookup tables represented by an `AccountLookupMeta` instead of an `AccountMeta`. The nonce account of a durable nonce transaction message is never compressed, because it must be a static account.
 
 This means that these accounts will take up less space in the compiled transaction message. This size reduction is most significant when the transaction includes many accounts from the same lookup table.
 
