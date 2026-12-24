@@ -298,6 +298,7 @@ import {
     SOLANA_ERROR__TRANSACTION__TOO_MANY_ACCOUNTS_IN_INSTRUCTION,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_INSTRUCTIONS,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_SIGNER_ADDRESSES,
+    SOLANA_ERROR__TRANSACTION__TRAILING_BYTES_AFTER_SIGNATURES,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__VERSION_ZERO_MUST_BE_ENCODED_WITH_SIGNATURES_FIRST,
@@ -941,6 +942,8 @@ export const SolanaErrorMessages: Readonly<{
         'The transaction does not have the same number of instruction headers and instruction payloads. Got $numInstructionHeaders instruction headers, and $numInstructionPayloads instruction payloads.',
     [SOLANA_ERROR__TRANSACTION__TOO_MANY_SIGNER_ADDRESSES]:
         'Transaction has $actualCount unique signer addresses but the maximum allowed is $maxAllowed',
+    [SOLANA_ERROR__TRANSACTION__TRAILING_BYTES_AFTER_SIGNATURES]:
+        'The provided transaction bytes contain $numTrailingBytes trailing bytes after the signatures. The provided bytes are $transactionBytesLength bytes long.',
     [SOLANA_ERROR__TRANSACTION__TOO_MANY_ACCOUNT_ADDRESSES]:
         'Transaction has $actualCount unique account addresses but the maximum allowed is $maxAllowed',
     [SOLANA_ERROR__TRANSACTION__TOO_MANY_INSTRUCTIONS]:
