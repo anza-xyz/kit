@@ -1,5 +1,6 @@
 import {
     SOLANA_ERROR__CODECS__INVALID_BYTE_LENGTH,
+    SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SolanaError,
 } from '@solana/errors';
@@ -243,6 +244,23 @@ describe('getCompiledTransactionMessageEndOffset', () => {
                 codecDescription: 'compiledTransactionMessage',
                 expected: 4,
             }),
+        );
+    });
+
+    it('throws for a v1 message whose config mask sets a bit that is not assigned', () => {
+        // prettier-ignore
+        const bytes = new Uint8Array([
+            129, // 1 + version mask
+            1, 0, 0, // header
+            0b100000, 0, 0, 0, // config mask, with bit 5 set
+            ...new Uint8Array(32).fill(1), // lifetime token
+            0, // numInstructions
+            1, // numStaticAccounts
+            ...new Uint8Array(32).fill(11), // static addresses
+            ...new Uint8Array(4).fill(9), // a config value for bit 5
+        ]);
+        expect(() => getCompiledTransactionMessageEndOffset(bytes)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, { mask: 0b100000 }),
         );
     });
 

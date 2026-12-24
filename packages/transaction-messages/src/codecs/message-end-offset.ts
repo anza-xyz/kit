@@ -6,6 +6,7 @@ import {
     SolanaError,
 } from '@solana/errors';
 
+import { assertIsValidTransactionConfigMask } from '../v1-transaction-config';
 import { getTransactionVersionDecoder } from './transaction-version';
 
 const ADDRESS_BYTE_LENGTH = 32;
@@ -35,6 +36,9 @@ let shortU16Decoder: VariableSizeDecoder<number> | undefined;
  * number of bytes available from `offset`.
  * @throws {@link SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED} if the message has an
  * unsupported version.
+ * @throws {@link SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS} or
+ * {@link SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS} if a v1 message has a
+ * config mask that validators reject.
  *
  * @example
  * ```ts
@@ -106,7 +110,9 @@ function skipV1MessageFields(bytes: Bytes, preOffset: number, offset: number): n
     [configMask, offset] = readU32(bytes, preOffset, offset + HEADER_BYTE_LENGTH);
     [numInstructions, offset] = readU8(bytes, preOffset, offset + LIFETIME_TOKEN_BYTE_LENGTH);
     [numStaticAccounts, offset] = readU8(bytes, preOffset, offset);
-    // Each bit of the config mask stands for 4 bytes of config values (SIMD-0385).
+    // Each bit of the config mask stands for 4 bytes of config values (SIMD-0385). Validators
+    // reject masks with unassigned bits, so we do too, rather than guess at their values' size.
+    assertIsValidTransactionConfigMask(configMask);
     offset += numStaticAccounts * ADDRESS_BYTE_LENGTH + countSetBits(configMask) * V1_CONFIG_VALUE_BYTE_LENGTH;
 
     // The instruction headers give the length of each instruction payload, which follow them.
@@ -134,7 +140,9 @@ function skipShortU16PrefixedBytes(bytes: Bytes, preOffset: number, offset: numb
 }
 
 function readShortU16(bytes: Bytes, preOffset: number, offset: number): [number, number] {
-    // A shortU16 takes 1 to 3 bytes: each byte but the last has its continuation bit set.
+    // A shortU16 takes 1 to 3 bytes: each byte but the last has its continuation bit set. The
+    // shortU16 decoder checks its own bytes too, but checking them here first means running out of
+    // bytes always throws the same error, relative to the start of the message.
     let byteLength = 1;
     assertMessageHasBytes(bytes, preOffset, offset, byteLength);
     while (byteLength < 3 && bytes[offset + byteLength - 1] & 0b10000000) {

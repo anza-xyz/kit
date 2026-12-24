@@ -247,7 +247,7 @@ function getPartiallyDecodedTransactionDecoderWithMessageFirst(): VariableSizeDe
                     transactionBytesLength: bytes.length - offset,
                 });
             }
-            const messageBytes = bytes.subarray(offset, messageEnd);
+            const messageBytes = bytes.slice(offset, messageEnd);
 
             // 3. Read the signatures, which follow the message
             const [signatures, finalOffset] = getArrayDecoder(fixDecoderSize(getBytesDecoder(), 64), {
