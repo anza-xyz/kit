@@ -116,6 +116,23 @@ describe('programAccounts', () => {
                 },
             });
         });
+        it('returns the requested bytes for each data slice in the same query', async () => {
+            expect.assertions(1);
+            const source = /* GraphQL */ `
+                query testQuery($programAddress: Address!) {
+                    programAccounts(programAddress: $programAddress) {
+                        first: data(encoding: BASE_64, dataSlice: { offset: 0, length: 4 })
+                        second: data(encoding: BASE_64, dataSlice: { offset: 5, length: 4 })
+                    }
+                }
+            `;
+            const result = await rpcGraphQL.query(source, { programAddress });
+            // Both accounts contain "test data".
+            expect(result.data?.programAccounts).toEqual([
+                { first: 'dGVzdA==', second: 'ZGF0YQ==' },
+                { first: 'dGVzdA==', second: 'ZGF0YQ==' },
+            ]);
+        });
         it("can get program accounts' data as base64", async () => {
             expect.assertions(1);
             const source = /* GraphQL */ `
