@@ -182,3 +182,43 @@ describe('bridgeStoreToAsyncIterable', () => {
         expect(fake.listenerCount()).toBe(0);
     });
 });
+
+describe('bridgeStoreToAsyncIterable on runtimes without `Promise.withResolvers`', () => {
+    // Node 20, the minimum in Kit's `engines`, does not have `Promise.withResolvers`.
+    let originalWithResolvers: typeof Promise.withResolvers;
+    beforeEach(() => {
+        originalWithResolvers = Promise.withResolvers;
+        // @ts-expect-error Simulating a runtime that lacks the method.
+        delete Promise.withResolvers;
+    });
+    afterEach(() => {
+        Promise.withResolvers = originalWithResolvers;
+    });
+
+    it('yields a value already present when iteration begins', async () => {
+        expect.assertions(1);
+        const fake = createFakeStore<number>();
+        fake.emit({ data: 5, error: undefined, status: 'loaded' });
+        const it = bridgeStoreToAsyncIterable(fake.store, new AbortController().signal)[Symbol.asyncIterator]();
+        await expect(it.next()).resolves.toEqual({ done: false, value: 5 });
+    });
+
+    it('wakes up a parked loop when a value arrives', async () => {
+        expect.assertions(1);
+        const fake = createFakeStore<number>();
+        const it = bridgeStoreToAsyncIterable(fake.store, new AbortController().signal)[Symbol.asyncIterator]();
+        const pull = it.next();
+        fake.emit({ data: 42, error: undefined, status: 'loaded' });
+        await expect(pull).resolves.toEqual({ done: false, value: 42 });
+    });
+
+    it('wakes up a parked loop when the signal aborts', async () => {
+        expect.assertions(1);
+        const fake = createFakeStore<number>();
+        const ctrl = new AbortController();
+        const it = bridgeStoreToAsyncIterable(fake.store, ctrl.signal)[Symbol.asyncIterator]();
+        const pull = it.next();
+        ctrl.abort();
+        await expect(pull).resolves.toEqual({ done: true, value: undefined });
+    });
+});

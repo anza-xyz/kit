@@ -85,14 +85,23 @@ export function bridgeStoreToAsyncIterable<T>(
 ): AsyncIterable<T> {
     return {
         async *[Symbol.asyncIterator](): AsyncIterator<T> {
-            // Latest-wins single-slot buffer plus a one-shot "something changed" deferred the loop
-            // parks on. `wake()` resolves the current deferred and arms a fresh one for the next park.
+            // Latest-wins single-slot buffer plus a one-shot "something changed" promise the loop
+            // parks on. `wake()` resolves the current promise and arms a fresh one for the next park.
+            // The promise is built by hand rather than with `Promise.withResolvers`, which Node 20
+            // (the minimum in `engines`) does not have.
             let latest: { readonly value: T } | undefined;
             let failure: { readonly error: unknown } | undefined;
-            let deferred = Promise.withResolvers<void>();
+            let parked!: Promise<void>;
+            let resolveParked!: () => void;
+            const arm = () => {
+                parked = new Promise<void>(resolve => {
+                    resolveParked = resolve;
+                });
+            };
+            arm();
             const wake = () => {
-                const { resolve } = deferred;
-                deferred = Promise.withResolvers<void>();
+                const resolve = resolveParked;
+                arm();
                 resolve();
             };
 
@@ -133,7 +142,7 @@ export function bridgeStoreToAsyncIterable<T>(
                         yield value;
                         continue;
                     }
-                    await deferred.promise;
+                    await parked;
                 }
             } finally {
                 signal.removeEventListener('abort', onAbort);
