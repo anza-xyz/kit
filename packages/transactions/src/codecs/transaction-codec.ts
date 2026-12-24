@@ -2,6 +2,7 @@ import { Address, getAddressDecoder } from '@solana/addresses';
 import {
     combineCodec,
     createDecoder,
+    createDecoderThatConsumesEntireByteArray,
     createEncoder,
     fixDecoderSize,
     padRightDecoder,
@@ -15,14 +16,12 @@ import {
     getArrayDecoder,
     getBytesDecoder,
     getBytesEncoder,
-    getPredicateDecoder,
-    getPredicateEncoder,
-    getStructDecoder,
     getStructEncoder,
     getTupleDecoder,
 } from '@solana/codecs-data-structures';
 import { getShortU16Decoder, getU8Decoder } from '@solana/codecs-numbers';
 import {
+    SOLANA_ERROR__INVARIANT_VIOLATION__SWITCH_MUST_BE_EXHAUSTIVE,
     SOLANA_ERROR__TRANSACTION__CANNOT_DECODE_EMPTY_TRANSACTION_BYTES,
     SOLANA_ERROR__TRANSACTION__CANNOT_ENCODE_WITH_EMPTY_MESSAGE_BYTES,
     SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES,
@@ -33,7 +32,7 @@ import {
     SolanaError,
 } from '@solana/errors';
 import { SignatureBytes } from '@solana/keys';
-import { getTransactionVersionDecoder } from '@solana/transaction-messages';
+import { getCompiledTransactionMessageEndOffset, getTransactionVersionDecoder } from '@solana/transaction-messages';
 
 import { SignaturesMap, Transaction, TransactionMessageBytes } from '../transaction';
 import { getSignaturesEncoderWithLength, getSignaturesEncoderWithSizePrefix } from './signatures-encoder';
@@ -61,28 +60,28 @@ function getEnvelopeShapeFromMessageBytes(messageBytes: ReadonlyUint8Array): Env
     }
 }
 
-function getEnvelopeShapeFromTransactionBytes(transactionBytes: ReadonlyUint8Array): EnvelopeShape {
-    if (transactionBytes.length === 0) {
+function getEnvelopeShapeFromTransactionBytes(bytes: ReadonlyUint8Array, offset: number): EnvelopeShape {
+    if (bytes.length <= offset) {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__CANNOT_DECODE_EMPTY_TRANSACTION_BYTES);
     }
-    const firstByte = transactionBytes[0];
+    const firstByte = bytes[offset];
     if ((firstByte & SIGNATURE_COUNT_FLAG_MASK) === 0) {
         // First byte is a signature count, so signatures come first
         return 'signaturesFirst';
     }
     // If the first byte is not a signature count, then we must have message bytes first,
     // and the first byte of the message must be the version byte
-    const version = getTransactionVersionDecoder().decode(transactionBytes);
+    const [version] = getTransactionVersionDecoder().read(bytes, offset);
     switch (version) {
         case 'legacy':
             // Unreachable: the version flag is set, so this is not a legacy message.
             throw new SolanaError(SOLANA_ERROR__TRANSACTION__MALFORMED_MESSAGE_BYTES, {
-                messageBytes: transactionBytes,
+                messageBytes: bytes.subarray(offset),
             });
         case 0:
             throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_ZERO_MUST_BE_ENCODED_WITH_SIGNATURES_FIRST, {
                 firstByte,
-                transactionBytes,
+                transactionBytes: bytes.subarray(offset),
             });
         case 1:
             return 'messageFirst';
@@ -98,11 +97,26 @@ function getEnvelopeShapeFromTransactionBytes(transactionBytes: ReadonlyUint8Arr
  * format appropriate for sending to the Solana network for execution.
  */
 export function getTransactionEncoder(): VariableSizeEncoder<Transaction> {
-    return getPredicateEncoder(
-        (transaction: Transaction) => getEnvelopeShapeFromMessageBytes(transaction.messageBytes) === 'signaturesFirst',
-        getTransactionEncoderWithSignaturesFirst(),
-        getTransactionEncoderWithMessageFirst(),
-    );
+    // Each encoder is built on first use and reused afterwards.
+    let signaturesFirstEncoder: VariableSizeEncoder<Transaction> | undefined;
+    let messageFirstEncoder: VariableSizeEncoder<Transaction> | undefined;
+    function getEncoder(transaction: Transaction): VariableSizeEncoder<Transaction> {
+        const envelopeShape = getEnvelopeShapeFromMessageBytes(transaction.messageBytes);
+        switch (envelopeShape) {
+            case 'signaturesFirst':
+                return (signaturesFirstEncoder ??= getTransactionEncoderWithSignaturesFirst());
+            case 'messageFirst':
+                return (messageFirstEncoder ??= getTransactionEncoderWithMessageFirst());
+            default:
+                throw new SolanaError(SOLANA_ERROR__INVARIANT_VIOLATION__SWITCH_MUST_BE_EXHAUSTIVE, {
+                    unexpectedValue: envelopeShape satisfies never,
+                });
+        }
+    }
+    return createEncoder({
+        getSizeFromValue: transaction => getEncoder(transaction).getSizeFromValue(transaction),
+        write: (transaction, bytes, offset) => getEncoder(transaction).write(transaction, bytes, offset),
+    });
 }
 
 function getTransactionEncoderWithSignaturesFirst(): VariableSizeEncoder<Transaction> {
@@ -149,6 +163,14 @@ function getTransactionEncoderWithMessageFirst(): VariableSizeEncoder<Transactio
  * Returns a decoder that you can use to convert a byte array in the Solana transaction wire format
  * to a {@link Transaction} object.
  *
+ * The end of the transaction is found by reading its message, so `decode` throws if any bytes are
+ * left over after it, as validators reject such transactions. When this decoder is composed
+ * within another decoder, such as an array of transactions, `read` stops at the end of each
+ * transaction and leaves the rest of the bytes to the outer decoder.
+ *
+ * @throws {@link SOLANA_ERROR__CODECS__EXPECTED_DECODER_TO_CONSUME_ENTIRE_BYTE_ARRAY} from
+ * `decode` if there are bytes after the end of the transaction.
+ *
  * @example
  * ```ts
  * import { getTransactionDecoder } from '@solana/transactions';
@@ -162,20 +184,42 @@ function getTransactionEncoderWithMessageFirst(): VariableSizeEncoder<Transactio
  */
 
 export function getTransactionDecoder(): VariableSizeDecoder<Transaction> {
-    return getPredicateDecoder(
-        (transactionBytes: ReadonlyUint8Array) =>
-            getEnvelopeShapeFromTransactionBytes(transactionBytes) === 'signaturesFirst',
-        getTransactionDecoderWithSignaturesFirst(),
-        getTransactionDecoderWithMessageFirst(),
-    );
+    // Each decoder is built on first use and reused afterwards.
+    let signaturesFirstDecoder: VariableSizeDecoder<Transaction> | undefined;
+    let messageFirstDecoder: VariableSizeDecoder<Transaction> | undefined;
+    const decoder = createDecoder({
+        read(bytes, offset) {
+            const envelopeShape = getEnvelopeShapeFromTransactionBytes(bytes, offset);
+            switch (envelopeShape) {
+                case 'signaturesFirst':
+                    return (signaturesFirstDecoder ??= getTransactionDecoderWithSignaturesFirst()).read(bytes, offset);
+                case 'messageFirst':
+                    return (messageFirstDecoder ??= getTransactionDecoderWithMessageFirst()).read(bytes, offset);
+                default:
+                    throw new SolanaError(SOLANA_ERROR__INVARIANT_VIOLATION__SWITCH_MUST_BE_EXHAUSTIVE, {
+                        unexpectedValue: envelopeShape satisfies never,
+                    });
+            }
+        },
+    });
+    return Object.freeze({ ...decoder, decode: createDecoderThatConsumesEntireByteArray(decoder).decode });
 }
 
 function getTransactionDecoderWithSignaturesFirst(): VariableSizeDecoder<Transaction> {
+    const signaturesDecoder = getArrayDecoder(fixDecoderSize(getBytesDecoder(), 64), { size: getShortU16Decoder() });
     return transformDecoder(
-        getStructDecoder([
-            ['signatures', getArrayDecoder(fixDecoderSize(getBytesDecoder(), 64), { size: getShortU16Decoder() })],
-            ['messageBytes', getBytesDecoder()],
-        ]),
+        createDecoder({
+            read(bytes, offset): [PartiallyDecodedTransaction, number] {
+                // 1. Read the signatures, which are prefixed with their count
+                const [signatures, messageOffset] = signaturesDecoder.read(bytes, offset);
+
+                // 2. Read the message, whose length is determined by its contents
+                const messageEnd = getCompiledTransactionMessageEndOffset(bytes, messageOffset);
+                const messageBytes = bytes.slice(messageOffset, messageEnd);
+
+                return [{ messageBytes, signatures }, messageEnd];
+            },
+        }),
         decodePartiallyDecodedLegacyOrV0Transaction,
     );
 }
@@ -194,24 +238,21 @@ function getPartiallyDecodedTransactionDecoderWithMessageFirst(): VariableSizeDe
             const signatureCount = getSignatureCountForVersionedOrThrow(bytes, offset);
             const signatureByteLength = signatureCount * 64;
 
-            // 2. Read the message, which is all bytes except the last {signatureByteLength} bytes
-            // Note that this is based on an assumption that we want to read the rest of the input bytes
-            // as a transaction, which allows us to avoid decoding the entire message bytes to read each field
-            // This is the same logic as using `getBytesDecoder` to read the message bytes when they are trailing
-            const messageBytesLength = bytes.length - offset - signatureByteLength;
-            if (messageBytesLength < 0) {
+            // 2. Read the message, whose length is determined by its contents
+            const messageEnd = getCompiledTransactionMessageEndOffset(bytes, offset);
+            if (messageEnd + signatureByteLength > bytes.length) {
                 throw new SolanaError(SOLANA_ERROR__TRANSACTION__SIGNATURE_COUNT_TOO_HIGH_FOR_TRANSACTION_BYTES, {
                     numExpectedSignatures: signatureCount,
                     transactionBytes: bytes.subarray(offset),
                     transactionBytesLength: bytes.length - offset,
                 });
             }
-            const messageBytes = bytes.subarray(offset, offset + messageBytesLength);
+            const messageBytes = bytes.slice(offset, messageEnd);
 
-            // 3. Read the signature bytes, which are the remaining bytes
+            // 3. Read the signatures, which follow the message
             const [signatures, finalOffset] = getArrayDecoder(fixDecoderSize(getBytesDecoder(), 64), {
                 size: signatureCount,
-            }).read(bytes, offset + messageBytesLength);
+            }).read(bytes, messageEnd);
 
             return [
                 {
