@@ -198,10 +198,8 @@ export function assertIsValidTransactionConfigMask(mask: number): void {
     if ((mask & ~TRANSACTION_CONFIG_ALLOWED_BIT_MASK) !== 0) {
         throw new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_UNKNOWN_BITS, { mask });
     }
-    const priorityFeeBits = mask & TRANSACTION_CONFIG_PRIORITY_FEE_LAMPORTS_BIT_MASK;
-    if (priorityFeeBits !== 0 && priorityFeeBits !== TRANSACTION_CONFIG_PRIORITY_FEE_LAMPORTS_BIT_MASK) {
-        throw new SolanaError(SOLANA_ERROR__TRANSACTION__INVALID_CONFIG_MASK_PRIORITY_FEE_BITS, { mask });
-    }
+    // Throws if only one of the two priority fee bits is set.
+    transactionConfigMaskHasPriorityFee(mask);
 }
 
 /**
