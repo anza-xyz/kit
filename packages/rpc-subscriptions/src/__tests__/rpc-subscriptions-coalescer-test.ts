@@ -183,6 +183,36 @@ describe('getRpcSubscriptionsTransportWithSubscriptionCoalescing', () => {
         await jest.runAllTimersAsync();
         expect(mockInnerTransport.mock.lastCall?.[0].signal).toHaveProperty('aborted', false);
     });
+    it('rejects with the signal reason when the signal is already aborted', async () => {
+        expect.assertions(1);
+        const config = {
+            execute: jest.fn(),
+            request: { methodName: 'foo', params: [] },
+        };
+        await expect(coalescedTransport({ ...config, signal: AbortSignal.abort('o no') })).rejects.toBe('o no');
+    });
+    it('does not call the inner transport when the signal is already aborted', () => {
+        const config = {
+            execute: jest.fn(),
+            request: { methodName: 'foo', params: [] },
+        };
+        coalescedTransport({ ...config, signal: AbortSignal.abort('o no') }).catch(() => {});
+        expect(mockInnerTransport).not.toHaveBeenCalled();
+    });
+    it('fires the inner abort signal when every subscriber whose signal was not already aborted aborts', async () => {
+        expect.assertions(1);
+        jest.useFakeTimers();
+        const config = {
+            execute: jest.fn(),
+            request: { methodName: 'foo', params: [] },
+        };
+        const abortController = new AbortController();
+        coalescedTransport({ ...config, signal: AbortSignal.abort('o no') }).catch(() => {});
+        coalescedTransport({ ...config, signal: abortController.signal }).catch(() => {});
+        abortController.abort();
+        await jest.runAllTimersAsync();
+        expect(mockInnerTransport.mock.lastCall?.[0].signal).toHaveProperty('aborted', true);
+    });
     it('does not re-coalesce new requests behind an errored transport', async () => {
         expect.assertions(1);
         jest.useFakeTimers();

@@ -96,6 +96,24 @@ describe('RPC request coalescer', () => {
             const transportAbortSignal = mockTransport.mock.lastCall![0].signal!;
             expect(transportAbortSignal.aborted).toBe(false);
         });
+        it('rejects with the signal reason when the signal is already aborted', async () => {
+            expect.assertions(1);
+            await expect(coalescedTransport({ payload: null, signal: AbortSignal.abort('o no') })).rejects.toBe('o no');
+        });
+        it('does not make a transport request when the signal is already aborted', () => {
+            coalescedTransport({ payload: null, signal: AbortSignal.abort('o no') }).catch(() => {});
+            expect(mockTransport).not.toHaveBeenCalled();
+        });
+        it('aborts the transport when every request whose signal was not already aborted aborts', async () => {
+            expect.assertions(1);
+            const abortController = new AbortController();
+            coalescedTransport({ payload: null, signal: AbortSignal.abort('o no A') }).catch(() => {});
+            coalescedTransport({ payload: null, signal: abortController.signal }).catch(() => {});
+            abortController.abort('o no B');
+            await jest.runAllTimersAsync();
+            const transportAbortSignal = mockTransport.mock.lastCall![0].signal!;
+            expect(transportAbortSignal.aborted).toBe(true);
+        });
         it('rejects with the signal reason when the abort event target is null', async () => {
             expect.assertions(2);
             const abortController = new AbortController();
