@@ -23,7 +23,7 @@ export async function raceStrategies<TConfig extends BaseTransactionConfirmation
     const abortController = new AbortController();
     if (callerAbortSignal) {
         const handleAbort = () => {
-            abortController.abort();
+            abortController.abort(callerAbortSignal.reason);
         };
         callerAbortSignal.addEventListener('abort', handleAbort, { signal: abortController.signal });
     }

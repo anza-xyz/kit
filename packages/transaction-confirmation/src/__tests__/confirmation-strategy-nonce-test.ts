@@ -222,4 +222,188 @@ describe('createNonceInvalidationPromiseFactory', () => {
             }),
         );
     });
+    it('throws if started aborted', async () => {
+        expect.assertions(3);
+        const abortController = new AbortController();
+        abortController.abort();
+        await expect(
+            getNonceInvalidationPromise({
+                abortSignal: abortController.signal,
+                commitment: 'finalized',
+                currentNonceValue: '4'.repeat(44) as Nonce,
+                nonceAccountAddress: '9'.repeat(44) as Address,
+            }),
+        ).rejects.toThrow(/operation was aborted/);
+        expect(createSubscriptionIterable).not.toHaveBeenCalled();
+        expect(getAccountInfoMock).not.toHaveBeenCalled();
+    });
+    it('throws if aborted while waiting for the account subscription', async () => {
+        expect.assertions(2);
+        const abortController = new AbortController();
+        let resolveSubscription!: (value: unknown) => void;
+        createSubscriptionIterable.mockReturnValue(
+            new Promise(resolve => {
+                resolveSubscription = resolve;
+            }),
+        );
+        const invalidationPromise = getNonceInvalidationPromise({
+            abortSignal: abortController.signal,
+            commitment: 'finalized',
+            currentNonceValue: '4'.repeat(44) as Nonce,
+            nonceAccountAddress: '9'.repeat(44) as Address,
+        });
+        await jest.runAllTimersAsync();
+        abortController.abort();
+        resolveSubscription({
+            [Symbol.asyncIterator]: accountNotificationGenerator,
+        });
+        await expect(invalidationPromise).rejects.toThrow(/operation was aborted/);
+        expect(getAccountInfoMock).not.toHaveBeenCalled();
+    });
+    it('throws if aborted while waiting for the account info query', async () => {
+        expect.assertions(1);
+        const abortController = new AbortController();
+        let resolveAccountInfo!: (value: { value: { data: [string, string] } }) => void;
+        getAccountInfoMock.mockReturnValue(
+            new Promise(resolve => {
+                resolveAccountInfo = resolve;
+            }),
+        );
+        const invalidationPromise = getNonceInvalidationPromise({
+            abortSignal: abortController.signal,
+            commitment: 'finalized',
+            currentNonceValue: '4'.repeat(44) as Nonce,
+            nonceAccountAddress: '9'.repeat(44) as Address,
+        });
+        await jest.runAllTimersAsync();
+        abortController.abort();
+        resolveAccountInfo({
+            value: {
+                data: ['5'.repeat(44), 'base58'],
+            },
+        });
+        await expect(invalidationPromise).rejects.toThrow(/operation was aborted/);
+    });
+    it('throws if aborted while the account subscription is working', async () => {
+        expect.assertions(1);
+        const abortController = new AbortController();
+        let resolveAccountSubscription!: () => void;
+        const accountSubscriptionReturnPromise = new Promise<void>(resolve => {
+            resolveAccountSubscription = resolve;
+        });
+        accountNotificationGenerator.mockImplementation(
+            // eslint-disable-next-line require-yield
+            async function* () {
+                await accountSubscriptionReturnPromise;
+            },
+        );
+        const invalidationPromise = getNonceInvalidationPromise({
+            abortSignal: abortController.signal,
+            commitment: 'finalized',
+            currentNonceValue: '4'.repeat(44) as Nonce,
+            nonceAccountAddress: '9'.repeat(44) as Address,
+        });
+        await jest.runAllTimersAsync();
+        abortController.abort();
+        resolveAccountSubscription();
+        await expect(invalidationPromise).rejects.toThrow(/operation was aborted/);
+    });
+    it('continues to pend when the account subscription ends without yielding an invalid nonce', async () => {
+        expect.assertions(1);
+        accountNotificationGenerator.mockImplementation(
+            // eslint-disable-next-line require-yield
+            async function* () {
+                await Promise.resolve();
+            },
+        );
+        const invalidationPromise = getNonceInvalidationPromise({
+            abortSignal: new AbortController().signal,
+            commitment: 'finalized',
+            currentNonceValue: '4'.repeat(44) as Nonce,
+            nonceAccountAddress: '9'.repeat(44) as Address,
+        });
+        await jest.runAllTimersAsync();
+        await expect(Promise.race([invalidationPromise, Promise.resolve('pending')])).resolves.toBe('pending');
+    });
+    it('aborts the cleanup signal when setting up the account subscription fails', async () => {
+        expect.assertions(2);
+        const abortController = new AbortController();
+        const addEventListenerSpy = jest.spyOn(abortController.signal, 'addEventListener');
+        createSubscriptionIterable.mockRejectedValue(new Error('o no'));
+        await expect(
+            getNonceInvalidationPromise({
+                abortSignal: abortController.signal,
+                commitment: 'finalized',
+                currentNonceValue: '4'.repeat(44) as Nonce,
+                nonceAccountAddress: '9'.repeat(44) as Address,
+            }),
+        ).rejects.toThrow('o no');
+        const cleanupSignal = (addEventListenerSpy.mock.calls[0][2] as { signal: AbortSignal }).signal;
+        expect(cleanupSignal.aborted).toBe(true);
+    });
+    it('forwards the abort reason when the caller aborts', async () => {
+        expect.assertions(2);
+        const abortController = new AbortController();
+        const abortReason = new Error('custom abort reason');
+        getNonceInvalidationPromise({
+            abortSignal: abortController.signal,
+            commitment: 'finalized',
+            currentNonceValue: '4'.repeat(44) as Nonce,
+            nonceAccountAddress: '9'.repeat(44) as Address,
+        }).catch(() => {});
+        await jest.runAllTimersAsync();
+        abortController.abort(abortReason);
+        expect(createSubscriptionIterable).toHaveBeenCalledWith({
+            abortSignal: expect.objectContaining({ aborted: true, reason: abortReason }),
+        });
+        expect(getAccountInfoMock).toHaveBeenCalledWith({
+            abortSignal: expect.objectContaining({ aborted: true, reason: abortReason }),
+        });
+    });
+    it('throws if aborted after the account subscription ends without yielding an invalid nonce', async () => {
+        expect.assertions(2);
+        const abortController = new AbortController();
+        const abortReason = new Error('custom abort reason');
+        getAccountInfoMock.mockResolvedValue({
+            value: {
+                data: ['4'.repeat(44), 'base58'],
+            },
+        });
+        accountNotificationGenerator.mockImplementation(
+            // eslint-disable-next-line require-yield
+            async function* () {
+                await Promise.resolve();
+            },
+        );
+        const invalidationPromise = getNonceInvalidationPromise({
+            abortSignal: abortController.signal,
+            commitment: 'finalized',
+            currentNonceValue: '4'.repeat(44) as Nonce,
+            nonceAccountAddress: '9'.repeat(44) as Address,
+        });
+        await jest.runAllTimersAsync();
+        await expect(Promise.race([invalidationPromise, Promise.resolve('pending')])).resolves.toBe('pending');
+        abortController.abort(abortReason);
+        await expect(invalidationPromise).rejects.toBe(abortReason);
+    });
+    it('throws if aborted before processing a queued account notification', async () => {
+        expect.assertions(1);
+        const abortController = new AbortController();
+        let resolveNotification!: (value: { value: { data: string[] } }) => void;
+        accountNotificationGenerator.mockImplementation(async function* () {
+            yield await new Promise(resolve => {
+                resolveNotification = resolve;
+            });
+        });
+        const invalidationPromise = getNonceInvalidationPromise({
+            abortSignal: abortController.signal,
+            commitment: 'finalized',
+            currentNonceValue: '4'.repeat(44) as Nonce,
+            nonceAccountAddress: '9'.repeat(44) as Address,
+        });
+        await jest.runAllTimersAsync();
+        abortController.abort();
+        resolveNotification({ value: { data: getBase64EncodedNonceAccountData('5'.repeat(44) as Nonce) } });
+        await expect(invalidationPromise).rejects.toThrow(/operation was aborted/);
+    });
 });
