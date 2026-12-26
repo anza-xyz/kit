@@ -2,6 +2,7 @@ import type {
     Base58EncodedBytes,
     Blockhash,
     Commitment,
+    InstructionDataEncoding,
     Reward,
     Slot,
     TransactionForAccounts,
@@ -58,7 +59,7 @@ type GetBlockCommonConfig = Readonly<{
      * is `"confirmed"` unless configured otherwise. Unmitigated by an API layer on the client, the
      * default commitment applied by the server is `"finalized"`.
      */
-    commitment?: Omit<Commitment, 'processed'>;
+    commitment?: Exclude<Commitment, 'processed'>;
     /**
      * Determines how the transaction property should be encoded in the response.
      *
@@ -73,11 +74,20 @@ type GetBlockCommonConfig = Readonly<{
      * - `'jsonParsed'` produces an object with `message` and `signatures` properties. This property
      *   will cause the server to attempt to process each instruction using a parser specific to its
      *   program. If successful, the parsed instruction will be returned in the response as JSON.
-     *   Otherwise, each instruction will be returned according to the rules of `'json'` encoding.
+     *   Otherwise, the instruction includes its account addresses, program address and raw data.
      *
      * @defaultValue "json"
      */
     encoding?: GetBlockEncoding;
+    /**
+     * Encoding of raw instruction data in the message and inner instructions for `json` and
+     * `jsonParsed`. The default is a base58 string. Request `'base64'` for a `[data, 'base64']`
+     * tuple on servers that support this option. Fully parsed instructions are unchanged.
+     * Ignored for binary transaction encodings and when `transactionDetails` is not `full`.
+     *
+     * @defaultValue "base58"
+     */
+    instructionDataEncoding?: InstructionDataEncoding;
     /**
      * The newest transaction version that the caller wants to receive in the response. This
      * argument has no effect unless the {@link GetBlockCommonConfig.transactionDetails | transactionDetails}
@@ -115,7 +125,13 @@ type GetBlockTransactionDetailsMode = 'accounts' | 'full' | 'none' | 'signatures
 
 type GetBlockMaxSupportedTransactionVersion = Exclude<TransactionVersion, 'legacy'>;
 
-export type GetBlockApi = {
+/**
+ * Returns information about a confirmed block, with optional transaction details and rewards.
+ */
+// eslint-disable-next-line @typescript-eslint/sort-type-constituents -- Keep the default overload last for ReturnType.
+export type GetBlockApi = GetBlockBinaryAndPartialApi & GetBlockJsonApi<'base64'> & GetBlockJsonApi<'base58'>;
+
+type GetBlockBinaryAndPartialApi = {
     /**
      * Returns identity and transaction information about a confirmed block in the ledger
      *
@@ -403,6 +419,21 @@ export type GetBlockApi = {
               GetBlockApiResponseWithRewards &
               GetBlockApiResponseWithTransactions<TransactionForFullBase64<void>>)
         | null;
+};
+
+type GetBlockJsonConfig<TEncoding extends InstructionDataEncoding> = GetBlockCommonConfig &
+    (TEncoding extends 'base64'
+        ? Readonly<{ instructionDataEncoding: 'base64' }>
+        : Readonly<{ instructionDataEncoding?: 'base58' }>);
+
+type GetBlockDefaultJsonConfig<TEncoding extends InstructionDataEncoding> = Omit<
+    GetBlockJsonConfig<TEncoding>,
+    'maxSupportedTransactionVersion'
+> &
+    Readonly<{ encoding?: 'json'; transactionDetails?: 'full' }>;
+
+// Keep separate overloads for each instruction encoding so Rpc can infer the result of send().
+type GetBlockJsonApi<TEncoding extends InstructionDataEncoding> = {
     /**
      * Returns identity and transaction information about a confirmed block in the ledger
      *
@@ -412,7 +443,7 @@ export type GetBlockApi = {
     getBlock(
         slot: Slot,
         // transactionDetails=full (default), encoding=jsonParsed, rewards=false, maxSupportedTransactionVersion=0
-        config: GetBlockCommonConfig &
+        config: GetBlockJsonConfig<TEncoding> &
             Readonly<{
                 encoding: 'jsonParsed';
                 maxSupportedTransactionVersion: GetBlockMaxSupportedTransactionVersion;
@@ -421,7 +452,9 @@ export type GetBlockApi = {
             }>,
     ):
         | (GetBlockApiResponseBase &
-              GetBlockApiResponseWithTransactions<TransactionForFullJsonParsed<GetBlockMaxSupportedTransactionVersion>>)
+              GetBlockApiResponseWithTransactions<
+                  TransactionForFullJsonParsed<GetBlockMaxSupportedTransactionVersion, TEncoding>
+              >)
         | null;
     /**
      * Returns identity and transaction information about a confirmed block in the ledger
@@ -432,13 +465,15 @@ export type GetBlockApi = {
     getBlock(
         slot: Slot,
         // transactionDetails=full (default), encoding=jsonParsed, rewards=false, maxSupportedTransactionVersion=missing
-        config: Omit<GetBlockCommonConfig, 'maxSupportedTransactionVersion'> &
+        config: Omit<GetBlockJsonConfig<TEncoding>, 'maxSupportedTransactionVersion'> &
             Readonly<{
                 encoding: 'jsonParsed';
                 rewards: false;
                 transactionDetails?: 'full';
             }>,
-    ): (GetBlockApiResponseBase & GetBlockApiResponseWithTransactions<TransactionForFullJsonParsed<void>>) | null;
+    ):
+        | (GetBlockApiResponseBase & GetBlockApiResponseWithTransactions<TransactionForFullJsonParsed<void, TEncoding>>)
+        | null;
     /**
      * Returns identity and transaction information about a confirmed block in the ledger
      *
@@ -448,7 +483,7 @@ export type GetBlockApi = {
     getBlock(
         slot: Slot,
         // transactionDetails=full (default), encoding=jsonParsed, rewards=missing/true, maxSupportedTransactionVersion=0
-        config: GetBlockCommonConfig &
+        config: GetBlockJsonConfig<TEncoding> &
             Readonly<{
                 encoding: 'jsonParsed';
                 maxSupportedTransactionVersion: GetBlockMaxSupportedTransactionVersion;
@@ -457,7 +492,9 @@ export type GetBlockApi = {
     ):
         | (GetBlockApiResponseBase &
               GetBlockApiResponseWithRewards &
-              GetBlockApiResponseWithTransactions<TransactionForFullJsonParsed<GetBlockMaxSupportedTransactionVersion>>)
+              GetBlockApiResponseWithTransactions<
+                  TransactionForFullJsonParsed<GetBlockMaxSupportedTransactionVersion, TEncoding>
+              >)
         | null;
     /**
      * Returns identity and transaction information about a confirmed block in the ledger
@@ -468,7 +505,7 @@ export type GetBlockApi = {
     getBlock(
         slot: Slot,
         // transactionDetails=full (default), encoding=jsonParsed, rewards=missing/true, maxSupportedTransactionVersion=missing
-        config: Omit<GetBlockCommonConfig, 'maxSupportedTransactionVersion'> &
+        config: Omit<GetBlockJsonConfig<TEncoding>, 'maxSupportedTransactionVersion'> &
             Readonly<{
                 encoding: 'jsonParsed';
                 rewards?: boolean;
@@ -477,7 +514,7 @@ export type GetBlockApi = {
     ):
         | (GetBlockApiResponseBase &
               GetBlockApiResponseWithRewards &
-              GetBlockApiResponseWithTransactions<TransactionForFullJsonParsed<void>>)
+              GetBlockApiResponseWithTransactions<TransactionForFullJsonParsed<void, TEncoding>>)
         | null;
     /**
      * Returns identity and transaction information about a confirmed block in the ledger
@@ -488,7 +525,7 @@ export type GetBlockApi = {
     getBlock(
         slot: Slot,
         // transactionDetails=full (default), encoding=json (default), rewards=false, maxSupportedTransactionVersion=0
-        config: GetBlockCommonConfig &
+        config: GetBlockJsonConfig<TEncoding> &
             Readonly<{
                 encoding?: 'json';
                 maxSupportedTransactionVersion: GetBlockMaxSupportedTransactionVersion;
@@ -497,7 +534,9 @@ export type GetBlockApi = {
             }>,
     ):
         | (GetBlockApiResponseBase &
-              GetBlockApiResponseWithTransactions<TransactionForFullJson<GetBlockMaxSupportedTransactionVersion>>)
+              GetBlockApiResponseWithTransactions<
+                  TransactionForFullJson<GetBlockMaxSupportedTransactionVersion, TEncoding>
+              >)
         | null;
     /**
      * Returns identity and transaction information about a confirmed block in the ledger
@@ -508,13 +547,13 @@ export type GetBlockApi = {
     getBlock(
         slot: Slot,
         // transactionDetails=full (default), encoding=json (default), rewards=false, maxSupportedTransactionVersion=missing
-        config: Omit<GetBlockCommonConfig, 'maxSupportedTransactionVersion'> &
+        config: Omit<GetBlockJsonConfig<TEncoding>, 'maxSupportedTransactionVersion'> &
             Readonly<{
                 encoding?: 'json';
                 rewards: false;
                 transactionDetails?: 'full';
             }>,
-    ): (GetBlockApiResponseBase & GetBlockApiResponseWithTransactions<TransactionForFullJson<void>>) | null;
+    ): (GetBlockApiResponseBase & GetBlockApiResponseWithTransactions<TransactionForFullJson<void, TEncoding>>) | null;
     /**
      * Returns identity and transaction information about a confirmed block in the ledger
      *
@@ -524,7 +563,7 @@ export type GetBlockApi = {
     getBlock(
         slot: Slot,
         // transactionDetails=full (default), encoding=json (default), rewards=missing/true, maxSupportedTransactionVersion=0
-        config: GetBlockCommonConfig &
+        config: GetBlockJsonConfig<TEncoding> &
             Readonly<{
                 encoding?: 'json';
                 maxSupportedTransactionVersion: GetBlockMaxSupportedTransactionVersion;
@@ -533,7 +572,9 @@ export type GetBlockApi = {
     ):
         | (GetBlockApiResponseBase &
               GetBlockApiResponseWithRewards &
-              GetBlockApiResponseWithTransactions<TransactionForFullJson<GetBlockMaxSupportedTransactionVersion>>)
+              GetBlockApiResponseWithTransactions<
+                  TransactionForFullJson<GetBlockMaxSupportedTransactionVersion, TEncoding>
+              >)
         | null;
     /**
      * Returns identity and transaction information about a confirmed block in the ledger
@@ -544,14 +585,12 @@ export type GetBlockApi = {
     getBlock(
         slot: Slot,
         // transactionDetails=full (default), encoding=json (default), rewards=missing/true, maxSupportedTransactionVersion=missing
-        config?: Omit<GetBlockCommonConfig, 'maxSupportedTransactionVersion'> &
-            Readonly<{
-                encoding?: 'json';
-                transactionDetails?: 'full';
-            }>,
+        ...args: TEncoding extends 'base64'
+            ? [config: GetBlockDefaultJsonConfig<TEncoding>]
+            : [config?: GetBlockDefaultJsonConfig<TEncoding>]
     ):
         | (GetBlockApiResponseBase &
               GetBlockApiResponseWithRewards &
-              GetBlockApiResponseWithTransactions<TransactionForFullJson<void>>)
+              GetBlockApiResponseWithTransactions<TransactionForFullJson<void, TEncoding>>)
         | null;
 };

@@ -3,6 +3,7 @@ import type {
     Base58EncodedDataResponse,
     Base64EncodedDataResponse,
     Commitment,
+    InstructionDataEncoding,
     Slot,
     UnixTimestamp,
 } from '@solana/rpc-types';
@@ -18,6 +19,8 @@ import type {
     TransactionMetaLoadedAddresses,
 } from './transaction-meta';
 
+type GetTransactionMaxSupportedTransactionVersion = Exclude<TransactionVersion, 'legacy'>;
+
 type GetTransactionCommonConfig<TMaxSupportedTransactionVersion> = Readonly<{
     /**
      * Fetch the transaction details as of the highest slot that has reached this level of
@@ -28,7 +31,7 @@ type GetTransactionCommonConfig<TMaxSupportedTransactionVersion> = Readonly<{
      * is `"confirmed"` unless configured otherwise. Unmitigated by an API layer on the client, the
      * default commitment applied by the server is `"finalized"`.
      */
-    commitment?: Commitment;
+    commitment?: Exclude<Commitment, 'processed'>;
     /**
      * Determines how the transaction should be encoded in the response.
      *
@@ -41,9 +44,18 @@ type GetTransactionCommonConfig<TMaxSupportedTransactionVersion> = Readonly<{
      *   further process using account parsers and parsers specific to the transaction instructions'
      *   owning program. Whenever an instruction parser is successful, instruction will consist of
      *   parsed data as JSON. Otherwise, the instruction will materialize as a list of accounts, a
-     *   program address, and base64-encoded instruction data.
+     *   program address, and raw instruction data.
      */
-    encoding: 'base58' | 'base64' | 'json' | 'jsonParsed';
+    encoding?: 'base58' | 'base64' | 'json' | 'jsonParsed';
+    /**
+     * Encoding of raw instruction data in the message and inner instructions for `json` and
+     * `jsonParsed`. The default is a base58 string. Request `'base64'` for a `[data, 'base64']`
+     * tuple on servers that support this option. Fully parsed instructions are unchanged.
+     * Ignored for binary transaction encodings.
+     *
+     * @defaultValue "base58"
+     */
+    instructionDataEncoding?: InstructionDataEncoding;
     /**
      * The newest transaction version that the caller wants to receive in the response.
      *
@@ -90,9 +102,12 @@ type GetTransactionApiResponseEnvelope<TMaxSupportedTransactionVersion extends T
  * `'json'`. `loadedAddresses` is only populated when
  * `TMaxSupportedTransactionVersion` is set on the request.
  */
-type TransactionMetaNotParsed<TMaxSupportedTransactionVersion extends TransactionVersion | void = void> =
+type TransactionMetaNotParsed<
+    TMaxSupportedTransactionVersion extends TransactionVersion | void = void,
+    TEncoding extends InstructionDataEncoding = 'base58',
+> =
     | (TransactionMetaBase &
-          TransactionMetaInnerInstructionsNotParsed &
+          TransactionMetaInnerInstructionsNotParsed<TEncoding> &
           (TMaxSupportedTransactionVersion extends void ? Record<string, never> : TransactionMetaLoadedAddresses))
     | null;
 
@@ -120,12 +135,14 @@ export type GetTransactionApiResponseBase58<TMaxSupportedTransactionVersion exte
  * The shape of a non-null `getTransaction` response when called with
  * `encoding: 'json'` (the default).
  */
-export type GetTransactionApiResponseJson<TMaxSupportedTransactionVersion extends TransactionVersion | void = void> =
-    GetTransactionApiResponseEnvelope<TMaxSupportedTransactionVersion> & {
-        meta: TransactionMetaNotParsed<TMaxSupportedTransactionVersion>;
-        transaction: TransactionJson &
-            (TMaxSupportedTransactionVersion extends void ? Record<string, never> : TransactionAddressTableLookups);
-    };
+export type GetTransactionApiResponseJson<
+    TMaxSupportedTransactionVersion extends TransactionVersion | void = void,
+    TEncoding extends InstructionDataEncoding = 'base58',
+> = GetTransactionApiResponseEnvelope<TMaxSupportedTransactionVersion> & {
+    meta: TransactionMetaNotParsed<TMaxSupportedTransactionVersion, TEncoding>;
+    transaction: TransactionJson<TEncoding> &
+        (TMaxSupportedTransactionVersion extends void ? Record<string, never> : TransactionAddressTableLookups);
+};
 
 /**
  * The shape of a non-null `getTransaction` response when called with
@@ -134,13 +151,31 @@ export type GetTransactionApiResponseJson<TMaxSupportedTransactionVersion extend
  */
 export type GetTransactionApiResponseJsonParsed<
     TMaxSupportedTransactionVersion extends TransactionVersion | void = void,
+    TEncoding extends InstructionDataEncoding = 'base58',
 > = GetTransactionApiResponseEnvelope<TMaxSupportedTransactionVersion> & {
-    meta: (TransactionMetaBase & TransactionMetaInnerInstructionsParsed) | null;
-    transaction: TransactionJsonParsed &
+    meta: (TransactionMetaBase & TransactionMetaInnerInstructionsParsed<TEncoding>) | null;
+    transaction: TransactionJsonParsed<TEncoding> &
         (TMaxSupportedTransactionVersion extends void ? Record<string, never> : TransactionAddressTableLookups);
 };
 
+/**
+ * Returns a confirmed transaction by its first signature.
+ */
 export type GetTransactionApi = {
+    /**
+     * Returns a confirmed transaction in `jsonParsed` with raw instruction data as `[data, 'base64']`.
+     *
+     * {@label parsed--base64-instruction-data}
+     * @see https://solana.com/docs/rpc/http/gettransaction
+     */
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
+        signature: Signature,
+        config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
+            Readonly<{
+                encoding: 'jsonParsed';
+                instructionDataEncoding: 'base64';
+            }>,
+    ): GetTransactionApiResponseJsonParsed<TMaxSupportedTransactionVersion, 'base64'> | null;
     /**
      * Returns details of the confirmed transaction identified by the given signature.
      *
@@ -152,16 +187,17 @@ export type GetTransactionApi = {
      * attempt to further process using account parsers and parsers specific to the transaction
      * instructions' owning program. Whenever an instruction parser is successful, instruction will
      * consist of parsed data as JSON. Otherwise, the instruction will materialize as a list of
-     * accounts, a program address, and base64-encoded instruction data.
+     * accounts, a program address, and raw instruction data.
      *
      * {@label parsed}
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
-    getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
         signature: Signature,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
                 encoding: 'jsonParsed';
+                instructionDataEncoding?: 'base58';
             }>,
     ): GetTransactionApiResponseJsonParsed<TMaxSupportedTransactionVersion> | null;
     /**
@@ -177,7 +213,7 @@ export type GetTransactionApi = {
      * {@label base64}
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
-    getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
         signature: Signature,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
@@ -197,13 +233,27 @@ export type GetTransactionApi = {
      * {@label base58}
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
-    getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
         signature: Signature,
         config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
                 encoding: 'base58';
             }>,
     ): GetTransactionApiResponseBase58<TMaxSupportedTransactionVersion> | null;
+    /**
+     * Returns a confirmed transaction in `json` with raw instruction data as `[data, 'base64']`.
+     *
+     * {@label json--base64-instruction-data}
+     * @see https://solana.com/docs/rpc/http/gettransaction
+     */
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
+        signature: Signature,
+        config: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
+            Readonly<{
+                encoding?: 'json';
+                instructionDataEncoding: 'base64';
+            }>,
+    ): GetTransactionApiResponseJson<TMaxSupportedTransactionVersion, 'base64'> | null;
     /**
      * Returns details of the confirmed transaction identified by the given signature.
      *
@@ -216,11 +266,12 @@ export type GetTransactionApi = {
      * {@label json}
      * @see https://solana.com/docs/rpc/http/gettransaction
      */
-    getTransaction<TMaxSupportedTransactionVersion extends TransactionVersion | void = void>(
+    getTransaction<TMaxSupportedTransactionVersion extends GetTransactionMaxSupportedTransactionVersion | void = void>(
         signature: Signature,
         config?: GetTransactionCommonConfig<TMaxSupportedTransactionVersion> &
             Readonly<{
                 encoding?: 'json';
+                instructionDataEncoding?: 'base58';
             }>,
     ): GetTransactionApiResponseJson<TMaxSupportedTransactionVersion> | null;
 };

@@ -1,7 +1,11 @@
 import '@solana/test-matchers/toBeFrozenObject';
 
 import { Address } from '@solana/addresses';
-import { SOLANA_ERROR__TRANSACTION__LOADED_ACCOUNTS_DATA_SIZE_LIMIT_OUT_OF_RANGE, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__LOADED_ACCOUNTS_DATA_SIZE_LIMIT_OUT_OF_RANGE,
+    SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
+    SolanaError,
+} from '@solana/errors';
 
 import {
     COMPUTE_BUDGET_PROGRAM_ADDRESS,
@@ -293,4 +297,20 @@ describe('getTransactionMessageLoadedAccountsDataSizeLimit', () => {
             });
         },
     );
+});
+
+describe('given a transaction message with an unsupported version', () => {
+    const unsupportedTx = { instructions: [], version: 2 } as unknown as TransactionMessage;
+
+    it('throws when getting the loaded accounts data size limit', () => {
+        expect(() => getTransactionMessageLoadedAccountsDataSizeLimit(unsupportedTx)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, { unsupportedVersion: 2 }),
+        );
+    });
+
+    it('throws when setting the loaded accounts data size limit', () => {
+        expect(() =>
+            setTransactionMessageLoadedAccountsDataSizeLimit(LOADED_ACCOUNTS_DATA_SIZE_LIMIT_A, unsupportedTx),
+        ).toThrow(new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, { unsupportedVersion: 2 }));
+    });
 });

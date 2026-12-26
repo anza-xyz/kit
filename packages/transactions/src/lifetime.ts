@@ -229,7 +229,7 @@ export async function getTransactionLifetimeConstraintFromCompiledTransactionMes
     }
 
     throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
-        unsupportedVersion: version,
+        unsupportedVersion: version satisfies never,
     });
 }
 

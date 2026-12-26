@@ -61,7 +61,7 @@ void (async () => {
     {
         const response = await rpc
             .getBlock(0n, {
-                commitment: 'processed',
+                commitment: 'confirmed',
                 encoding: 'base64',
                 maxSupportedTransactionVersion: 0,
                 rewards: false,
@@ -1259,6 +1259,36 @@ void (async () => {
                 version: 'legacy';
             })[];
             response.rewards satisfies readonly Reward[];
+        }
+    }
+});
+
+void (async () => {
+    // [DESCRIBE] The `commitment` config of getBlock.
+    {
+        // Accepts `confirmed` and `finalized`.
+        rpc.getBlock(0n, { commitment: 'confirmed' });
+        rpc.getBlock(0n, { commitment: 'finalized' });
+    }
+    {
+        // Rejects `processed`, which the server does not support for this method.
+        // @ts-expect-error `processed` is not a supported commitment
+        rpc.getBlock(0n, { commitment: 'processed' });
+    }
+    {
+        // Rejects arbitrary strings.
+        // @ts-expect-error not a commitment
+        rpc.getBlock(0n, { commitment: 'banana' });
+    }
+
+    // [DESCRIBE] The account keys of a versioned jsonParsed getBlock response.
+    {
+        // Can come from a lookup table.
+        const response = await rpc
+            .getBlock(0n, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, transactionDetails: 'full' })
+            .send();
+        if (response) {
+            'lookupTable' satisfies (typeof response)['transactions'][number]['transaction']['message']['accountKeys'][number]['source'];
         }
     }
 });

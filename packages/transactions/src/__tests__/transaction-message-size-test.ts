@@ -1,5 +1,9 @@
 import { address } from '@solana/addresses';
-import { SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__EXCEEDS_SIZE_LIMIT,
+    SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
+    SolanaError,
+} from '@solana/errors';
 import { pipe } from '@solana/functional';
 import type { Blockhash } from '@solana/rpc-types';
 import {
@@ -58,6 +62,15 @@ describe('getTransactionMessageSizeLimit', () => {
 
     it('returns V1_TRANSACTION_SIZE_LIMIT for a v1 transaction message', () => {
         expect(getTransactionMessageSizeLimit(SMALL_V1_TRANSACTION_MESSAGE)).toBe(V1_TRANSACTION_SIZE_LIMIT);
+    });
+
+    it('throws for a transaction message with an unsupported version', () => {
+        const unsupportedMessage = { ...SMALL_V1_TRANSACTION_MESSAGE, version: 2 } as unknown as Parameters<
+            typeof getTransactionMessageSizeLimit
+        >[0];
+        expect(() => getTransactionMessageSizeLimit(unsupportedMessage)).toThrow(
+            new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, { unsupportedVersion: 2 }),
+        );
     });
 });
 

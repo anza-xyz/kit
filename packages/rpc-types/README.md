@@ -19,6 +19,16 @@ This package defines types for values used in the [Solana JSON-RPC](https://docs
 
 A type that enumerates the possible commitment statuses &ndash; each a measure of the network confirmation and stake levels on a particular block. On Alpenglow clusters, including mainnet, `confirmed` is equivalent to `finalized`. Read more about the statuses themselves, [here](https://solana.com/docs/rpc#configuring-state-commitment).
 
+### `EncodedInstructionData<TEncoding>`
+
+`InstructionDataEncoding` accepts `'base58'` or `'base64'`. The default `EncodedInstructionData` is a `Base58EncodedBytes` string. `EncodedInstructionData<'base64'>` is a `Base64EncodedDataResponse` tuple. To read stored JSON that can contain either format, narrow the data by its shape.
+
+```ts
+function getInstructionEncoding(data: EncodedInstructionData<InstructionDataEncoding>): InstructionDataEncoding {
+    return typeof data === 'string' ? 'base58' : data[1];
+}
+```
+
 ### `Lamports`
 
 This type represents an integer value denominated in Lamports (ie. $1 \times 10^{-9}$ &#x25CE;). It is represented as a `bigint` in client code and an `u64` in server code.

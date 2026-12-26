@@ -5,6 +5,7 @@ import {
     SOLANA_ERROR__TRANSACTION__FAILED_TO_ESTIMATE_COMPUTE_LIMIT,
     SOLANA_ERROR__TRANSACTION__FAILED_TO_ESTIMATE_LOADED_ACCOUNTS_DATA_SIZE_LIMIT,
     SOLANA_ERROR__TRANSACTION__FAILED_WHEN_SIMULATING_TO_ESTIMATE_RESOURCE_LIMITS,
+    SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SolanaError,
 } from '@solana/errors';
 import { pipe } from '@solana/functional';
@@ -90,7 +91,7 @@ export function estimateResourceLimitsFactory({
     >(transactionMessage: TTransactionMessage, config?: EstimateResourceLimitsConfig) {
         const { abortSignal, ...simulateConfig } = config ?? {};
         const replaceRecentBlockhash = !isTransactionMessageWithDurableNonceLifetime(transactionMessage);
-        const isDataSizeRequired = transactionMessage.version === 1;
+        const isDataSizeRequired = isLoadedAccountsDataSizeLimitRequired(transactionMessage);
 
         const transaction = pipe(
             transactionMessage,
@@ -209,9 +210,9 @@ export function estimateAndSetResourceLimitsFactory(
             existingComputeUnitLimit !== PROVISORY_LIMIT &&
             existingComputeUnitLimit !== MAX_COMPUTE_UNIT_LIMIT;
 
-        const isV1 = transactionMessage.version === 1;
+        const isDataSizeRequired = isLoadedAccountsDataSizeLimitRequired(transactionMessage);
         let loadedAccountsDataSizeLimitIsExplicit = true;
-        if (isV1) {
+        if (isDataSizeRequired) {
             const existingLoadedAccountsDataSizeLimit =
                 getTransactionMessageLoadedAccountsDataSizeLimit(transactionMessage);
             loadedAccountsDataSizeLimitIsExplicit =
@@ -230,7 +231,7 @@ export function estimateAndSetResourceLimitsFactory(
         if (!computeUnitLimitIsExplicit) {
             result = setTransactionMessageComputeUnitLimit(estimate.computeUnitLimit, result);
         }
-        if (isV1 && !loadedAccountsDataSizeLimitIsExplicit && 'loadedAccountsDataSizeLimit' in estimate) {
+        if (isDataSizeRequired && !loadedAccountsDataSizeLimitIsExplicit && 'loadedAccountsDataSizeLimit' in estimate) {
             result = setTransactionMessageLoadedAccountsDataSizeLimit(estimate.loadedAccountsDataSizeLimit, result);
         }
         return result;
@@ -266,7 +267,10 @@ export function fillTransactionMessageProvisoryResourceLimits<TTransactionMessag
     if (getTransactionMessageComputeUnitLimit(result) === undefined) {
         result = setTransactionMessageComputeUnitLimit(PROVISORY_LIMIT, result);
     }
-    if (result.version === 1 && getTransactionMessageLoadedAccountsDataSizeLimit(result) === undefined) {
+    if (
+        isLoadedAccountsDataSizeLimitRequired(result) &&
+        getTransactionMessageLoadedAccountsDataSizeLimit(result) === undefined
+    ) {
         // Reserve the field with zero so the estimator can distinguish it from every valid explicit limit.
         result = Object.freeze({
             ...result,
@@ -274,4 +278,21 @@ export function fillTransactionMessageProvisoryResourceLimits<TTransactionMessag
         }) as TTransactionMessage;
     }
     return result;
+}
+
+function isLoadedAccountsDataSizeLimitRequired(
+    transactionMessage: TransactionMessage,
+): transactionMessage is TransactionMessage & { version: 1 } {
+    const { version } = transactionMessage;
+    switch (version) {
+        case 'legacy':
+        case 0:
+            return false;
+        case 1:
+            return true;
+        default:
+            throw new SolanaError(SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, {
+                unsupportedVersion: version satisfies never,
+            });
+    }
 }
