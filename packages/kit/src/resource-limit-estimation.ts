@@ -19,7 +19,6 @@ import {
     setTransactionMessageLoadedAccountsDataSizeLimit,
     TransactionMessage,
     TransactionMessageWithFeePayer,
-    TransactionVersion,
 } from '@solana/transaction-messages';
 import { compileTransaction, getBase64EncodedWireTransaction } from '@solana/transactions';
 
@@ -92,7 +91,7 @@ export function estimateResourceLimitsFactory({
     >(transactionMessage: TTransactionMessage, config?: EstimateResourceLimitsConfig) {
         const { abortSignal, ...simulateConfig } = config ?? {};
         const replaceRecentBlockhash = !isTransactionMessageWithDurableNonceLifetime(transactionMessage);
-        const isDataSizeRequired = isLoadedAccountsDataSizeLimitRequired(transactionMessage.version);
+        const isDataSizeRequired = isLoadedAccountsDataSizeLimitRequired(transactionMessage);
 
         const transaction = pipe(
             transactionMessage,
@@ -211,7 +210,7 @@ export function estimateAndSetResourceLimitsFactory(
             existingComputeUnitLimit !== PROVISORY_LIMIT &&
             existingComputeUnitLimit !== MAX_COMPUTE_UNIT_LIMIT;
 
-        const isDataSizeRequired = isLoadedAccountsDataSizeLimitRequired(transactionMessage.version);
+        const isDataSizeRequired = isLoadedAccountsDataSizeLimitRequired(transactionMessage);
         let loadedAccountsDataSizeLimitIsExplicit = true;
         if (isDataSizeRequired) {
             const existingLoadedAccountsDataSizeLimit =
@@ -269,15 +268,22 @@ export function fillTransactionMessageProvisoryResourceLimits<TTransactionMessag
         result = setTransactionMessageComputeUnitLimit(PROVISORY_LIMIT, result);
     }
     if (
-        isLoadedAccountsDataSizeLimitRequired(result.version) &&
+        isLoadedAccountsDataSizeLimitRequired(result) &&
         getTransactionMessageLoadedAccountsDataSizeLimit(result) === undefined
     ) {
-        result = setTransactionMessageLoadedAccountsDataSizeLimit(PROVISORY_LIMIT, result);
+        // Reserve the field with zero so the estimator can distinguish it from every valid explicit limit.
+        result = Object.freeze({
+            ...result,
+            config: Object.freeze({ ...result.config, loadedAccountsDataSizeLimit: PROVISORY_LIMIT }),
+        }) as TTransactionMessage;
     }
     return result;
 }
 
-function isLoadedAccountsDataSizeLimitRequired(version: TransactionVersion): boolean {
+function isLoadedAccountsDataSizeLimitRequired(
+    transactionMessage: TransactionMessage,
+): transactionMessage is TransactionMessage & { version: 1 } {
+    const { version } = transactionMessage;
     switch (version) {
         case 'legacy':
         case 0:

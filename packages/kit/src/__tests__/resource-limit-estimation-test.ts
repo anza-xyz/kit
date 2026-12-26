@@ -310,7 +310,7 @@ describe('estimateAndSetResourceLimitsFactory', () => {
         expect.assertions(1);
         const mockEstimator = jest.fn().mockResolvedValue({ computeUnitLimit: 42, loadedAccountsDataSizeLimit: 1234 });
         const estimateAndSet = estimateAndSetResourceLimitsFactory(mockEstimator);
-        const message = setTransactionMessageLoadedAccountsDataSizeLimit(0, MOCK_V1_MESSAGE);
+        const message = fillTransactionMessageProvisoryResourceLimits(MOCK_V1_MESSAGE);
         const result = await estimateAndSet(message);
         expect(getTransactionMessageLoadedAccountsDataSizeLimit(result)).toBe(1234);
     });
@@ -381,6 +381,15 @@ describe('fillTransactionMessageProvisoryResourceLimits', () => {
         expect(getTransactionMessageLoadedAccountsDataSizeLimit(result)).toBe(0);
     });
 
+    it('preserves the existing v1 config when reserving space for the data size limit', () => {
+        const message = setTransactionMessageComputeUnitLimit(200_000, MOCK_V1_MESSAGE);
+        const result = fillTransactionMessageProvisoryResourceLimits(message);
+        expect(result.config).toStrictEqual({ computeUnitLimit: 200_000, loadedAccountsDataSizeLimit: 0 });
+        expect(Object.isFrozen(result)).toBe(true);
+        expect(Object.isFrozen(result.config)).toBe(true);
+        expect(message.config).toStrictEqual({ computeUnitLimit: 200_000 });
+    });
+
     it('preserves an existing compute unit limit', () => {
         const message = setTransactionMessageComputeUnitLimit(200_000, MOCK_V0_MESSAGE);
         const result = fillTransactionMessageProvisoryResourceLimits(message);
@@ -416,11 +425,7 @@ describe('fillTransactionMessageProvisoryResourceLimits', () => {
     });
 
     it('returns the same v1 reference when both limits are set to provisory values', () => {
-        const message = pipe(
-            MOCK_V1_MESSAGE,
-            m => setTransactionMessageComputeUnitLimit(0, m),
-            m => setTransactionMessageLoadedAccountsDataSizeLimit(0, m),
-        );
+        const message = fillTransactionMessageProvisoryResourceLimits(MOCK_V1_MESSAGE);
         const result = fillTransactionMessageProvisoryResourceLimits(message);
         expect(result).toBe(message);
     });

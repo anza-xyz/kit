@@ -1,7 +1,11 @@
 import '@solana/test-matchers/toBeFrozenObject';
 
 import { Address } from '@solana/addresses';
-import { SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED, SolanaError } from '@solana/errors';
+import {
+    SOLANA_ERROR__TRANSACTION__LOADED_ACCOUNTS_DATA_SIZE_LIMIT_OUT_OF_RANGE,
+    SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
+    SolanaError,
+} from '@solana/errors';
 
 import {
     COMPUTE_BUDGET_PROGRAM_ADDRESS,
@@ -22,6 +26,25 @@ const LOADED_ACCOUNTS_DATA_SIZE_LIMIT_A = 60_000;
 const LOADED_ACCOUNTS_DATA_SIZE_LIMIT_B = 100_000;
 
 describe('setTransactionMessageLoadedAccountsDataSizeLimit', () => {
+    describe.each(['legacy', 0, 1] as const)('given a %s transaction', version => {
+        const baseTx = { instructions: [], version } as TransactionMessage;
+        const max = 64 * 1024 * 1024;
+
+        it.each([0, -1, max + 1, 1.5, NaN, Infinity, -Infinity])('rejects a limit of %p bytes', limit => {
+            expect(() => setTransactionMessageLoadedAccountsDataSizeLimit(limit, baseTx)).toThrow(
+                new SolanaError(SOLANA_ERROR__TRANSACTION__LOADED_ACCOUNTS_DATA_SIZE_LIMIT_OUT_OF_RANGE, {
+                    loadedAccountsDataSizeLimit: limit,
+                    maxLoadedAccountsDataSizeLimit: max,
+                }),
+            );
+        });
+
+        it.each([1, 1025, max])('preserves a limit of %p bytes', limit => {
+            const tx = setTransactionMessageLoadedAccountsDataSizeLimit(limit, baseTx);
+            expect(getTransactionMessageLoadedAccountsDataSizeLimit(tx)).toBe(limit);
+        });
+    });
+
     describe('given a v1 transaction', () => {
         const baseTx: TransactionMessage & { version: 1 } = { instructions: [], version: 1 };
 
