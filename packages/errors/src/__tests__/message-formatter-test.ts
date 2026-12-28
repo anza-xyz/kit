@@ -204,13 +204,13 @@ describe('getErrorMessage', () => {
             const message = getErrorMessage(SOLANA_ERROR__INSTRUCTION_ERROR__UNKNOWN, { index: 0 });
             expect(message).toBe('Some instruction error (instruction #1)');
         });
-        it('uses one-based instruction numbering', () => {
+        it.each([5, '5'])('uses one-based instruction numbering for index %p', index => {
             const messagesSpy = jest.spyOn(MessagesModule, 'SolanaErrorMessages', 'get');
             // @ts-expect-error Mock error config doesn't conform to exported config.
             messagesSpy.mockReturnValue({
                 [SOLANA_ERROR__INSTRUCTION_ERROR__UNKNOWN]: 'Some instruction error',
             });
-            const message = getErrorMessage(SOLANA_ERROR__INSTRUCTION_ERROR__UNKNOWN, { index: 5 });
+            const message = getErrorMessage(SOLANA_ERROR__INSTRUCTION_ERROR__UNKNOWN, { index });
             expect(message).toBe('Some instruction error (instruction #6)');
         });
         it('appends the instruction number to error codes at the end of the instruction error range', () => {
