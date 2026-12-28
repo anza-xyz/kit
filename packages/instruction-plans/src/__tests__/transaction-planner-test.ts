@@ -497,6 +497,86 @@ describe('createTransactionPlanner', () => {
             );
         });
 
+        it('reuses the room left for onTransactionMessageUpdated in the next messages', async () => {
+            expect.assertions(2);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction } = getHelpers(createTransactionMessage);
+            const guard = instruction('guard', 42);
+            const planner = createTransactionPlanner({
+                createTransactionMessage,
+                maxInstructionsPerTransaction: 3,
+                onTransactionMessageUpdated: message => appendTransactionMessageInstructions([guard], message),
+            });
+            const instructionPlan = getMessagePackerInstructionPlanFromInstructions(
+                Array.from({ length: 10 }, (_, i) => instruction(`${i}`, 42)),
+            );
+            const getMessagePacker = jest.fn(instructionPlan.getMessagePacker);
+
+            const plan = await planner({ ...instructionPlan, getMessagePacker });
+
+            expect(flattenTransactionPlan(plan)).toHaveLength(5);
+            expect(getMessagePacker).toHaveBeenCalledTimes(2);
+        });
+
+        it('stops leaving room for onTransactionMessageUpdated when the next instruction needs it', async () => {
+            expect.assertions(1);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction, singleTransactionPlan, txPercent } = getHelpers(createTransactionMessage);
+            const guard = instruction('guard', txPercent(50));
+            const instructionA = instruction('A', txPercent(30));
+            const instructionB = instruction('B', txPercent(30));
+            const instructionC = instruction('C', txPercent(100));
+            const planner = createTransactionPlanner({
+                createTransactionMessage,
+                onTransactionMessageUpdated: appendInstructionWhen(guard, instructions =>
+                    instructions.includes(instructionA),
+                ),
+            });
+
+            await expect(
+                planner(getMessagePackerInstructionPlanFromInstructions([instructionA, instructionB, instructionC])),
+            ).resolves.toEqual(
+                sequentialTransactionPlan([
+                    singleTransactionPlan([instructionA, guard]),
+                    singleTransactionPlan([instructionB]),
+                    singleTransactionPlan([instructionC]),
+                ]),
+            );
+        });
+
+        it('does not lose packed instructions when a parallel plan offers several candidates', async () => {
+            expect.assertions(1);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction, singleTransactionPlan, txPercent } = getHelpers(createTransactionMessage);
+            const guard = instruction('guard', 42);
+            const instructionA = instruction('A', txPercent(60));
+            const instructionB = instruction('B', txPercent(60));
+            const packed = ['C', 'D', 'E'].map(seed => instruction(seed, 42));
+            const planner = createTransactionPlanner({
+                createTransactionMessage,
+                maxInstructionsPerTransaction: 2,
+                onTransactionMessageUpdated: appendInstructionWhen(guard, instructions =>
+                    instructions.some(ix => packed.includes(ix)),
+                ),
+            });
+
+            await expect(
+                planner(
+                    parallelInstructionPlan([
+                        singleInstructionPlan(instructionA),
+                        singleInstructionPlan(instructionB),
+                        getMessagePackerInstructionPlanFromInstructions(packed),
+                    ]),
+                ),
+            ).resolves.toEqual(
+                parallelTransactionPlan([
+                    singleTransactionPlan([instructionA]),
+                    singleTransactionPlan([instructionB]),
+                    ...packed.map(ix => singleTransactionPlan([ix, guard])),
+                ]),
+            );
+        });
+
         it('uses the max instruction limit when packing message packer plans', async () => {
             expect.assertions(1);
             const createTransactionMessage = createMockTransactionMessage;

@@ -355,6 +355,8 @@ function createRewindableMessagePacker(context: UpdateMessageContext, instructio
         config: MessagePackerConfig;
         message: TransactionMessage & TransactionMessageWithFeePayer;
     }[] = [];
+    const defaultConfig: MessagePackerConfig = { maxInstructions: context.maxInstructionsPerTransaction };
+    let latestConfig = defaultConfig;
     let messagePacker = instructionPlan.getMessagePacker();
 
     const packMessage = async (
@@ -366,6 +368,7 @@ function createRewindableMessagePacker(context: UpdateMessageContext, instructio
         try {
             const updatedMessage = await updateMessage(context, message, packedMessage);
             acceptedPacks.push({ config, message });
+            latestConfig = config;
             return updatedMessage;
         } catch (error) {
             messagePacker = instructionPlan.getMessagePacker();
@@ -387,8 +390,17 @@ function createRewindableMessagePacker(context: UpdateMessageContext, instructio
 
     return {
         done: () => messagePacker.done(),
-        packMessage: (message: TransactionMessage & TransactionMessageWithFeePayer) =>
-            packMessage(message, { maxInstructions: context.maxInstructionsPerTransaction }),
+        // Start with the room the latest message needed, as the next one is likely to need it too.
+        packMessage: async (message: TransactionMessage & TransactionMessageWithFeePayer) => {
+            try {
+                return await packMessage(message, latestConfig);
+            } catch (error) {
+                if (latestConfig === defaultConfig || !isMessagePackerErrorThatRequiresNewCandidate(error)) {
+                    throw error;
+                }
+                return await packMessage(message, defaultConfig);
+            }
+        },
     };
 }
 
