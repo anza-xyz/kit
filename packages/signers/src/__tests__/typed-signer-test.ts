@@ -38,6 +38,7 @@ import {
 } from '@solana/transactions';
 
 import { setTransactionMessageFeePayerSigner } from '../fee-payer-signer';
+import { generateKeyPairSigner } from '../keypair-signer';
 import {
     signAndSendTransactionWithSigners,
     signTransactionMessageWithSigners,
@@ -228,6 +229,36 @@ describe('createTypedSigner', () => {
         );
         // The typed signature survives a round trip through the wire format.
         expect(getTransactionDecoder().decode(getTransactionEncoder().encode(transaction))).toStrictEqual({
+            messageBytes: transaction.messageBytes,
+            signatures: transaction.signatures,
+        });
+    });
+
+    it('signs a v2 transaction with an Ed25519 fee payer and an ML-DSA-44 instruction signer', async () => {
+        expect.assertions(5);
+        const feePayer = await generateKeyPairSigner();
+        const message = appendTransactionMessageInstruction(
+            {
+                accounts: [{ address: signer.address, role: AccountRole.WRITABLE_SIGNER, signer }],
+                programAddress: '11111111111111111111111111111111' as Address,
+            },
+            setTransactionMessageLifetimeUsingBlockhash(
+                { blockhash: '11111111111111111111111111111111' as Blockhash, lastValidBlockHeight: 0n },
+                setTransactionMessageFeePayerSigner(feePayer, createTransactionMessage({ version: 2 })),
+            ),
+        );
+
+        const estimatedSize = getTransactionMessageSize(message);
+        const transaction = await signTransactionMessageWithSigners(message);
+        const wire = getTransactionEncoder().encode(transaction);
+        const start = transaction.messageBytes.length;
+
+        // The typed signer uses its own address as context, even when another account pays the fee.
+        expect(sign).toHaveBeenCalledWith(transaction.messageBytes, getAddressEncoder().encode(signer.address));
+        expect(wire).toHaveLength(estimatedSize);
+        expect(wire[start]).toBe(ED25519_SIGNATURE_SCHEME);
+        expect(wire[start + getTypedSignatureLength(ED25519_SIGNATURE_SCHEME)]).toBe(ML_DSA_44_SIGNATURE_SCHEME);
+        expect(getTransactionDecoder().decode(wire)).toStrictEqual({
             messageBytes: transaction.messageBytes,
             signatures: transaction.signatures,
         });
