@@ -187,6 +187,9 @@ export async function executeRpcPubSubSubscriptionPlan<TNotification>({
             signal.addEventListener('abort', handleAbort);
         }
     });
+    // Nothing awaits this promise until step 3. If step 2 throws, or an abort arrives before the
+    // message is sent, its rejection would otherwise go unhandled and crash a Node process.
+    abortPromise.catch(() => {});
     /**
      * STEP 2
      * Send the subscription request.
