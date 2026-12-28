@@ -20,7 +20,7 @@ import {
     TransactionMessage,
     TransactionMessageWithFeePayer,
 } from '@solana/transaction-messages';
-import { getTransactionMessageSize, ML_DSA_44_SIGNATURE_SCHEME } from '@solana/transactions';
+import { getTransactionMessageSize, ML_DSA_44_SIGNATURE_SCHEME, V1_TRANSACTION_SIZE_LIMIT } from '@solana/transactions';
 
 import {
     createTransactionPlanner,
@@ -2544,6 +2544,52 @@ describe('createTransactionPlanner', () => {
     });
 
     describe('typed signer scenarios', () => {
+        describe('with an Ed25519 fee payer and ML-DSA-44 instruction signers', () => {
+            const address = (i: number) => getAddressDecoder().decode(new Uint8Array(32).fill(i));
+            const createMessage = () =>
+                setTransactionMessageFeePayer(address(1), createTransactionMessage({ version: 2 }));
+            const { singleTransactionPlan } = getHelpers(createMessage);
+            const planner = createTransactionPlanner({ createTransactionMessage: createMessage });
+
+            function instruction(signerAddress: Address, dataLength: number) {
+                const signer = { address: signerAddress, scheme: ML_DSA_44_SIGNATURE_SCHEME };
+                return {
+                    accounts: [{ address: signerAddress, role: AccountRole.WRITABLE_SIGNER, signer }],
+                    data: new Uint8Array(dataLength),
+                    programAddress: address(2),
+                };
+            }
+
+            // Two distinct ML-DSA-44 signers leave 479 bytes for instruction data in this message.
+            it('packs both instructions when their signatures bring the transaction exactly to the limit', async () => {
+                expect.assertions(2);
+                const instructions = [instruction(address(3), 240), instruction(address(4), 239)];
+                const expected = singleTransactionPlan(instructions);
+                expect(getTransactionMessageSize(expected.message)).toBe(V1_TRANSACTION_SIZE_LIMIT);
+                await expect(planner(sequentialInstructionPlan(instructions))).resolves.toEqual(expected);
+            });
+
+            it('splits the instructions when their signatures put the transaction one byte over the limit', async () => {
+                expect.assertions(2);
+                const a = instruction(address(3), 240);
+                const b = instruction(address(4), 240);
+                expect(getTransactionMessageSize(singleTransactionPlan([a, b]).message)).toBe(
+                    V1_TRANSACTION_SIZE_LIMIT + 1,
+                );
+                await expect(planner(sequentialInstructionPlan([a, b]))).resolves.toEqual(
+                    sequentialTransactionPlan([singleTransactionPlan([a]), singleTransactionPlan([b])]),
+                );
+            });
+
+            it('packs both instructions when they share a signer address', async () => {
+                expect.assertions(1);
+                const instructions = [instruction(address(3), 240), instruction(address(3), 240)];
+                await expect(planner(sequentialInstructionPlan(instructions))).resolves.toEqual(
+                    singleTransactionPlan(instructions),
+                );
+            });
+        });
+
         it('splits instructions that only fit together if the fee payer is counted as an Ed25519 signer', async () => {
             expect.assertions(1);
             const feePayer = {
