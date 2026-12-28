@@ -98,7 +98,8 @@ export function getHumanReadableErrorMessage<TErrorCode extends SolanaErrorCode>
         code < SOLANA_ERROR__INSTRUCTION_ERROR__UNKNOWN + INSTRUCTION_ERROR_RANGE_SIZE &&
         'index' in context
     ) {
-        message += ` (instruction #${(context as { index: number }).index + 1})`;
+        // The CLI decodes context fields as strings, while local errors carry a numeric index.
+        message += ` (instruction #${Number(context.index) + 1})`;
     }
     return message;
 }
