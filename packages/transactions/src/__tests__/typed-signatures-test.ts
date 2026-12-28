@@ -1,4 +1,5 @@
 import { getAddressDecoder, getAddressEncoder, isOffCurveAddress, isProgramDerivedAddress } from '@solana/addresses';
+import { getBase64Encoder } from '@solana/codecs-strings';
 import {
     SOLANA_ERROR__ADDRESSES__PDA_BUMP_SEED_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__INVALID_TYPED_SIGNATURE_LENGTH,
@@ -155,6 +156,17 @@ describe('getTypedSignerAddress', () => {
             ),
         );
         expect(higherBumpsOffCurve.every(offCurve => !offCurve)).toBe(true);
+    });
+
+    it('matches the ML-DSA-44 address and canonical bump in the Blueshift Rust test vector', async () => {
+        expect.assertions(1);
+        // Public key for seed 00 01 ... 1f. The Rust test pins the public key hash, address and bump.
+        // https://github.com/blueshift-gg/solana-sdk/blob/68650ae75301f169e060698457594c9339b1bb4f/ml-dsa-keypair/src/lib.rs#L211-L230
+        const referencePublicKey = getBase64Encoder().encode(
+            'TCtTIq2G9ZrHMFR1tlC+ovHPzly6WqJJaUGKxq6KETpNWDwMm8JIz/HiFAExxCCbhsXitvQowzI3QcFwqWVEc+AgNINx/rxhP8Mc6411XV4zTbuDINHM21ImJzN5GqT2k8An6ql6yE+unJVxIxG+2+CjxKKMyjHF7PCCBWLcQCmluXCjL6rMEM2FbBPWKrYrLtAzalsEG4LNKB+WecLM4UDp3F0RtQmtOIhOIVFRh+tFbh78cNrhQnYaegAH8cfm6/UO88NPqxgwoULNqjRuA/A/mm2ZVJdIw78UQwLZglHtHQcM+I1sMLTSqQ5ZLeHtLCJO0Yh1AsTYLtnvTShFIVeUMN+sf+uLAFBtHjPFc8KkK/OMmVJJJ219RJnPKYbfooZv0A6SHDuaA3LS8diVMFhXtljaU/3qFrrlQ+0MGpCiXG+hFS09f1PEz1EFtRDu9JFjwUlu17y8kP/e0/bjuwwwodrNpaQM5z0/JZZHz29BHjK7NhR94+r9BAOKidqQztNTPmhN1JM+ZpVRkdajecSGkCX9DJ5sPSxQaVTgNqR6T8sxlYvqmKcKRmWs0Vp5Df6r+n6zBPEaeDtiQtleuQXk9N7NLWOIe/v6+W9teCyau2Eti4eicJquTvu5D7j/Er9XJLotKmDLv3qPrytKNULlQOun8IKN7sqFI+6uBqJocUFtTwm+dpXLujo3sFfZiPvEY38D9uJQEsGZgRW3CJffTRlaAa9Osor1mKcflsi8BfBW5qjStaVo64xyi8FmleJYAf2eVv8x8pi569UGOAseDnZaWVMO9v7AndSYSf1KoBa2dTccTFGrFVOo8qgw0EkRDTc6vSdW8op4igoqGDuU0XnfYFjyVk8SKgqzzaYV412EDhykaT3cKyJGpu4Nth9LWLUBkCQwOR7oF94gv2e+0iUkIIbtSLGDLc1cy3h5nlcnEJfErg51HycgpEeltGCe69iKHPy9EvcjxFX+VwHWAkg2x8y8fk7XSn/82wNunsRpyyZvHQFDNdtKLd8psf4jlVQ8pEoEkL/9OweQrpk/FCwu4cC3ktCIWYpBasZEA17R58d5Jen1DntjWHEgVuTF0bIknUHaMj6qoLTMZ0wChNQloZnOkoEDT+csJXceXxYqfUilIj/KvrA9bhnG/+urHnn8hsq+QXQN+FXkcwxpwJTBL/1xrHZavTLQS2OQk2zBX5bhjigwmYdjMzw7DlEll51hd3xQRVByzfd9xK7ry42Cokj/RL4NTSVjeDwenpPf/Idli1wOfiqGf+XXgtckf4RMq1gULzr5vcHcbrPOjIO1AbZ8ETjkPv1zR4PyjJGaS7C2x1azmnIjVRVaFXjOlilIzH48LVo5TyqjomwwCKibh+B3N1YUzkVE836hOsFb1IGpA9gglOOeNiQUzDDIlSxJTgDEhskJnud7WMsSNTTLDspV3TbidoMdWX0o7Oa+CWuZS0b8Xh9DW7ArT5rxnH5eovlC5mf4hfQJr1D2LCzgPk22/DKxL6XaWYmzWNqI4q61UQcjMXgQ/gZNI6TJ46K6N7f1eiRL281cqOZgnKJc/zUjuvs2X4olt2CfVy6XqA/k7u/rnkXqzW1WCMSQTKHJA4HY8UzUHiypI690EqslMyHDkudh/DnWa9e5xmf3THYOGEF4Mr2pl82/MDpgxMdGm2UcYuugqCmQqL62GUQvCWirfXt+OnnTZPuUdIwuQnm2HhZe4I18EwmMt1q40uONfTK0/EfCNd6rWw==',
+        );
+        const pda = await getTypedSignerAddress({ publicKey: referencePublicKey, scheme: ML_DSA_44_SIGNATURE_SCHEME });
+        expect(pda).toStrictEqual(['ANs5WiVVQwFjf89gEkMyDbSHCfKm2UznpRjMCkhfaRGz', 253]);
     });
 
     it('derives different addresses for different public keys', async () => {
