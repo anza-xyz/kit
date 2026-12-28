@@ -289,6 +289,12 @@ export type MessagePacker = Readonly<{
              * option.
              */
             maxInstructions?: number;
+            /**
+             * Number of bytes to leave free in the returned transaction message, below its size limit.
+             *
+             * Defaults to 0.
+             */
+            reservedBytes?: number;
         },
     ) => TransactionMessage & TransactionMessageWithFeePayer;
 }>;
@@ -964,7 +970,7 @@ export function getLinearMessagePackerInstructionPlan({
                 done: () => offset >= totalBytes,
                 packMessageToCapacity: (
                     message: TransactionMessage & TransactionMessageWithFeePayer,
-                    config?: { maxInstructions?: number },
+                    config?: { maxInstructions?: number; reservedBytes?: number },
                 ) => {
                     if (offset >= totalBytes) {
                         throw new SolanaError(SOLANA_ERROR__INSTRUCTION_PLANS__MESSAGE_PACKER_ALREADY_COMPLETE);
@@ -975,8 +981,9 @@ export function getLinearMessagePackerInstructionPlan({
                     const messageSizeWithBaseInstruction = getTransactionMessageSize(
                         appendTransactionMessageInstruction(getInstruction(offset, 0), message),
                     );
+                    const sizeLimit = getTransactionMessageSizeLimit(message) - (config?.reservedBytes ?? 0);
                     const freeSpace =
-                        getTransactionMessageSizeLimit(message) -
+                        sizeLimit -
                         messageSizeWithBaseInstruction /* Includes the base instruction (length: 0). */ -
                         1; /* Leeway for shortU16 numbers in transaction headers. */
 
@@ -987,7 +994,7 @@ export function getLinearMessagePackerInstructionPlan({
                             // there is no point packing the base instruction alone.
                             numBytesRequired: messageSizeWithBaseInstruction - messageSize + 1,
                             // (-1) Leeway for shortU16 numbers in transaction headers.
-                            numFreeBytes: getTransactionMessageSizeLimit(message) - messageSize - 1,
+                            numFreeBytes: sizeLimit - messageSize - 1,
                         });
                     }
 
@@ -1039,7 +1046,7 @@ export function getMessagePackerInstructionPlanFromInstructions<TInstruction ext
                 done: () => instructionIndex >= instructions.length,
                 packMessageToCapacity: (
                     message: TransactionMessage & TransactionMessageWithFeePayer,
-                    config?: { maxInstructions?: number },
+                    config?: { maxInstructions?: number; reservedBytes?: number },
                 ) => {
                     if (instructionIndex >= instructions.length) {
                         throw new SolanaError(SOLANA_ERROR__INSTRUCTION_PLANS__MESSAGE_PACKER_ALREADY_COMPLETE);
@@ -1063,7 +1070,7 @@ export function getMessagePackerInstructionPlanFromInstructions<TInstruction ext
 
                         const nextMessage = appendTransactionMessageInstruction(instructions[index], message);
                         const nextSize = getTransactionMessageSize(nextMessage);
-                        const sizeLimit = getTransactionMessageSizeLimit(nextMessage);
+                        const sizeLimit = getTransactionMessageSizeLimit(nextMessage) - (config?.reservedBytes ?? 0);
 
                         if (index === instructionIndex) {
                             // The count was already asserted above, so the first instruction can

@@ -283,6 +283,35 @@ describe('getLinearMessagePackerInstructionPlan', () => {
             }),
         );
     });
+    it('leaves the reserved bytes free', () => {
+        jest.mocked(getTransactionMessageSize).mockReturnValue(100);
+        const expectedLength = legacyTransactionSizeLimit - 100 - 1 - 50;
+        const plan = getLinearMessagePackerInstructionPlan({
+            getInstruction: (offset: number, length: number) => createInstruction(`[${offset},${offset + length})`),
+            totalLength: 2000,
+        });
+
+        const messagePacker = plan.getMessagePacker();
+        expect(messagePacker.packMessageToCapacity(message, { reservedBytes: 50 }).instructions).toStrictEqual([
+            createInstruction(`[0,${expectedLength})`),
+        ]);
+    });
+    it('throws if the reserved bytes leave no space on the provided message', () => {
+        jest.mocked(getTransactionMessageSize).mockReturnValueOnce(legacyTransactionSizeLimit - 20);
+        jest.mocked(getTransactionMessageSize).mockReturnValueOnce(legacyTransactionSizeLimit - 50);
+        const plan = getLinearMessagePackerInstructionPlan({
+            getInstruction: () => createInstruction('ignored'),
+            totalLength: 2000,
+        });
+
+        const messagePacker = plan.getMessagePacker();
+        expect(() => messagePacker.packMessageToCapacity(message, { reservedBytes: 30 })).toThrow(
+            new SolanaError(SOLANA_ERROR__INSTRUCTION_PLANS__MESSAGE_CANNOT_ACCOMMODATE_PLAN, {
+                numBytesRequired: 31,
+                numFreeBytes: 19,
+            }),
+        );
+    });
     it('throws if the provided message has already reached the maximum number of instructions', () => {
         const fullMessage = pipe(message, m => appendTransactionMessageInstruction(createInstruction('existing'), m));
         const plan = getLinearMessagePackerInstructionPlan({
@@ -361,6 +390,20 @@ describe('getMessagePackerInstructionPlanFromInstructions', () => {
             instructions,
         );
         expect(messagePacker.done()).toBe(true);
+    });
+    it('leaves the reserved bytes free', () => {
+        const instructionA = createInstruction('A');
+        const instructionB = createInstruction('B');
+        jest.mocked(getTransactionMessageSize).mockReturnValueOnce(100);
+        jest.mocked(getTransactionMessageSize).mockReturnValueOnce(legacyTransactionSizeLimit - 50);
+        jest.mocked(getTransactionMessageSize).mockReturnValueOnce(legacyTransactionSizeLimit - 49);
+        const plan = getMessagePackerInstructionPlanFromInstructions([instructionA, instructionB]);
+
+        const messagePacker = plan.getMessagePacker();
+        expect(messagePacker.packMessageToCapacity(message, { reservedBytes: 50 }).instructions).toStrictEqual([
+            instructionA,
+        ]);
+        expect(messagePacker.done()).toBe(false);
     });
     it('throws if the provided message has already reached the maximum number of instructions', () => {
         const fullMessage = pipe(message, m => appendTransactionMessageInstruction(createInstruction('existing'), m));
