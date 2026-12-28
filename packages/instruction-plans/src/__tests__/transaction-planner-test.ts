@@ -37,6 +37,7 @@ import {
     singleTransactionPlan,
     TransactionPlan,
     TransactionPlanner,
+    TransactionPlannerConfig,
 } from '../index';
 import {
     createMessage,
@@ -62,6 +63,14 @@ function getHelpers(createTransactionMessage: () => TransactionMessage & Transac
             singleTransactionPlan(appendTransactionMessageInstructions(instructions, createTransactionMessage())),
         txPercent: transactionPercentFactory(createTransactionMessage),
     };
+}
+
+function appendInstructionWhen(
+    instruction: Instruction,
+    predicate: (instructions: readonly Instruction[]) => boolean,
+): NonNullable<TransactionPlannerConfig['onTransactionMessageUpdated']> {
+    return message =>
+        predicate(message.instructions) ? appendTransactionMessageInstructions([instruction], message) : message;
 }
 
 describe('createTransactionPlanner', () => {
@@ -369,6 +378,39 @@ describe('createTransactionPlanner', () => {
                 sequentialTransactionPlan([
                     singleTransactionPlan([instructionA, structuralInstruction]),
                     singleTransactionPlan([instructionB, structuralInstruction]),
+                ]),
+            );
+        });
+
+        it('does not lose packed instructions when onTransactionMessageUpdated makes a candidate exceed the limit', async () => {
+            expect.assertions(1);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction, singleTransactionPlan } = getHelpers(createTransactionMessage);
+            const guard = instruction('guard', 42);
+            const instructionA = instruction('A', 42);
+            const instructionB = instruction('B', 42);
+            const instructionC = instruction('C', 42);
+            const instructionD = instruction('D', 42);
+            const planner = createTransactionPlanner({
+                createTransactionMessage,
+                maxInstructionsPerTransaction: 2,
+                onTransactionMessageUpdated: appendInstructionWhen(guard, instructions =>
+                    [instructionA, instructionB].every(ix => instructions.includes(ix)),
+                ),
+            });
+
+            await expect(
+                planner(
+                    sequentialInstructionPlan([
+                        singleInstructionPlan(instructionA),
+                        getMessagePackerInstructionPlanFromInstructions([instructionB, instructionC, instructionD]),
+                    ]),
+                ),
+            ).resolves.toEqual(
+                sequentialTransactionPlan([
+                    singleTransactionPlan([instructionA]),
+                    singleTransactionPlan([instructionB, instructionC]),
+                    singleTransactionPlan([instructionD]),
                 ]),
             );
         });

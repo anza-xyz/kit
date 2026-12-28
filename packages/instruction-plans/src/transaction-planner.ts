@@ -208,8 +208,8 @@ async function traverseSequential(
 
     // If so, try to fit the entire plan inside one of the parent candidates.
     if (mustEntirelyFitInParentCandidate) {
-        const candidate = await selectAndMutateCandidate(context, context.parentCandidates, message =>
-            fitEntirePlanInsideMessage(context, instructionPlan, message),
+        const candidate = await selectAndMutateCandidate(context.parentCandidates, message =>
+            updateMessage(context, message, fitEntirePlanInsideMessage(context, instructionPlan, message)),
         );
         // If that's possible, we the candidate is mutated and we can return null.
         // Otherwise, we proceed with the normal traversal and no parent candidate.
@@ -293,13 +293,13 @@ async function traverseSingle(
     instructionPlan: SingleInstructionPlan,
     context: TraverseContext,
 ): Promise<MutableTransactionPlan | null> {
-    const predicate = (message: TransactionMessage & TransactionMessageWithFeePayer) =>
-        appendTransactionMessageInstructions([instructionPlan.instruction], message);
-    const candidate = await selectAndMutateCandidate(context, context.parentCandidates, predicate);
+    const appendInstruction = (message: TransactionMessage & TransactionMessageWithFeePayer) =>
+        updateMessage(context, message, appendTransactionMessageInstructions([instructionPlan.instruction], message));
+    const candidate = await selectAndMutateCandidate(context.parentCandidates, appendInstruction);
     if (candidate) {
         return null;
     }
-    const message = await createNewMessage(context, predicate);
+    const message = await createNewMessage(context, appendInstruction);
     return { kind: 'single', message, planType: 'transactionPlan' };
 }
 
@@ -307,18 +307,14 @@ async function traverseMessagePacker(
     instructionPlan: MessagePackerInstructionPlan,
     context: TraverseContext,
 ): Promise<MutableTransactionPlan | null> {
-    const messagePacker = instructionPlan.getMessagePacker();
+    const messagePacker = createRewindableMessagePacker(context, instructionPlan);
     const transactionPlans: SingleTransactionPlan[] = [];
     const candidates = [...context.parentCandidates];
-    const packMessageToCapacity = (message: TransactionMessage & TransactionMessageWithFeePayer) =>
-        messagePacker.packMessageToCapacity(message, {
-            maxInstructions: context.maxInstructionsPerTransaction,
-        });
 
     while (!messagePacker.done()) {
-        const candidate = await selectAndMutateCandidate(context, candidates, packMessageToCapacity);
+        const candidate = await selectAndMutateCandidate(candidates, messagePacker.packMessage);
         if (!candidate) {
-            const message = await createNewMessage(context, packMessageToCapacity);
+            const message = await createNewMessage(context, messagePacker.packMessage);
             const newPlan: MutableSingleTransactionPlan = { kind: 'single', message, planType: 'transactionPlan' };
             transactionPlans.push(newPlan);
             if (context.parent?.kind !== 'parallel') {
@@ -344,6 +340,33 @@ async function traverseMessagePacker(
     };
 }
 
+/**
+ * Wraps a message packer so that instructions are only consumed when the message they were packed
+ * into is accepted. Since message packers cannot go back, a rejected message is undone by replaying
+ * the accepted ones on a new message packer.
+ */
+function createRewindableMessagePacker(context: UpdateMessageContext, instructionPlan: MessagePackerInstructionPlan) {
+    const config = { maxInstructions: context.maxInstructionsPerTransaction };
+    const acceptedMessages: (TransactionMessage & TransactionMessageWithFeePayer)[] = [];
+    let messagePacker = instructionPlan.getMessagePacker();
+
+    return {
+        done: () => messagePacker.done(),
+        packMessage: async (message: TransactionMessage & TransactionMessageWithFeePayer) => {
+            const packedMessage = messagePacker.packMessageToCapacity(message, config);
+            try {
+                const updatedMessage = await updateMessage(context, message, packedMessage);
+                acceptedMessages.push(message);
+                return updatedMessage;
+            } catch (error) {
+                messagePacker = instructionPlan.getMessagePacker();
+                acceptedMessages.forEach(message => messagePacker.packMessageToCapacity(message, config));
+                throw error;
+            }
+        },
+    };
+}
+
 function getSequentialCandidate(latestPlan: MutableTransactionPlan): MutableSingleTransactionPlan | null {
     if (latestPlan.kind === 'single') {
         return latestPlan;
@@ -358,28 +381,18 @@ function getParallelCandidates(latestPlan: TransactionPlan): MutableSingleTransa
     return flattenTransactionPlan(latestPlan);
 }
 
+type GetUpdatedMessage = (
+    message: TransactionMessage & TransactionMessageWithFeePayer,
+) => Promise<TransactionMessage & TransactionMessageWithFeePayer>;
+
 async function selectAndMutateCandidate(
-    context: Pick<TraverseContext, 'abortSignal' | 'maxInstructionsPerTransaction' | 'onTransactionMessageUpdated'>,
     candidates: MutableSingleTransactionPlan[],
-    predicate: (
-        message: TransactionMessage & TransactionMessageWithFeePayer,
-    ) => TransactionMessage & TransactionMessageWithFeePayer,
+    getUpdatedMessage: GetUpdatedMessage,
 ): Promise<MutableSingleTransactionPlan | null> {
     for (const candidate of candidates) {
         try {
-            const message = await getAbortablePromise(
-                Promise.resolve(
-                    context.onTransactionMessageUpdated(predicate(candidate.message), {
-                        abortSignal: context.abortSignal,
-                    }),
-                ),
-                context.abortSignal,
-            );
-            if (getTransactionMessageSize(message) <= getTransactionMessageSizeLimit(message)) {
-                assertMaxInstructionsPerTransaction(message.instructions.length, context.maxInstructionsPerTransaction);
-                candidate.message = message;
-                return candidate;
-            }
+            candidate.message = await getUpdatedMessage(candidate.message);
+            return candidate;
         } catch (error) {
             if (!isMessagePackerErrorThatRequiresNewCandidate(error)) {
                 throw error;
@@ -391,30 +404,36 @@ async function selectAndMutateCandidate(
 }
 
 async function createNewMessage(
-    context: Pick<
-        TraverseContext,
-        'abortSignal' | 'createTransactionMessage' | 'maxInstructionsPerTransaction' | 'onTransactionMessageUpdated'
-    >,
-    predicate: (
-        message: TransactionMessage & TransactionMessageWithFeePayer,
-    ) => TransactionMessage & TransactionMessageWithFeePayer,
+    context: Pick<TraverseContext, 'abortSignal' | 'createTransactionMessage'>,
+    getUpdatedMessage: GetUpdatedMessage,
 ): Promise<TransactionMessage & TransactionMessageWithFeePayer> {
     const newMessage = await getAbortablePromise(
         Promise.resolve(context.createTransactionMessage({ abortSignal: context.abortSignal })),
         context.abortSignal,
     );
+    return await getUpdatedMessage(newMessage);
+}
+
+type UpdateMessageContext = Pick<
+    TraverseContext,
+    'abortSignal' | 'maxInstructionsPerTransaction' | 'onTransactionMessageUpdated'
+>;
+
+async function updateMessage(
+    context: UpdateMessageContext,
+    originalMessage: TransactionMessage & TransactionMessageWithFeePayer,
+    message: TransactionMessage & TransactionMessageWithFeePayer,
+): Promise<TransactionMessage & TransactionMessageWithFeePayer> {
     const updatedMessage = await getAbortablePromise(
-        Promise.resolve(
-            context.onTransactionMessageUpdated(predicate(newMessage), { abortSignal: context.abortSignal }),
-        ),
+        Promise.resolve(context.onTransactionMessageUpdated(message, { abortSignal: context.abortSignal })),
         context.abortSignal,
     );
     const updatedMessageSize = getTransactionMessageSize(updatedMessage);
     if (updatedMessageSize > getTransactionMessageSizeLimit(updatedMessage)) {
-        const newMessageSize = getTransactionMessageSize(newMessage);
+        const originalMessageSize = getTransactionMessageSize(originalMessage);
         throw new SolanaError(SOLANA_ERROR__INSTRUCTION_PLANS__MESSAGE_CANNOT_ACCOMMODATE_PLAN, {
-            numBytesRequired: updatedMessageSize - newMessageSize,
-            numFreeBytes: getTransactionMessageSizeLimit(newMessage) - newMessageSize,
+            numBytesRequired: updatedMessageSize - originalMessageSize,
+            numFreeBytes: getTransactionMessageSizeLimit(originalMessage) - originalMessageSize,
         });
     }
     assertMaxInstructionsPerTransaction(updatedMessage.instructions.length, context.maxInstructionsPerTransaction);
