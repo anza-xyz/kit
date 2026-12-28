@@ -1,13 +1,12 @@
 import {
     combineCodec,
+    createEncoder,
     Decoder,
     Encoder,
     fixDecoderSize,
     FixedSizeCodec,
     FixedSizeDecoder,
     FixedSizeEncoder,
-    fixEncoderSize,
-    transformEncoder,
 } from '@solana/codecs-core';
 import { getBase58Decoder, getBase58Encoder } from '@solana/codecs-strings';
 import {
@@ -212,9 +211,26 @@ export function address<TAddress extends string = string>(putativeAddress: TAddr
  * @see {@link HasAddress}
  */
 export function getAddressEncoder(): FixedSizeEncoder<Address | HasAddress, 32> {
-    return transformEncoder(fixEncoderSize(getMemoizedBase58Encoder(), 32), (value: Address | HasAddress) =>
-        address(typeof value === 'string' ? value : value.address),
-    );
+    const base58Encoder = getMemoizedBase58Encoder();
+    return createEncoder({
+        fixedSize: 32,
+        write(value: Address | HasAddress, bytes, offset) {
+            const putativeAddress = typeof value === 'string' ? value : value.address;
+            if (putativeAddress.length < 32 || putativeAddress.length > 44) {
+                throw new SolanaError(SOLANA_ERROR__ADDRESSES__STRING_LENGTH_OUT_OF_RANGE, {
+                    actualLength: putativeAddress.length,
+                });
+            }
+            const encodedBytes = base58Encoder.encode(putativeAddress);
+            if (encodedBytes.byteLength !== 32) {
+                throw new SolanaError(SOLANA_ERROR__ADDRESSES__INVALID_BYTE_LENGTH, {
+                    actualLength: encodedBytes.byteLength,
+                });
+            }
+            bytes.set(encodedBytes, offset);
+            return offset + 32;
+        },
+    });
 }
 
 /**
@@ -252,13 +268,72 @@ export function getAddressCodec(): FixedSizeCodec<Address | HasAddress, Address,
     return combineCodec(getAddressEncoder(), getAddressDecoder());
 }
 
-export function getAddressComparator(): (x: string, y: string) => number {
-    return new Intl.Collator('en', {
+// Primary and tertiary collation weights matching
+// `new Intl.Collator('en', { caseFirst: 'lower', ignorePunctuation: false, localeMatcher: 'best fit', numeric: false, sensitivity: 'variant', usage: 'sort' })`
+// for ASCII alphanumeric characters `[1-9A-Za-z]` (a superset of base58): `'1'`–`'9'` < `'a'`/`'A'`..`'z'`/`'Z'`,
+// breaking primary ties with lowercase before uppercase.
+let collatorPrimary: Uint8Array | undefined;
+let collatorTertiary: Uint8Array | undefined;
+let fallbackCollator: Intl.Collator | undefined;
+
+function ensureCollatorTables(): void {
+    if (collatorPrimary) return;
+    const primary = new Uint8Array(128);
+    const tertiary = new Uint8Array(128);
+    for (let c = 49; c <= 57; c++) {
+        primary[c] = c - 48; // '1'..'9'
+    }
+    for (let i = 0; i < 26; i++) {
+        primary[97 + i] = 10 + i; // 'a'..'z'
+        tertiary[97 + i] = 0;
+        primary[65 + i] = 10 + i; // 'A'..'Z'
+        tertiary[65 + i] = 1;
+    }
+    collatorPrimary = primary;
+    collatorTertiary = tertiary;
+}
+
+function getFallbackCollator(): Intl.Collator {
+    return (fallbackCollator ??= new Intl.Collator('en', {
         caseFirst: 'lower',
         ignorePunctuation: false,
         localeMatcher: 'best fit',
         numeric: false,
         sensitivity: 'variant',
         usage: 'sort',
-    }).compare;
+    }));
+}
+
+function compareAddresses(x: string, y: string): number {
+    if (x === y) return 0;
+    const primary = collatorPrimary!;
+    const tertiaryTable = collatorTertiary!;
+    const lx = x.length;
+    const ly = y.length;
+    const n = lx < ly ? lx : ly;
+    let tertiary = 0;
+    for (let i = 0; i < n; i++) {
+        const cx = x.charCodeAt(i);
+        const cy = y.charCodeAt(i);
+        if (cx >= 128 || cy >= 128) return getFallbackCollator().compare(x, y);
+        const px = primary[cx];
+        const py = primary[cy];
+        if (px === 0 || py === 0) return getFallbackCollator().compare(x, y);
+        if (px !== py) return px < py ? -1 : 1;
+        if (tertiary === 0) tertiary = tertiaryTable[cx] - tertiaryTable[cy];
+    }
+    if (lx !== ly) {
+        // Ensure the next character in the longer string is not ignorable or a combining mark.
+        const nextCode = (lx > ly ? x : y).charCodeAt(n);
+        if (nextCode >= 128 || primary[nextCode] === 0) {
+            return getFallbackCollator().compare(x, y);
+        }
+        return lx < ly ? -1 : 1;
+    }
+    return tertiary;
+}
+
+export function getAddressComparator(): (x: string, y: string) => number {
+    ensureCollatorTables();
+    return compareAddresses;
 }

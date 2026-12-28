@@ -255,6 +255,30 @@ describe('Address', () => {
                 new SolanaError(SOLANA_ERROR__ADDRESSES__STRING_LENGTH_OUT_OF_RANGE, { actualLength: 28 }),
             );
         });
+        it('throws when the decoded byte length is not 32', () => {
+            expect(() =>
+                encoder.encode(
+                    // 31 bytes [128, ..., 128]
+                    '2xea9jWJ9eca3dFiefTeSPP85c6qXqunCqL2h2JNffM' as Address,
+                ),
+            ).toThrow(new SolanaError(SOLANA_ERROR__ADDRESSES__INVALID_BYTE_LENGTH, { actualLength: 31 }));
+        });
+        it('encodes each address with a single base58 encode pass', async () => {
+            expect.assertions(2);
+            const encodeSpy = jest.fn((value: string) => originalGetBase58Encoder.encode(value));
+            jest.mocked(getBase58Encoder).mockReturnValue({
+                encode: encodeSpy,
+            } as unknown as VariableSizeEncoder<string>);
+            let isolatedGetAddressEncoder: typeof getAddressEncoder;
+            await jest.isolateModulesAsync(async () => {
+                // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+                // @ts-ignore
+                isolatedGetAddressEncoder = (await import('../address')).getAddressEncoder;
+            });
+            const bytes = isolatedGetAddressEncoder!().encode(ADDRESS);
+            expect(bytes).toEqual(ADDRESS_BYTES);
+            expect(encodeSpy).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('getAddressCodec', () => {
@@ -365,6 +389,52 @@ describe('Address', () => {
                 'Ht1VrhoyhwMGMpBBi89BPdJp5R39Mu49suKx3A22W9Qs',
                 'J9ZSLc9qPg3FR8UqfN6ae1QkVReUmnpLgQqFkGEPqmod',
             ]);
+        });
+        it('matches Intl.Collator across base58, case ties, prefixes, and non-base58 fallbacks', () => {
+            const intlCompare = new Intl.Collator('en', {
+                caseFirst: 'lower',
+                ignorePunctuation: false,
+                localeMatcher: 'best fit',
+                numeric: false,
+                sensitivity: 'variant',
+                usage: 'sort',
+            }).compare;
+            const fastCompare = getAddressComparator();
+            const samples = [
+                '',
+                '0',
+                '1',
+                '11',
+                '9',
+                'a',
+                'A',
+                'a1',
+                'A1',
+                'a2',
+                'A2',
+                'ab',
+                'aB',
+                'Ab',
+                'AB',
+                'a\u0301',
+                'A\u0301',
+                'a\u0301b',
+                'a-b',
+                'a_b',
+                'é',
+                'e',
+                '11111111111111111111111111111111',
+                'So11111111111111111111111111111111111111112',
+                'so11111111111111111111111111111111111111112',
+                'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+                'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+                'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
+            ];
+            for (const x of samples) {
+                for (const y of samples) {
+                    expect(fastCompare(x, y)).toBe(intlCompare(x, y));
+                }
+            }
         });
     });
 });

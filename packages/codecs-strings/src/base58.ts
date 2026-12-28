@@ -1,6 +1,10 @@
-import { getBaseXCodec, getBaseXDecoder, getBaseXEncoder } from './baseX';
+import { combineCodec, VariableSizeCodec, VariableSizeDecoder, VariableSizeEncoder } from '@solana/codecs-core';
+
+import { getBaseXDecoder, getBaseXEncoder } from './baseX';
 
 const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+let memoizedBase58Encoder: VariableSizeEncoder<string> | undefined;
+let memoizedBase58Decoder: VariableSizeDecoder<string> | undefined;
 
 /**
  * Returns an encoder for base-58 strings.
@@ -21,7 +25,8 @@ const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
  *
  * @see {@link getBase58Codec}
  */
-export const getBase58Encoder = () => getBaseXEncoder(alphabet);
+export const getBase58Encoder = (): VariableSizeEncoder<string> =>
+    (memoizedBase58Encoder ??= getBaseXEncoder(alphabet));
 
 /**
  * Returns a decoder for base-58 strings.
@@ -41,7 +46,8 @@ export const getBase58Encoder = () => getBaseXEncoder(alphabet);
  *
  * @see {@link getBase58Codec}
  */
-export const getBase58Decoder = () => getBaseXDecoder(alphabet);
+export const getBase58Decoder = (): VariableSizeDecoder<string> =>
+    (memoizedBase58Decoder ??= getBaseXDecoder(alphabet));
 
 /**
  * Returns a codec for encoding and decoding base-58 strings.
@@ -84,4 +90,4 @@ export const getBase58Decoder = () => getBaseXDecoder(alphabet);
  * @see {@link getBase58Encoder}
  * @see {@link getBase58Decoder}
  */
-export const getBase58Codec = () => getBaseXCodec(alphabet);
+export const getBase58Codec = (): VariableSizeCodec<string> => combineCodec(getBase58Encoder(), getBase58Decoder());

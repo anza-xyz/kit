@@ -1,5 +1,5 @@
 import { Address } from '@solana/addresses';
-import { AccountLookupMeta, AccountMeta, AccountRole, Instruction, isSignerRole } from '@solana/instructions';
+import { AccountLookupMeta, AccountMeta, Instruction, isSignerRole } from '@solana/instructions';
 
 import { AddressesByLookupTableAddress } from './addresses-by-lookup-table-address';
 import { TransactionMessage } from './transaction-message';
@@ -8,24 +8,45 @@ type Mutable<T> = {
     -readonly [P in keyof T]: T[P];
 };
 
-// Look up the address in lookup tables, return a lookup meta if it is found in any of them
-function findAddressInLookupTables(
-    address: Address,
-    role: AccountRole.READONLY | AccountRole.WRITABLE,
+type LookupTableEntry = Readonly<{
+    addressIndex: number;
+    lookupTableAddress: Address;
+}>;
+
+// Scan lookup tables once to match only the candidate addresses present in the transaction,
+// preserving first-occurrence semantics and stopping early once every candidate is resolved.
+function findCandidatesInLookupTables(
+    candidateAddresses: ReadonlySet<Address>,
     addressesByLookupTableAddress: AddressesByLookupTableAddress,
-): AccountLookupMeta | undefined {
+): Map<Address, LookupTableEntry> {
+    const found = new Map<Address, LookupTableEntry>();
+    let remaining = candidateAddresses.size;
     for (const [lookupTableAddress, addresses] of Object.entries(addressesByLookupTableAddress)) {
         for (let i = 0; i < addresses.length; i++) {
-            if (address === addresses[i]) {
-                return {
-                    address,
+            const address = addresses[i];
+            if (candidateAddresses.has(address) && !found.has(address)) {
+                found.set(address, {
                     addressIndex: i,
                     lookupTableAddress: lookupTableAddress as Address,
-                    role,
-                };
+                });
+                if (--remaining === 0) {
+                    return found;
+                }
             }
         }
     }
+    return found;
+}
+
+function freezeUnchangedMessage<TTransactionMessage extends SupportedTransactionMessage>(
+    transactionMessage: TTransactionMessage,
+): TTransactionMessage {
+    for (const instruction of transactionMessage.instructions) {
+        if (instruction.accounts) {
+            Object.freeze(instruction);
+        }
+    }
+    return Object.freeze(transactionMessage);
 }
 
 type SupportedTransactionMessage = Extract<TransactionMessage, { version: 0 }>;
@@ -90,14 +111,35 @@ export function compressTransactionMessageUsingAddressLookupTables<
     transactionMessage: TTransactionMessage,
     addressesByLookupTableAddress: AddressesByLookupTableAddress,
 ): TTransactionMessage | WidenTransactionMessageInstructions<TTransactionMessage> {
-    const programAddresses = new Set(transactionMessage.instructions.map(ix => ix.programAddress));
-    const eligibleLookupAddresses = new Set(
-        Object.values(addressesByLookupTableAddress)
-            .flatMap(a => a)
-            .filter(address => !programAddresses.has(address)),
-    );
+    const programAddresses = new Set<Address>();
+    for (const instruction of transactionMessage.instructions) {
+        programAddresses.add(instruction.programAddress);
+    }
+    const candidateAddresses = new Set<Address>();
+    for (const instruction of transactionMessage.instructions) {
+        if (!instruction.accounts) {
+            continue;
+        }
+        for (const account of instruction.accounts) {
+            if (
+                !('lookupTableAddress' in account) &&
+                !isSignerRole(account.role) &&
+                !programAddresses.has(account.address)
+            ) {
+                candidateAddresses.add(account.address);
+            }
+        }
+    }
+    if (candidateAddresses.size === 0) {
+        return freezeUnchangedMessage(transactionMessage);
+    }
+
+    const lookupTableEntries = findCandidatesInLookupTables(candidateAddresses, addressesByLookupTableAddress);
+    if (lookupTableEntries.size === 0) {
+        return freezeUnchangedMessage(transactionMessage);
+    }
+
     const newInstructions: Instruction[] = [];
-    let updatedAnyInstructions = false;
     for (const instruction of transactionMessage.instructions) {
         if (!instruction.accounts) {
             newInstructions.push(instruction);
@@ -107,25 +149,26 @@ export function compressTransactionMessageUsingAddressLookupTables<
         const newAccounts: Mutable<NonNullable<Instruction['accounts']>> = [];
         let updatedAnyAccounts = false;
         for (const account of instruction.accounts) {
-            // If the address is already a lookup, is not in any lookup tables, or is a signer role, return as-is
-            if (
-                'lookupTableAddress' in account ||
-                !eligibleLookupAddresses.has(account.address) ||
-                isSignerRole(account.role)
-            ) {
+            // If the address is already a lookup or is a signer role, return as-is.
+            if ('lookupTableAddress' in account || isSignerRole(account.role)) {
                 newAccounts.push(account);
                 continue;
             }
 
-            // We already checked it's in one of the lookup tables
-            const lookupMetaAccount = findAddressInLookupTables(
-                account.address,
-                account.role,
-                addressesByLookupTableAddress,
-            )!;
+            const lookupEntry = lookupTableEntries.get(account.address);
+            if (!lookupEntry) {
+                newAccounts.push(account);
+                continue;
+            }
+
+            const lookupMetaAccount: AccountLookupMeta = {
+                address: account.address,
+                addressIndex: lookupEntry.addressIndex,
+                lookupTableAddress: lookupEntry.lookupTableAddress,
+                role: account.role,
+            };
             newAccounts.push(Object.freeze(lookupMetaAccount));
             updatedAnyAccounts = true;
-            updatedAnyInstructions = true;
         }
 
         newInstructions.push(
@@ -133,7 +176,5 @@ export function compressTransactionMessageUsingAddressLookupTables<
         );
     }
 
-    return Object.freeze(
-        updatedAnyInstructions ? { ...transactionMessage, instructions: newInstructions } : transactionMessage,
-    );
+    return Object.freeze({ ...transactionMessage, instructions: newInstructions });
 }

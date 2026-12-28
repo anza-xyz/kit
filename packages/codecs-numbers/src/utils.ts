@@ -115,9 +115,19 @@ export function numberEncoderFactory<TFrom extends bigint | number, TSize extend
             if (input.range) {
                 assertNumberIsBetweenForCodec(input.name, input.range[0], input.range[1], value);
             }
-            const arrayBuffer = new ArrayBuffer(input.size);
-            input.set(new DataView(arrayBuffer), value, isLittleEndian(input.config));
-            bytes.set(new Uint8Array(arrayBuffer), offset);
+            if (!Number.isInteger(offset) || offset < 0 || offset + input.size > bytes.length) {
+                throw new RangeError('offset is out of bounds');
+            }
+            // All 1-byte codecs (`u8`/`i8`) share direct `Uint8Array` byte-truncation semantics.
+            if (input.size === 1) {
+                bytes[offset] = Number(value);
+                return offset + 1;
+            }
+            input.set(
+                new DataView(bytes.buffer, bytes.byteOffset + offset, input.size),
+                value,
+                isLittleEndian(input.config),
+            );
             return offset + input.size;
         },
     });
@@ -131,7 +141,17 @@ export function numberDecoderFactory<TTo extends bigint | number, TSize extends 
         read(bytes, offset = 0): [TTo, number] {
             assertByteArrayIsNotEmptyForCodec(input.name, bytes, offset);
             assertByteArrayHasEnoughBytesForCodec(input.name, input.size, bytes, offset);
-            const view = new DataView(toArrayBuffer(bytes, offset, input.size));
+            let view: DataView;
+            if (Number.isInteger(offset) && offset >= 0 && offset + input.size <= bytes.length) {
+                if (bytes.buffer instanceof ArrayBuffer) {
+                    view = new DataView(bytes.buffer, bytes.byteOffset + offset, input.size);
+                } else {
+                    const copied = bytes.slice(offset, offset + input.size);
+                    view = new DataView(copied.buffer, copied.byteOffset, copied.byteLength);
+                }
+            } else {
+                view = new DataView(toArrayBuffer(bytes, offset, input.size));
+            }
             return [input.get(view, isLittleEndian(input.config)), offset + input.size];
         },
     });
