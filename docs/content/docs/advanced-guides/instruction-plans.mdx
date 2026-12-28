@@ -188,13 +188,14 @@ type MessagePacker = {
     done: () => boolean;
     packMessageToCapacity: (
         transactionMessage: TransactionMessage & TransactionMessageWithFeePayer,
+        config?: { maxInstructions?: number; reservedBytes?: number },
     ) => TransactionMessage & TransactionMessageWithFeePayer;
 };
 ```
 
 Most of your custom logic will live in the `packMessageToCapacity` function whose purpose is to pack the provided message with as many instruction datas as possible or throw when it isn't achievable. The `done` function lets us know if there is any instruction data left to pack. See [`MessagePacker`](/api/type-aliases/MessagePacker) for more information.
 
-The planner also passes a second argument to `packMessageToCapacity`. Pack at most `maxInstructions` instructions in the message, and leave `reservedBytes` bytes free when it is set. The planner uses them to make room for what `onTransactionMessageUpdated` adds. It may also call `getMessagePacker` more than once, so each new message packer must start from the beginning and pack the same way.
+The planner uses the `config` argument of `packMessageToCapacity` to limit what is packed. Pack at most `maxInstructions` instructions in the message, and leave `reservedBytes` bytes free when it is set. This makes room for what `onTransactionMessageUpdated` adds. The planner may also call `getMessagePacker` more than once, so each new message packer must start from the beginning and pack the same way.
 
 The parent plan determines whether the order of the packed instructions matters. Inside a sequential plan, they are packed in order, so an instruction is never placed in an earlier transaction than the one before it. If they can be executed in any order, such as `write` instructions with explicit offsets, wrap the message packer in a parallel plan to let the planner use any space left in earlier transactions.
 
