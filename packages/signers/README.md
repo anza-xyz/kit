@@ -491,6 +491,21 @@ const myTransaction = await signTransactionMessageWithSigners(myTransactionMessa
 
 `getTransactionMessageSize` and the transaction planner count the full typed signature of a typed signer that is set on the message, for example with `setTransactionMessageFeePayerSigner`. If the message only has the signer's address, they count an Ed25519 signature, so the signing functions check the size of a v2 transaction again after signing. When a transaction is only partially signed, this check sees the signatures added so far, so a typed signer that hasn't signed yet is counted as Ed25519 until it does.
 
+#### Planning for an external ML-DSA-44 signer
+
+If a wallet will sign later, attach its known scheme to a `NoopSigner` before estimating the transaction size. Here the v2 message already lists `walletAddress` as a required signer, with no signer attached to that account.
+
+```ts
+import { addSignersToTransactionMessage, createNoopSigner } from '@solana/signers';
+import { getTransactionMessageSize, ML_DSA_44_SIGNATURE_SCHEME } from '@solana/transactions';
+
+const wallet = { ...createNoopSigner(walletAddress), scheme: ML_DSA_44_SIGNATURE_SCHEME };
+const message = addSignersToTransactionMessage([wallet], transactionMessage);
+const signedSize = getTransactionMessageSize(message);
+```
+
+The estimate includes the wallet's 3,734-byte typed signature. The Noop signer leaves the signature empty, so the wallet still needs to sign the compiled transaction.
+
 ## Storing transaction signers inside instruction account metas
 
 This package defines an alternative definition for account metas that allows us to store `TransactionSigners` inside them. This means each instruction can keep track of its own set of signers and, by extension, so can transactions.
