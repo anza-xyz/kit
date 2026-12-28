@@ -22,6 +22,8 @@ import { getTransactionMessageSize } from '@solana/transactions';
 
 import {
     createTransactionPlanner,
+    flattenTransactionPlan,
+    getLinearMessagePackerInstructionPlan,
     getMessagePackerInstructionPlanFromInstructions,
     InstructionPlan,
     nonDivisibleSequentialInstructionPlan,
@@ -412,6 +414,86 @@ describe('createTransactionPlanner', () => {
                     singleTransactionPlan([instructionB, instructionC]),
                     singleTransactionPlan([instructionD]),
                 ]),
+            );
+        });
+
+        it('leaves room for the instructions added by onTransactionMessageUpdated when packing', async () => {
+            expect.assertions(1);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction, singleTransactionPlan } = getHelpers(createTransactionMessage);
+            const guard = instruction('guard', 42);
+            const instructionA = instruction('A', 42);
+            const packed = ['B', 'C', 'D', 'E'].map(seed => instruction(seed, 42));
+            const planner = createTransactionPlanner({
+                createTransactionMessage,
+                maxInstructionsPerTransaction: 3,
+                onTransactionMessageUpdated: appendInstructionWhen(guard, instructions =>
+                    instructions.some(ix => packed.includes(ix)),
+                ),
+            });
+
+            await expect(
+                planner(
+                    sequentialInstructionPlan([
+                        singleInstructionPlan(instructionA),
+                        getMessagePackerInstructionPlanFromInstructions(packed),
+                    ]),
+                ),
+            ).resolves.toEqual(
+                sequentialTransactionPlan([
+                    singleTransactionPlan([instructionA, packed[0], guard]),
+                    singleTransactionPlan([packed[1], packed[2], guard]),
+                    singleTransactionPlan([packed[3], guard]),
+                ]),
+            );
+        });
+
+        it('leaves room for the bytes added by onTransactionMessageUpdated when packing', async () => {
+            expect.assertions(2);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction } = getHelpers(createTransactionMessage);
+            const guard = instruction('guard', 100);
+            const writtenRanges = new Map<Instruction, [start: number, end: number]>();
+            const planner = createTransactionPlanner({
+                createTransactionMessage,
+                onTransactionMessageUpdated: message => appendTransactionMessageInstructions([guard], message),
+            });
+
+            const plan = await planner(
+                getLinearMessagePackerInstructionPlan({
+                    getInstruction: (offset, length) => {
+                        const write = { ...instruction('write', 35), data: new Uint8Array(length) };
+                        writtenRanges.set(write, [offset, offset + length]);
+                        return write;
+                    },
+                    totalLength: 2500,
+                }),
+            );
+
+            const messages = flattenTransactionPlan(plan).map(({ message }) => message);
+            const ranges = messages.map(({ instructions }) => writtenRanges.get(instructions[0])!);
+            expect(ranges.map(([start]) => start)).toEqual([0, ...ranges.slice(0, -1).map(([, end]) => end)]);
+            expect(ranges[ranges.length - 1][1]).toBe(2500);
+        });
+
+        it('throws when a message packer does not leave room for the instructions added by onTransactionMessageUpdated', async () => {
+            expect.assertions(1);
+            const createTransactionMessage = createMockTransactionMessage;
+            const { instruction } = getHelpers(createTransactionMessage);
+            const guard = instruction('guard', 42);
+            const planner = createTransactionPlanner({
+                createTransactionMessage,
+                maxInstructionsPerTransaction: 2,
+                onTransactionMessageUpdated: message => appendTransactionMessageInstructions([guard, guard], message),
+            });
+
+            await expect(
+                planner(createSingleInstructionAtATimeMessagePackerInstructionPlan([instruction('A', 42)])),
+            ).rejects.toThrow(
+                new SolanaError(SOLANA_ERROR__INSTRUCTION_PLANS__MAX_INSTRUCTIONS_PER_TRANSACTION_EXCEEDED, {
+                    maxInstructions: 2,
+                    numInstructions: 3,
+                }),
             );
         });
 

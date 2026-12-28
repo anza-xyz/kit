@@ -1,5 +1,7 @@
 import {
+    isSolanaError,
     SOLANA_ERROR__INSTRUCTION_PLANS__EMPTY_INSTRUCTION_PLAN,
+    SOLANA_ERROR__INSTRUCTION_PLANS__MAX_INSTRUCTIONS_PER_TRANSACTION_EXCEEDED,
     SOLANA_ERROR__INSTRUCTION_PLANS__MESSAGE_CANNOT_ACCOMMODATE_PLAN,
     SOLANA_ERROR__INVARIANT_VIOLATION__INVALID_INSTRUCTION_PLAN_KIND,
     SOLANA_ERROR__INVARIANT_VIOLATION__INVALID_TRANSACTION_PLAN_KIND,
@@ -340,31 +342,72 @@ async function traverseMessagePacker(
     };
 }
 
+type MessagePackerConfig = { maxInstructions: number; reservedBytes?: number };
+
 /**
  * Wraps a message packer so that instructions are only consumed when the message they were packed
  * into is accepted. Since message packers cannot go back, a rejected message is undone by replaying
- * the accepted ones on a new message packer.
+ * the accepted ones on a new message packer. It is then packed again, leaving enough room for what
+ * `onTransactionMessageUpdated` adds.
  */
 function createRewindableMessagePacker(context: UpdateMessageContext, instructionPlan: MessagePackerInstructionPlan) {
-    const config = { maxInstructions: context.maxInstructionsPerTransaction };
-    const acceptedMessages: (TransactionMessage & TransactionMessageWithFeePayer)[] = [];
+    const acceptedPacks: {
+        config: MessagePackerConfig;
+        message: TransactionMessage & TransactionMessageWithFeePayer;
+    }[] = [];
     let messagePacker = instructionPlan.getMessagePacker();
+
+    const packMessage = async (
+        message: TransactionMessage & TransactionMessageWithFeePayer,
+        config: MessagePackerConfig,
+        previousSize = Infinity,
+    ): Promise<TransactionMessage & TransactionMessageWithFeePayer> => {
+        const packedMessage = messagePacker.packMessageToCapacity(message, config);
+        try {
+            const updatedMessage = await updateMessage(context, message, packedMessage);
+            acceptedPacks.push({ config, message });
+            return updatedMessage;
+        } catch (error) {
+            messagePacker = instructionPlan.getMessagePacker();
+            acceptedPacks.forEach(({ config, message }) => messagePacker.packMessageToCapacity(message, config));
+
+            const nextConfig = getConfigWithMoreRoom(config, packedMessage, error);
+            const size = getTransactionMessageSize(packedMessage);
+            // Stop when packing with more room no longer makes the message smaller.
+            if (!nextConfig || size >= previousSize) {
+                throw error;
+            }
+            try {
+                return await packMessage(message, nextConfig, size);
+            } catch (retryError) {
+                throw isMessagePackerErrorThatRequiresNewCandidate(retryError) ? error : retryError;
+            }
+        }
+    };
 
     return {
         done: () => messagePacker.done(),
-        packMessage: async (message: TransactionMessage & TransactionMessageWithFeePayer) => {
-            const packedMessage = messagePacker.packMessageToCapacity(message, config);
-            try {
-                const updatedMessage = await updateMessage(context, message, packedMessage);
-                acceptedMessages.push(message);
-                return updatedMessage;
-            } catch (error) {
-                messagePacker = instructionPlan.getMessagePacker();
-                acceptedMessages.forEach(message => messagePacker.packMessageToCapacity(message, config));
-                throw error;
-            }
-        },
+        packMessage: (message: TransactionMessage & TransactionMessageWithFeePayer) =>
+            packMessage(message, { maxInstructions: context.maxInstructionsPerTransaction }),
     };
+}
+
+function getConfigWithMoreRoom(
+    config: MessagePackerConfig,
+    packedMessage: TransactionMessage & TransactionMessageWithFeePayer,
+    error: unknown,
+): MessagePackerConfig | null {
+    if (isSolanaError(error, SOLANA_ERROR__INSTRUCTION_PLANS__MESSAGE_CANNOT_ACCOMMODATE_PLAN)) {
+        const { numBytesRequired, numFreeBytes } = error.context;
+        const unusedBytes = getTransactionMessageSizeLimit(packedMessage) - getTransactionMessageSize(packedMessage);
+        return { ...config, reservedBytes: unusedBytes + numBytesRequired - numFreeBytes };
+    }
+    if (isSolanaError(error, SOLANA_ERROR__INSTRUCTION_PLANS__MAX_INSTRUCTIONS_PER_TRANSACTION_EXCEEDED)) {
+        const { maxInstructions, numInstructions } = error.context;
+        const nextMaxInstructions = packedMessage.instructions.length - (numInstructions - maxInstructions);
+        return nextMaxInstructions > 0 ? { ...config, maxInstructions: nextMaxInstructions } : null;
+    }
+    return null;
 }
 
 function getSequentialCandidate(latestPlan: MutableTransactionPlan): MutableSingleTransactionPlan | null {
