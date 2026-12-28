@@ -617,4 +617,82 @@ describe('compressTransactionMessageUsingAddressLookupTables', () => {
             role: AccountRole.READONLY,
         });
     });
+
+    it('should pick the first matching lookup table and index when an address appears multiple times', () => {
+        const address = 'address1' as Address;
+        const otherAddress = 'other' as Address;
+        const lookupTableAddress1 = 'lookupTableAddress1' as Address;
+        const lookupTableAddress2 = 'lookupTableAddress2' as Address;
+
+        const transactionMessage = pipe(createTransactionMessage({ version: 0 }), tx =>
+            appendTransactionMessageInstruction(
+                {
+                    accounts: [
+                        {
+                            address,
+                            role: AccountRole.READONLY,
+                        },
+                    ],
+                    programAddress,
+                },
+                tx,
+            ),
+        );
+
+        const lookupTables: AddressesByLookupTableAddress = {
+            [lookupTableAddress1]: [otherAddress, address, address],
+            [lookupTableAddress2]: [address],
+        };
+
+        const result = compressTransactionMessageUsingAddressLookupTables(transactionMessage, lookupTables);
+
+        expect(result.instructions[0].accounts![0]).toStrictEqual({
+            address,
+            addressIndex: 1,
+            lookupTableAddress: lookupTableAddress1,
+            role: AccountRole.READONLY,
+        });
+    });
+
+    it('should freeze unchanged unfrozen instructions and message on early returns while preserving identity', () => {
+        const signerOnlyInstruction: Instruction = {
+            accounts: [
+                {
+                    address: 'signerAddress' as Address,
+                    role: AccountRole.READONLY_SIGNER,
+                },
+            ],
+            programAddress,
+        };
+        const noCandidatesMessage = {
+            instructions: [signerOnlyInstruction],
+            version: 0 as const,
+        };
+        const noCandidatesResult = compressTransactionMessageUsingAddressLookupTables(noCandidatesMessage, {});
+        expect(noCandidatesResult).toBe(noCandidatesMessage);
+        expect(noCandidatesResult).toBeFrozenObject();
+        expect(noCandidatesResult.instructions[0]).toBe(signerOnlyInstruction);
+        expect(noCandidatesResult.instructions[0]).toBeFrozenObject();
+
+        const unmatchedInstruction: Instruction = {
+            accounts: [
+                {
+                    address: 'unmatchedAddress' as Address,
+                    role: AccountRole.READONLY,
+                },
+            ],
+            programAddress,
+        };
+        const unmatchedMessage = {
+            instructions: [unmatchedInstruction],
+            version: 0 as const,
+        };
+        const unmatchedResult = compressTransactionMessageUsingAddressLookupTables(unmatchedMessage, {
+            ['lookupTableAddress' as Address]: ['otherAddress' as Address],
+        });
+        expect(unmatchedResult).toBe(unmatchedMessage);
+        expect(unmatchedResult).toBeFrozenObject();
+        expect(unmatchedResult.instructions[0]).toBe(unmatchedInstruction);
+        expect(unmatchedResult.instructions[0]).toBeFrozenObject();
+    });
 });

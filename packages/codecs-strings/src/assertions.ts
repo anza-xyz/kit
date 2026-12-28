@@ -6,6 +6,21 @@ import {
     SolanaError,
 } from '@solana/errors';
 
+let alphabetRegexCache: Map<string, RegExp> | undefined;
+const MAX_CACHED_ALPHABETS = 64;
+
+function getAlphabetRegex(alphabet: string): RegExp {
+    const cache = (alphabetRegexCache ??= new Map());
+    let regex = cache.get(alphabet);
+    if (regex === undefined) {
+        regex = new RegExp(`^[${alphabet.replace(/[\\\]^-]/g, '\\$&')}]*$`, 'u');
+        if (cache.size < MAX_CACHED_ALPHABETS) {
+            cache.set(alphabet, regex);
+        }
+    }
+    return regex;
+}
+
 /**
  * Asserts that a given string contains only characters from the specified alphabet.
  *
@@ -27,10 +42,13 @@ import {
  * ```
  */
 export function assertValidBaseString(alphabet: string, testValue: string, givenValue = testValue) {
-    if (!testValue.match(new RegExp(`^[${alphabet}]*$`))) {
+    if (typeof testValue !== 'string') {
+        throw new TypeError('Expected a string value');
+    }
+    if (!getAlphabetRegex(alphabet).test(testValue)) {
         throw new SolanaError(SOLANA_ERROR__CODECS__INVALID_STRING_FOR_BASE, {
             alphabet,
-            base: alphabet.length,
+            base: Array.from(alphabet).length,
             value: givenValue,
         });
     }
