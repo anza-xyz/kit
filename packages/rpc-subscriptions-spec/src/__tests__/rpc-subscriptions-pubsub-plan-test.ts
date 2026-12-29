@@ -99,6 +99,19 @@ describe('executeRpcPubSubSubscriptionPlan', () => {
             abortController.abort();
             expect(mockSend).not.toHaveBeenCalled();
         });
+        it('does not leave an unhandled rejection behind when aborted afterwards', async () => {
+            expect.assertions(1);
+            const publisherPromise = executeRpcPubSubSubscriptionPlan({
+                channel: mockChannel as RpcSubscriptionsChannel<unknown, unknown>,
+                signal: abortController.signal,
+                subscribeRequest: { methodName: 'thingSubscribe', params: [] },
+                unsubscribeMethodName: 'thingUnsubscribe',
+            });
+            await expect(publisherPromise).rejects.toBe('o no');
+            abortController.abort();
+            // Give the runtime a turn in which to report an unhandled rejection
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
     });
     describe('given that the server has not yet acknowledged the subscription', () => {
         let publisherPromise: ReturnType<typeof executeRpcPubSubSubscriptionPlan>;
