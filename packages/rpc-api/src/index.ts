@@ -35,6 +35,7 @@ import {
     messageConfig,
     RequestTransformerConfig,
     tokenBalancesConfigs,
+    transactionErrorConfigs,
 } from '@solana/rpc-transformers';
 
 import { GetAccountInfoApi } from './getAccountInfo';
@@ -279,6 +280,10 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                 ['signature', 'signature', KEYPATH_WILDCARD],
             ],
             getBlock: [
+                ...transactionErrorConfigs.flatMap(c => [
+                    ['transactions', KEYPATH_WILDCARD, 'meta', 'err', ...c],
+                    ['transactions', KEYPATH_WILDCARD, 'meta', 'status', 'Err', ...c],
+                ]),
                 ['transactions', KEYPATH_WILDCARD, 'meta', 'loadedAccountsDataSize'],
                 ...tokenBalancesConfigs.flatMap(c => [
                     ['transactions', KEYPATH_WILDCARD, 'meta', 'preTokenBalances', KEYPATH_WILDCARD, ...c],
@@ -315,7 +320,14 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                 [KEYPATH_WILDCARD, 'account', ...c],
             ]),
             getRecentPerformanceSamples: [[KEYPATH_WILDCARD, 'samplePeriodSecs']],
-            getSignaturesForAddress: [[KEYPATH_WILDCARD, 'transactionIndex']],
+            getSignatureStatuses: transactionErrorConfigs.flatMap(c => [
+                ['value', KEYPATH_WILDCARD, 'err', ...c],
+                ['value', KEYPATH_WILDCARD, 'status', 'Err', ...c],
+            ]),
+            getSignaturesForAddress: [
+                ...transactionErrorConfigs.map(c => [KEYPATH_WILDCARD, 'err', ...c]),
+                [KEYPATH_WILDCARD, 'transactionIndex'],
+            ],
             getTokenAccountBalance: [
                 ['value', 'decimals'],
                 ['value', 'uiAmount'],
@@ -341,6 +353,10 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                 ['value', 'uiAmount'],
             ],
             getTransaction: [
+                ...transactionErrorConfigs.flatMap(c => [
+                    ['meta', 'err', ...c],
+                    ['meta', 'status', 'Err', ...c],
+                ]),
                 ['meta', 'loadedAccountsDataSize'],
                 ['transactionIndex'],
                 ...tokenBalancesConfigs.flatMap(c => [
@@ -354,6 +370,12 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                 ['version'],
             ],
             getTransactionsForAddress: [
+                ...transactionErrorConfigs.flatMap(c => [
+                    // `transactionDetails: 'signatures'`
+                    ['data', KEYPATH_WILDCARD, 'err', ...c],
+                    ['data', KEYPATH_WILDCARD, 'meta', 'err', ...c],
+                    ['data', KEYPATH_WILDCARD, 'meta', 'status', 'Err', ...c],
+                ]),
                 ['data', KEYPATH_WILDCARD, 'meta', 'loadedAccountsDataSize'],
                 ['data', KEYPATH_WILDCARD, 'transactionIndex'],
                 ...tokenBalancesConfigs.flatMap(c => [
@@ -381,6 +403,7 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<RpcApi<SolanaRpcApi
                 ['delinquent', KEYPATH_WILDCARD, 'inflationRewardsCommissionBps'],
             ],
             simulateTransaction: [
+                ...transactionErrorConfigs.map(c => ['value', 'err', ...c]),
                 ['value', 'loadedAccountsDataSize'],
                 ...jsonParsedAccountsConfigs.map(c => ['value', 'accounts', KEYPATH_WILDCARD, ...c]),
                 ...innerInstructionsConfigs.map(c => ['value', 'innerInstructions', KEYPATH_WILDCARD, ...c]),

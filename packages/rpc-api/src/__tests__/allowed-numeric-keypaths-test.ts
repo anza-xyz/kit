@@ -1,12 +1,15 @@
 import type { Address } from '@solana/addresses';
 import type { Signature } from '@solana/keys';
 import { createRpc, type Rpc } from '@solana/rpc-spec';
+import type { Base64EncodedWireTransaction } from '@solana/transactions';
 
 import {
     createSolanaRpcApi,
     GetAgGenesisCertApi,
     GetBlockApi,
     GetInflationRewardApi,
+    GetSignaturesForAddressApi,
+    GetSignatureStatusesApi,
     GetTransactionApi,
     GetTransactionsForAddressApi,
     SimulateTransactionApi,
@@ -32,6 +35,14 @@ const MOCK_TOKEN_BALANCE = {
         uiAmountString: '1',
     },
 };
+
+// Every `TransactionError` variant that carries a number, as the server sends it.
+const MOCK_TRANSACTION_ERRORS = [
+    { InstructionError: [2, { Custom: 6001 }] },
+    { DuplicateInstruction: 3 },
+    { InsufficientFundsForRent: { account_index: 4 } },
+    { ProgramExecutionTemporarilyRestricted: { account_index: 5 } },
+];
 
 function createMockRpc<TApi>(result: unknown): Rpc<TApi> {
     return createRpc({
@@ -290,6 +301,67 @@ describe('the default response transformer for the Solana RPC', () => {
                 accountIndex: 1,
                 uiTokenAmount: { decimals: 9, uiAmount: 1 },
             });
+        });
+    });
+
+    describe.each(MOCK_TRANSACTION_ERRORS)('the transaction error %j', err => {
+        const status = { Err: err };
+
+        it('keeps its numbers as numbers in `getBlock`', async () => {
+            expect.assertions(2);
+            const rpc = createMockRpc<GetBlockApi>({ transactions: [{ meta: { err, status } }] });
+            const result = await rpc.getBlock(1n, { encoding: 'json', maxSupportedTransactionVersion: 0 }).send();
+            expect(result?.transactions[0].meta?.err).toStrictEqual(err);
+            expect(result?.transactions[0].meta?.status).toStrictEqual(status);
+        });
+        it('keeps its numbers as numbers in `getSignaturesForAddress`', async () => {
+            expect.assertions(1);
+            const rpc = createMockRpc<GetSignaturesForAddressApi>([{ err }]);
+            const result = await rpc.getSignaturesForAddress('11111111111111111111111111111111' as Address).send();
+            expect(result[0].err).toStrictEqual(err);
+        });
+        it('keeps its numbers as numbers in `getSignatureStatuses`', async () => {
+            expect.assertions(2);
+            const rpc = createMockRpc<GetSignatureStatusesApi>({ value: [{ err, status }] });
+            const result = await rpc.getSignatureStatuses([MOCK_SIGNATURE]).send();
+            expect(result.value[0]?.err).toStrictEqual(err);
+            expect(result.value[0]?.status).toStrictEqual(status);
+        });
+        it('keeps its numbers as numbers in `getTransaction`', async () => {
+            expect.assertions(2);
+            const rpc = createMockRpc<GetTransactionApi>({ meta: { err, status } });
+            const result = await rpc
+                .getTransaction(MOCK_SIGNATURE, { encoding: 'json', maxSupportedTransactionVersion: 0 })
+                .send();
+            expect(result?.meta?.err).toStrictEqual(err);
+            expect(result?.meta?.status).toStrictEqual(status);
+        });
+        it('keeps its numbers as numbers in `getTransactionsForAddress` with full details', async () => {
+            expect.assertions(2);
+            const rpc = createMockRpc<GetTransactionsForAddressApi>({ data: [{ meta: { err, status } }] });
+            const result = await rpc
+                .getTransactionsForAddress('11111111111111111111111111111111' as Address, {
+                    encoding: 'json',
+                    maxSupportedTransactionVersion: 0,
+                    transactionDetails: 'full',
+                })
+                .send();
+            expect(result.data[0].meta?.err).toStrictEqual(err);
+            expect(result.data[0].meta?.status).toStrictEqual(status);
+        });
+        it('keeps its numbers as numbers in `getTransactionsForAddress` with signature details', async () => {
+            expect.assertions(1);
+            const rpc = createMockRpc<GetTransactionsForAddressApi>({ data: [{ err }] });
+            const result = await rpc.getTransactionsForAddress('11111111111111111111111111111111' as Address).send();
+            expect(result.data[0].err).toStrictEqual(err);
+        });
+        it('keeps its numbers as numbers in `simulateTransaction`', async () => {
+            expect.assertions(1);
+            const rpc = createMockRpc<SimulateTransactionApi>({ value: { err } });
+            const result = await rpc
+                .simulateTransaction('' as Base64EncodedWireTransaction, { encoding: 'base64' })
+                .send();
+            expect(result.value.err).toStrictEqual(err);
         });
     });
 });

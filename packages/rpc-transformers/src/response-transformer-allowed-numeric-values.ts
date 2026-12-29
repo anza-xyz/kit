@@ -56,6 +56,18 @@ export const tokenBalancesConfigs = [
     ['uiTokenAmount', 'decimals'],
     ['uiTokenAmount', 'uiAmount'],
 ] as const;
+/**
+ * Keypaths, relative to a `TransactionError`, at the end of which you will find a numeric value that
+ * should not be upcast to a `bigint`. Instruction and account indexes are `u8`, and a program's
+ * custom error code is a `u32`.
+ */
+export const transactionErrorConfigs = [
+    ['DuplicateInstruction'],
+    ['InstructionError', 0],
+    ['InstructionError', 1, 'Custom'],
+    ['InsufficientFundsForRent', 'account_index'],
+    ['ProgramExecutionTemporarilyRestricted', 'account_index'],
+] as const;
 export const messageConfig = [
     ['addressTableLookups', KEYPATH_WILDCARD, 'writableIndexes', KEYPATH_WILDCARD],
     ['addressTableLookups', KEYPATH_WILDCARD, 'readonlyIndexes', KEYPATH_WILDCARD],
