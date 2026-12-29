@@ -1,4 +1,5 @@
 import type { Address } from '@solana/addresses';
+import type { Signature } from '@solana/keys';
 import { RpcSubscriptionsChannel } from '@solana/rpc-subscriptions-spec';
 
 import { createSolanaRpcSubscriptionsApi_UNSTABLE } from '../index';
@@ -13,6 +14,14 @@ const MOCK_TOKEN_BALANCE = {
         uiAmountString: '1',
     },
 };
+
+// Every `TransactionError` variant that carries a number, as the server sends it.
+const MOCK_TRANSACTION_ERRORS = [
+    { InstructionError: [2, { Custom: 6001 }] },
+    { DuplicateInstruction: 3 },
+    { InsufficientFundsForRent: { account_index: 4 } },
+    { ProgramExecutionTemporarilyRestricted: { account_index: 5 } },
+];
 
 function createMockChannel() {
     const messageListeners: ((message: unknown) => void)[] = [];
@@ -199,5 +208,43 @@ describe('the default response transformer for Solana RPC subscriptions', () => 
             },
         );
         expect(notification.value.account.data.parsed.info.decimals).toBe(9);
+    });
+
+    describe.each(MOCK_TRANSACTION_ERRORS)('the transaction error %j', err => {
+        it('keeps its numbers as numbers in block notifications', async () => {
+            expect.assertions(2);
+            const status = { Err: err };
+            const api = createSolanaRpcSubscriptionsApi_UNSTABLE();
+            const notification = await subscribeAndNotify(
+                api.blockNotifications('all', {
+                    encoding: 'json',
+                    maxSupportedTransactionVersion: 0,
+                    transactionDetails: 'full',
+                }).execute,
+                'blockNotification',
+                { value: { block: { transactions: [{ meta: { err, status } }] } } },
+            );
+            expect(notification.value.block.transactions[0].meta.err).toStrictEqual(err);
+            expect(notification.value.block.transactions[0].meta.status).toStrictEqual(status);
+        });
+        it('keeps its numbers as numbers in logs notifications', async () => {
+            expect.assertions(1);
+            const api = createSolanaRpcSubscriptionsApi_UNSTABLE();
+            const notification = await subscribeAndNotify(api.logsNotifications('all').execute, 'logsNotification', {
+                context: { slot: 1 },
+                value: { err },
+            });
+            expect(notification.value.err).toStrictEqual(err);
+        });
+        it('keeps its numbers as numbers in signature notifications', async () => {
+            expect.assertions(1);
+            const api = createSolanaRpcSubscriptionsApi_UNSTABLE();
+            const notification = await subscribeAndNotify(
+                api.signatureNotifications('' as Signature).execute,
+                'signatureNotification',
+                { context: { slot: 1 }, value: { err } },
+            );
+            expect(notification.value.err).toStrictEqual(err);
+        });
     });
 });

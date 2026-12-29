@@ -14,6 +14,7 @@ import {
     messageConfig,
     RequestTransformerConfig,
     tokenBalancesConfigs,
+    transactionErrorConfigs,
 } from '@solana/rpc-transformers';
 
 import { AccountNotificationsApi } from './account-notifications';
@@ -97,6 +98,10 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<
         memoizedKeypaths = {
             accountNotifications: jsonParsedAccountsConfigs.map(c => ['value', ...c]),
             blockNotifications: [
+                ...transactionErrorConfigs.flatMap(c => [
+                    ['value', 'block', 'transactions', KEYPATH_WILDCARD, 'meta', 'err', ...c],
+                    ['value', 'block', 'transactions', KEYPATH_WILDCARD, 'meta', 'status', 'Err', ...c],
+                ]),
                 ['value', 'block', 'transactions', KEYPATH_WILDCARD, 'meta', 'loadedAccountsDataSize'],
                 ...tokenBalancesConfigs.flatMap(c => [
                     [
@@ -148,8 +153,10 @@ function getAllowedNumericKeypaths(): AllowedNumericKeypaths<
                 ['value', 'block', 'rewards', KEYPATH_WILDCARD, 'commission'],
                 ['value', 'block', 'rewards', KEYPATH_WILDCARD, 'commissionBps'],
             ],
+            logsNotifications: transactionErrorConfigs.map(c => ['value', 'err', ...c]),
             // Each notification's `value` is a single keyed account, not an array of them
             programNotifications: jsonParsedAccountsConfigs.map(c => ['value', 'account', ...c]),
+            signatureNotifications: transactionErrorConfigs.map(c => ['value', 'err', ...c]),
         };
     }
     return memoizedKeypaths;
