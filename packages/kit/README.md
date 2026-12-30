@@ -99,20 +99,20 @@ Correctly budgeting a compute unit limit for your transaction message can increa
 
 Since validators have an incentive to pack as many transactions into each block as possible, they may choose to include transactions that they know will fit into the remaining compute budget for the current block over transactions that might not. For this reason, you should set a compute unit limit on each of your transaction messages, whenever possible.
 
-#### `estimateComputeUnitLimitFactory({rpc})`
+#### `estimateResourceLimitsFactory({rpc})`
 
-Returns a function that estimates the compute units consumed by a transaction message by simulating it. The estimator temporarily sets the compute unit limit to the maximum (1,400,000) before simulating, so the simulation does not fail due to compute unit exhaustion.
+Returns a function that simulates a transaction message to estimate its resource limits. The result includes `computeUnitLimit` and, for version 1 transactions, `loadedAccountsDataSizeLimit`. The estimator temporarily sets a maximum compute unit limit before simulating the message.
+
+For a legacy or version 0 message, you can apply the compute unit estimate directly.
 
 ```ts
-import { createSolanaRpc, estimateComputeUnitLimitFactory, setTransactionMessageComputeUnitLimit } from '@solana/kit';
+import { createSolanaRpc, estimateResourceLimitsFactory, setTransactionMessageComputeUnitLimit } from '@solana/kit';
 
 const rpc = createSolanaRpc('http://127.0.0.1:8899');
-const estimateComputeUnitLimit = estimateComputeUnitLimitFactory({ rpc });
-
-const computeUnitsEstimate = await estimateComputeUnitLimit(transactionMessage);
-
+const estimateResourceLimits = estimateResourceLimitsFactory({ rpc });
+const { computeUnitLimit } = await estimateResourceLimits(transactionMessage);
 const transactionMessageWithComputeUnitLimit = setTransactionMessageComputeUnitLimit(
-    computeUnitsEstimate,
+    computeUnitLimit,
     transactionMessage,
 );
 ```
@@ -120,27 +120,26 @@ const transactionMessageWithComputeUnitLimit = setTransactionMessageComputeUnitL
 > [!NOTE]
 > For legacy and v0 transactions, if the transaction message does not already have a `SetComputeUnitLimit` instruction, the estimator will add one before simulation. This ensures that the compute unit consumption of the instruction itself is included in the estimate.
 
-#### `estimateAndSetComputeUnitLimitFactory(estimator)`
+#### `estimateAndSetResourceLimitsFactory(estimator)`
 
-Returns a function that estimates the compute unit limit for a transaction message and sets it directly on the message. If the message already has an explicit compute unit limit (one that is not the provisory value of `0` or the maximum of `1,400,000`), the message is returned unchanged. This is designed to work with `fillTransactionMessageProvisoryComputeUnitLimit`.
+Returns a function that estimates and sets applicable resource limits. It preserves explicit limits and replaces unset or temporary limits. For version 1 transactions, it can set both the compute unit limit and the loaded accounts data size limit.
 
 ```ts
-import { estimateAndSetComputeUnitLimitFactory, estimateComputeUnitLimitFactory } from '@solana/kit';
+import { estimateAndSetResourceLimitsFactory, estimateResourceLimitsFactory } from '@solana/kit';
 
-const estimator = estimateComputeUnitLimitFactory({ rpc });
-const estimateAndSetComputeUnitLimit = estimateAndSetComputeUnitLimitFactory(estimator);
-
-const updatedMessage = await estimateAndSetComputeUnitLimit(transactionMessage);
+const estimator = estimateResourceLimitsFactory({ rpc });
+const estimateAndSetResourceLimits = estimateAndSetResourceLimitsFactory(estimator);
+const updatedMessage = await estimateAndSetResourceLimits(transactionMessage);
 ```
 
-#### `fillTransactionMessageProvisoryComputeUnitLimit(transactionMessage)`
+#### `fillTransactionMessageProvisoryResourceLimits(transactionMessage)`
 
-Sets the compute unit limit to a provisory value of `0` if no compute unit limit is currently set on the transaction message. This is useful during transaction construction to reserve space for a compute unit limit that will later be replaced with an actual estimate.
+Reserves space for missing resource limits by setting them to `0`. It fills the compute unit limit for all transaction versions and the loaded accounts data size limit for version 1. You can replace those placeholders later with `estimateAndSetResourceLimitsFactory`.
 
 ```ts
-import { fillTransactionMessageProvisoryComputeUnitLimit } from '@solana/kit';
+import { fillTransactionMessageProvisoryResourceLimits } from '@solana/kit';
 
-const messageWithProvisoryLimit = fillTransactionMessageProvisoryComputeUnitLimit(transactionMessage);
+const messageWithProvisoryLimits = fillTransactionMessageProvisoryResourceLimits(transactionMessage);
 ```
 
 > [!WARNING]
