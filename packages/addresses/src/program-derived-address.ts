@@ -97,7 +97,26 @@ const PDA_MARKER_BYTES = [
     80, 114, 111, 103, 114, 97, 109, 68, 101, 114, 105, 118, 101, 100, 65, 100, 100, 114, 101, 115, 115,
 ] as const;
 
-async function createProgramDerivedAddress({ programAddress, seeds }: ProgramDerivedAddressInput): Promise<Address> {
+/**
+ * Derives a single program address from the exact seeds provided. Include a known bump as the
+ * last seed. Use {@link getProgramDerivedAddress} to search for a canonical bump.
+ *
+ * @param input - The program address and up to 16 seeds, each at most 32 bytes.
+ * @return The derived address.
+ * @throws {@link SOLANA_ERROR__ADDRESSES__INVALID_SEEDS_POINT_ON_CURVE} if the result is on curve.
+ *
+ * @example
+ * ```ts
+ * const pda = await createProgramDerivedAddress({
+ *     programAddress: address('EfTbwNBrSqSuCNBhWUHsBoBdSMWgRU1S47daqRNgW7aK'),
+ *     seeds: [new Uint8Array([251])],
+ * });
+ * ```
+ */
+export async function createProgramDerivedAddress({
+    programAddress,
+    seeds,
+}: ProgramDerivedAddressInput): Promise<Address> {
     assertDigestCapabilityIsAvailable();
     if (seeds.length > MAX_SEEDS) {
         throw new SolanaError(SOLANA_ERROR__ADDRESSES__MAX_NUMBER_OF_PDA_SEEDS_EXCEEDED, {

@@ -302,6 +302,7 @@ import {
     SOLANA_ERROR__TRANSACTION__TOO_MANY_INSTRUCTIONS,
     SOLANA_ERROR__TRANSACTION__TOO_MANY_SIGNER_ADDRESSES,
     SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SCHEME_NOT_SUPPORTED,
+    SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH,
     SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED,
     SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_OUT_OF_RANGE,
@@ -947,6 +948,8 @@ export const SolanaErrorMessages: Readonly<{
         'Expected a typed signer public key using scheme $scheme to be $expectedLength bytes long, but it is $actualLength bytes long.',
     [SOLANA_ERROR__TRANSACTION__UNEXPECTED_BYTES_AFTER_TYPED_SIGNATURES]:
         'Found $numUnexpectedBytes unexpected bytes after the typed signatures of a v2 transaction. Typed signatures must end at the end of the transaction.',
+    [SOLANA_ERROR__TRANSACTION__TYPED_SIGNATURE_SIGNER_MISMATCH]:
+        'The typed signature for scheme $scheme does not match signer address `$signerAddress` with the supplied bump $actualBump.',
     [SOLANA_ERROR__TRANSACTION__INVALID_HEAP_SIZE]:
         'Transaction heap size must be an integer multiple of $multipleOf bytes in the range [$minHeapSize, $maxHeapSize]. `$heapSize` given',
     [SOLANA_ERROR__TRANSACTION__INVALID_NONCE_ACCOUNT_INDEX]:

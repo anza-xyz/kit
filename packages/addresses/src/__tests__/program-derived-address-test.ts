@@ -1,4 +1,5 @@
 import {
+    SOLANA_ERROR__ADDRESSES__INVALID_SEEDS_POINT_ON_CURVE,
     SOLANA_ERROR__ADDRESSES__MAX_NUMBER_OF_PDA_SEEDS_EXCEEDED,
     SOLANA_ERROR__ADDRESSES__MAX_PDA_SEED_LENGTH_EXCEEDED,
     SOLANA_ERROR__ADDRESSES__PDA_ENDS_WITH_PDA_MARKER,
@@ -6,7 +7,29 @@ import {
 } from '@solana/errors';
 
 import { Address } from '../address';
-import { createAddressWithSeed, getProgramDerivedAddress } from '../program-derived-address';
+import {
+    createAddressWithSeed,
+    createProgramDerivedAddress,
+    getProgramDerivedAddress,
+} from '../program-derived-address';
+
+describe('createProgramDerivedAddress()', () => {
+    const programAddress = 'EfTbwNBrSqSuCNBhWUHsBoBdSMWgRU1S47daqRNgW7aK' as Address;
+
+    it('derives the address for the supplied seed', async () => {
+        expect.assertions(1);
+        await expect(createProgramDerivedAddress({ programAddress, seeds: [new Uint8Array([251])] })).resolves.toBe(
+            'CKWT8KZ5GMzKpVRiAULWKPg1LiHt9U3NdAtbuTErHCTq',
+        );
+    });
+
+    it('rejects on-curve seeds without trying another bump', async () => {
+        expect.assertions(1);
+        await expect(createProgramDerivedAddress({ programAddress, seeds: [new Uint8Array([255])] })).rejects.toThrow(
+            new SolanaError(SOLANA_ERROR__ADDRESSES__INVALID_SEEDS_POINT_ON_CURVE),
+        );
+    });
+});
 
 describe('getProgramDerivedAddress()', () => {
     it('fatals when supplied more than 16 seeds', async () => {
