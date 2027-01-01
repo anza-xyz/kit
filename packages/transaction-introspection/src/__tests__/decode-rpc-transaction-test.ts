@@ -367,6 +367,45 @@ describe('decodeTransactionFromRpcResponse', () => {
         ]);
     });
 
+    describe.each(['legacy', 0, 1] as const)('given a JSON (%s) response', version => {
+        function decodeWithInstructionData(data: unknown) {
+            const rpcTx = {
+                meta: null,
+                transaction: {
+                    message: {
+                        accountKeys: ['fee-payer' as Address, 'program' as Address],
+                        header: {
+                            numReadonlySignedAccounts: 0,
+                            numReadonlyUnsignedAccounts: 1,
+                            numRequiredSignatures: 1,
+                        },
+                        instructions: [{ accounts: [0], data, programIdIndex: 1 }],
+                        recentBlockhash: '11111111111111111111111111111111',
+                    },
+                    signatures: [],
+                },
+                version,
+            } as unknown as GetTransactionApiResponseJson<1>;
+            return decodeTransactionFromRpcResponse(rpcTx).compiledMessage;
+        }
+
+        it.each([
+            ['non-empty', new Uint8Array([2, 0, 0, 0, 64, 66, 15, 0])],
+            ['empty', new Uint8Array()],
+        ])('decodes %s base64 instruction data to the same message as base58', (_, bytes) => {
+            const fromBase58 = decodeWithInstructionData(getBase58Decoder().decode(bytes));
+            const fromBase64 = decodeWithInstructionData([getBase64Decoder().decode(bytes), 'base64']);
+            expect(fromBase64).toStrictEqual(fromBase58);
+        });
+
+        it('decodes base64 instruction data that is also valid base58 as base64', () => {
+            const bytes = new Uint8Array([215, 93, 117]);
+            expect(decodeWithInstructionData(['1111', 'base64'])).toStrictEqual(
+                decodeWithInstructionData(getBase58Decoder().decode(bytes)),
+            );
+        });
+    });
+
     it('throws SOLANA_ERROR__TRANSACTION__VERSION_NUMBER_NOT_SUPPORTED for an unknown JSON transaction version', () => {
         const rpcTx = {
             meta: null,

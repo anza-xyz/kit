@@ -1,12 +1,12 @@
-import { getBase58Encoder } from '@solana/codecs-strings';
 import {
     SOLANA_ERROR__TRANSACTION__FAILED_TO_DECOMPILE_INSTRUCTION_ACCOUNT_INDEX_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__FAILED_TO_DECOMPILE_INSTRUCTION_PROGRAM_ADDRESS_NOT_FOUND,
     SolanaError,
 } from '@solana/errors';
 import type { AccountMeta } from '@solana/instructions';
-import type { TransactionForFullMetaInnerInstructionsUnparsed } from '@solana/rpc-types';
+import type { InstructionDataEncoding, TransactionForFullMetaInnerInstructionsUnparsed } from '@solana/rpc-types';
 
+import { decodeInstructionData } from './decode-instruction-data';
 import type { TracedInstruction } from './types';
 
 /**
@@ -16,7 +16,8 @@ import type { TracedInstruction } from './types';
  * shared leaf type in `@solana/rpc-types` via indexed access so the two stay in
  * sync, without coupling to a specific method's response envelope.
  */
-type RpcInnerInstructionsGroup = TransactionForFullMetaInnerInstructionsUnparsed['innerInstructions'][number];
+type RpcInnerInstructionsGroup =
+    TransactionForFullMetaInnerInstructionsUnparsed<InstructionDataEncoding>['innerInstructions'][number];
 
 /**
  * The minimum shape of `getTransaction`'s `meta` field that this helper
@@ -38,7 +39,8 @@ export type MetaWithInnerInstructions = Readonly<{
  *
  * The RPC returns inner instructions in a different shape from the wire
  * format: indices reference the same flat account list as the outer
- * instructions, but `data` is a base58-encoded string. This helper decodes
+ * instructions, but `data` is a base58-encoded string, or a `[data, 'base64']`
+ * tuple if the request set `instructionDataEncoding: 'base64'`. This helper decodes
  * the data, resolves the indices against the supplied {@link AccountMeta}
  * list, and tags each instruction with an `inner` trace.
  *
@@ -56,7 +58,6 @@ export function getInnerInstructionsFromMeta(
     accountMetas: readonly AccountMeta[],
 ): TracedInstruction[] {
     if (!meta.innerInstructions) return [];
-    const base58 = getBase58Encoder();
     const result: TracedInstruction[] = [];
     for (const group of meta.innerInstructions) {
         for (let innerIndex = 0; innerIndex < group.instructions.length; innerIndex++) {
@@ -78,7 +79,7 @@ export function getInnerInstructionsFromMeta(
                 }
                 return accountMeta;
             });
-            const data = base58.encode(ix.data);
+            const data = decodeInstructionData(ix.data);
             result.push({
                 ...(accounts.length ? { accounts } : null),
                 ...(data.byteLength ? { data } : null),
