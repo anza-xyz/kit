@@ -177,8 +177,8 @@ export type TypedSignatureInput = Readonly<{
  * import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
  *
  * const [address, bump] = await getTypedSignerAddress({ publicKey, scheme: ML_DSA_44_SIGNATURE_SCHEME });
- * const context = getAddressEncoder().encode(address);
- * const signature = ml_dsa44.sign(transaction.messageBytes, secretKey, { context });
+ * const context = new Uint8Array(getAddressEncoder().encode(address));
+ * const signature = ml_dsa44.sign(new Uint8Array(transaction.messageBytes), secretKey, { context });
  * const signedTransaction = {
  *     ...transaction,
  *     signatures: {
