@@ -104,6 +104,22 @@ describe('containsBytes', () => {
         sliceSpy.mockRestore();
     });
 
+    it('returns true when the bytes match at a negative offset', () => {
+        const data = new Uint8Array([1, 2, 3, 4]);
+        expect(containsBytes(data, new Uint8Array([4]), -1)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([3, 4]), -2)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([2, 3]), -3)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([1, 2, 3]), -4)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([3]), -1)).toBe(false);
+        expect(containsBytes(data, new Uint8Array([2, 4]), -2)).toBe(false);
+    });
+
+    it('returns false when the bytes would extend past the end at a negative offset', () => {
+        const data = new Uint8Array([1, 2, 3, 4]);
+        expect(containsBytes(data, new Uint8Array([3, 4, 5]), -2)).toBe(false);
+        expect(containsBytes(data, new Uint8Array([4, 5]), -1)).toBe(false);
+    });
+
     it('slices the data when offset is a non-zero partial offset', () => {
         const data = new Uint8Array([1, 2, 3]);
         const sliceSpy = jest.spyOn(data, 'slice');
