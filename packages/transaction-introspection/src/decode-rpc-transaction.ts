@@ -7,10 +7,11 @@ import {
     SolanaError,
 } from '@solana/errors';
 import type {
-    Base58EncodedBytes,
     Base58EncodedDataResponse,
     Base64EncodedDataResponse,
     Blockhash,
+    EncodedInstructionData,
+    InstructionDataEncoding,
     TransactionConfig,
 } from '@solana/rpc-types';
 import type {
@@ -30,6 +31,7 @@ import {
 import type { Transaction } from '@solana/transactions';
 import { getTransactionDecoder } from '@solana/transactions';
 
+import { decodeInstructionData } from './decode-instruction-data';
 import type { LoadedAddresses } from './loaded-addresses';
 
 /**
@@ -76,7 +78,7 @@ type DecodableJsonTransactionResponse = Readonly<{
             }>;
             instructions: readonly Readonly<{
                 accounts: readonly number[];
-                data: Base58EncodedBytes;
+                data: EncodedInstructionData<InstructionDataEncoding>;
                 programIdIndex: number;
             }>[];
             recentBlockhash: Blockhash;
@@ -165,7 +167,6 @@ function getV1TransactionConfig(transactionConfig: TransactionConfig | undefined
 }
 
 function decodeFromJson(rpcTx: DecodableJsonTransactionResponse): DecodedRpcTransaction {
-    const base58 = getBase58Encoder();
     const { message } = rpcTx.transaction;
     const staticAccounts: Address[] = [...message.accountKeys];
 
@@ -174,11 +175,14 @@ function decodeFromJson(rpcTx: DecodableJsonTransactionResponse): DecodedRpcTran
     // as a wire-derived one. Only the legacy/v0 shapes use this form — the
     // v1 branch builds instruction headers and payloads instead.
     const getCompiledInstructions = () =>
-        message.instructions.map(ix => ({
-            ...(ix.accounts.length ? { accountIndices: [...ix.accounts] } : null),
-            ...(ix.data.length ? { data: base58.encode(ix.data) } : null),
-            programAddressIndex: ix.programIdIndex,
-        }));
+        message.instructions.map(ix => {
+            const data = decodeInstructionData(ix.data);
+            return {
+                ...(ix.accounts.length ? { accountIndices: [...ix.accounts] } : null),
+                ...(data.byteLength ? { data } : null),
+                programAddressIndex: ix.programIdIndex,
+            };
+        });
 
     const header = {
         numReadonlyNonSignerAccounts: message.header.numReadonlyUnsignedAccounts,
@@ -229,7 +233,7 @@ function decodeFromJson(rpcTx: DecodableJsonTransactionResponse): DecodedRpcTran
             break;
         }
         case 1: {
-            const instructionData = message.instructions.map(ix => base58.encode(ix.data));
+            const instructionData = message.instructions.map(ix => decodeInstructionData(ix.data));
             const config = getV1TransactionConfig(message.transactionConfig);
             compiledMessage = {
                 configMask: getTransactionConfigMask(config),

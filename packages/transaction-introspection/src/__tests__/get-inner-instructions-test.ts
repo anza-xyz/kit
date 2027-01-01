@@ -1,12 +1,12 @@
 import type { Address } from '@solana/addresses';
-import { getBase58Decoder } from '@solana/codecs-strings';
+import { getBase58Decoder, getBase64Decoder } from '@solana/codecs-strings';
 import {
     SOLANA_ERROR__TRANSACTION__FAILED_TO_DECOMPILE_INSTRUCTION_ACCOUNT_INDEX_OUT_OF_RANGE,
     SOLANA_ERROR__TRANSACTION__FAILED_TO_DECOMPILE_INSTRUCTION_PROGRAM_ADDRESS_NOT_FOUND,
     SolanaError,
 } from '@solana/errors';
 import { type AccountMeta, AccountRole } from '@solana/instructions';
-import type { Base58EncodedBytes } from '@solana/rpc-types';
+import type { Base58EncodedBytes, Base64EncodedDataResponse } from '@solana/rpc-types';
 
 import { getInnerInstructionsFromMeta } from '../get-inner-instructions';
 
@@ -14,6 +14,10 @@ const base58 = getBase58Decoder();
 
 function asB58(bytes: Uint8Array): Base58EncodedBytes {
     return base58.decode(bytes) as Base58EncodedBytes;
+}
+
+function asB64(bytes: Uint8Array): Base64EncodedDataResponse {
+    return [getBase64Decoder().decode(bytes), 'base64'] as unknown as Base64EncodedDataResponse;
 }
 
 describe('getInnerInstructionsFromMeta', () => {
@@ -58,6 +62,21 @@ describe('getInnerInstructionsFromMeta', () => {
         expect(out[0].data).toStrictEqual(new Uint8Array([9, 8, 7]));
     });
 
+    it('decodes tagged base64 data', () => {
+        const [traced] = getInnerInstructionsFromMeta(
+            {
+                innerInstructions: [
+                    {
+                        index: 0,
+                        instructions: [{ accounts: [], data: asB64(new Uint8Array([9, 8, 7])), programIdIndex: 1 }],
+                    },
+                ],
+            },
+            accountMetas,
+        );
+        expect(traced.data).toStrictEqual(new Uint8Array([9, 8, 7]));
+    });
+
     it('throws when an inner programIdIndex is out of range', () => {
         const dataB58 = asB58(new Uint8Array([1]));
         expect(() =>
@@ -100,13 +119,16 @@ describe('getInnerInstructionsFromMeta', () => {
         );
     });
 
-    it('omits `accounts` and `data` when an inner instruction has none', () => {
+    it.each([
+        ['base58', asB58(new Uint8Array())],
+        ['base64', asB64(new Uint8Array())],
+    ])('omits `accounts` and `data` when an inner instruction has none (%s)', (_, data) => {
         const [traced] = getInnerInstructionsFromMeta(
             {
                 innerInstructions: [
                     {
                         index: 0,
-                        instructions: [{ accounts: [], data: asB58(new Uint8Array()), programIdIndex: 1 }],
+                        instructions: [{ accounts: [], data, programIdIndex: 1 }],
                     },
                 ],
             },

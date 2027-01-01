@@ -1,6 +1,7 @@
 import type { Address } from '@solana/addresses';
 import type {
     GetBlockApi,
+    GetTransactionApi,
     GetTransactionApiResponseBase58,
     GetTransactionApiResponseBase64,
     GetTransactionApiResponseJson,
@@ -10,6 +11,7 @@ import type { Slot } from '@solana/rpc-types';
 import type { Transaction } from '@solana/transactions';
 
 import { decodeTransactionFromRpcResponse } from '../decode-rpc-transaction';
+import { getInnerInstructionsFromMeta } from '../get-inner-instructions';
 
 void (() => {
     const b64 = null as unknown as GetTransactionApiResponseBase64;
@@ -119,4 +121,34 @@ void (() => {
     if (b64) decodeTransactionFromRpcResponse(b64).transaction satisfies Transaction;
     if (jLegacy) decodeTransactionFromRpcResponse(jLegacy).transaction satisfies undefined;
     if (jVersioned) decodeTransactionFromRpcResponse(jVersioned).transaction satisfies undefined;
+});
+
+// `instructionDataEncoding: 'base64'` returns raw instruction data as `[data, 'base64']`
+// instead of a base58 string. Both the outer and the inner instructions must be accepted.
+void (() => {
+    const blockApi = null as unknown as GetBlockApi;
+    const transactionApi = null as unknown as GetTransactionApi;
+    const signature = null as unknown as Parameters<GetTransactionApi['getTransaction']>[0];
+    const slot = null as unknown as Slot;
+
+    const fromTransaction = transactionApi.getTransaction(signature, {
+        encoding: 'json',
+        instructionDataEncoding: 'base64',
+        maxSupportedTransactionVersion: 0,
+    });
+    const fromBlock = blockApi.getBlock(slot, {
+        encoding: 'json',
+        instructionDataEncoding: 'base64',
+        maxSupportedTransactionVersion: 0,
+        transactionDetails: 'full',
+    })?.transactions[0];
+
+    if (fromTransaction) {
+        decodeTransactionFromRpcResponse(fromTransaction).transaction satisfies undefined;
+        if (fromTransaction.meta) getInnerInstructionsFromMeta(fromTransaction.meta, []);
+    }
+    if (fromBlock) {
+        decodeTransactionFromRpcResponse(fromBlock).transaction satisfies undefined;
+        if (fromBlock.meta) getInnerInstructionsFromMeta(fromBlock.meta, []);
+    }
 });
