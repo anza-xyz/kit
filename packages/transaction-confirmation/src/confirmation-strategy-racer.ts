@@ -4,18 +4,35 @@ import { safeRace } from '@solana/promises';
 import type { Commitment } from '@solana/rpc-types';
 import type { TransactionId } from '@solana/transactions';
 
-import { createRecentSignatureConfirmationPromiseFactory } from './confirmation-strategy-recent-signature';
+export type GetRecentSignatureConfirmationPromiseFn<
+    TSignature extends Signature | TransactionId = Signature | TransactionId,
+> = (config: {
+    abortSignal: AbortSignal;
+    /**
+     * The level of commitment the transaction must have achieved in order for the promise to
+     * resolve.
+     */
+    commitment: Commitment;
+    /**
+     * The first base58-encoded Ed25519 signature for legacy, v0 and v1 transactions, or the
+     * hexadecimal transaction ID for v2 transactions.
+     */
+    signature: TSignature;
+}) => Promise<void>;
 
-export interface BaseTransactionConfirmationStrategyConfig {
+export interface BaseTransactionConfirmationStrategyConfig<TSignature extends Signature | TransactionId = Signature> {
     abortSignal?: AbortSignal;
     commitment: Commitment;
-    getRecentSignatureConfirmationPromise: ReturnType<typeof createRecentSignatureConfirmationPromiseFactory>;
+    getRecentSignatureConfirmationPromise: GetRecentSignatureConfirmationPromiseFn<TSignature>;
 }
 
 type WithNonNullableAbortSignal<T> = Omit<T, 'abortSignal'> & Readonly<{ abortSignal: AbortSignal }>;
 
-export async function raceStrategies<TConfig extends BaseTransactionConfirmationStrategyConfig>(
-    signature: Signature | TransactionId,
+export async function raceStrategies<
+    TSignature extends Signature | TransactionId,
+    TConfig extends BaseTransactionConfirmationStrategyConfig<TSignature>,
+>(
+    signature: TSignature,
     config: TConfig,
     getSpecificStrategiesForRace: (config: WithNonNullableAbortSignal<TConfig>) => readonly Promise<unknown>[],
 ) {

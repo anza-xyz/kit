@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
+import type { Signature } from '@solana/keys';
 import { GetSignatureStatusesApi, Rpc, RpcDevnet, RpcMainnet, RpcTestnet } from '@solana/rpc';
 import {
     RpcSubscriptions,
@@ -12,7 +13,11 @@ import type { TransactionId } from '@solana/transactions';
 import { raceStrategies } from '../confirmation-strategy-racer';
 import { createRecentSignatureConfirmationPromiseFactory } from '../confirmation-strategy-recent-signature';
 import { getTimeoutPromise } from '../confirmation-strategy-timeout';
-import { waitForRecentTransactionConfirmationUntilTimeout } from '../waiters';
+import {
+    waitForDurableNonceTransactionConfirmation,
+    waitForRecentTransactionConfirmation,
+    waitForRecentTransactionConfirmationUntilTimeout,
+} from '../waiters';
 
 const rpc = null as unknown as Rpc<GetSignatureStatusesApi>;
 const rpcDevnet = null as unknown as RpcDevnet<GetSignatureStatusesApi>;
@@ -89,6 +94,16 @@ const rpcSubscriptionsTestnet = null as unknown as RpcSubscriptionsTestnet<Signa
     }
 
     {
+        // It accepts the union returned by sendTransaction without narrowing it first.
+        void waitForRecentTransactionConfirmationUntilTimeout({
+            commitment: 'confirmed',
+            getRecentSignatureConfirmationPromise,
+            getTimeoutPromise,
+            signature: null as unknown as Signature | TransactionId,
+        });
+    }
+
+    {
         // It accepts a hex TransactionId in raceStrategies.
         void raceStrategies(
             transactionId,
@@ -107,6 +122,54 @@ const rpcSubscriptionsTestnet = null as unknown as RpcSubscriptionsTestnet<Signa
             getRecentSignatureConfirmationPromise,
             getTimeoutPromise,
             signature: transactionId,
+        });
+    }
+}
+
+// [DESCRIBE] Custom confirmation strategies
+{
+    const signatureOnly = null as unknown as (config: { signature: Signature }) => Promise<void>;
+
+    {
+        // It preserves signature-only strategies for blockhash and nonce waiters.
+        signatureOnly satisfies Parameters<
+            typeof waitForRecentTransactionConfirmation
+        >[0]['getRecentSignatureConfirmationPromise'];
+        signatureOnly satisfies Parameters<
+            typeof waitForDurableNonceTransactionConfirmation
+        >[0]['getRecentSignatureConfirmationPromise'];
+    }
+
+    {
+        // It accepts an existing signature-only strategy when confirming a signature.
+        void waitForRecentTransactionConfirmationUntilTimeout({
+            commitment: 'confirmed',
+            getRecentSignatureConfirmationPromise: signatureOnly,
+            getTimeoutPromise,
+            signature: null as unknown as Signature,
+        });
+    }
+
+    {
+        // It preserves the signature-only config extracted by existing callers.
+        const config: Parameters<typeof waitForRecentTransactionConfirmationUntilTimeout>[0] = {
+            commitment: 'confirmed',
+            getRecentSignatureConfirmationPromise: signatureOnly,
+            getTimeoutPromise,
+            signature: null as unknown as Signature,
+        };
+        config.signature satisfies Signature;
+        void waitForRecentTransactionConfirmationUntilTimeout(config);
+    }
+
+    {
+        // It rejects a signature-only strategy when confirming a v2 transaction ID.
+        void waitForRecentTransactionConfirmationUntilTimeout({
+            commitment: 'confirmed',
+            getRecentSignatureConfirmationPromise: signatureOnly,
+            getTimeoutPromise,
+            // @ts-expect-error A signature-only strategy cannot confirm a transaction ID.
+            signature: null as unknown as TransactionId,
         });
     }
 }

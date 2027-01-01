@@ -26,13 +26,15 @@ interface WaitForRecentTransactionWithBlockhashLifetimeConfirmationConfig extend
     transaction: Readonly<Transaction & TransactionWithLastValidBlockHeight>;
 }
 
-interface WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig extends BaseTransactionConfirmationStrategyConfig {
+interface WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig<
+    TSignature extends Signature | TransactionId,
+> extends BaseTransactionConfirmationStrategyConfig<TSignature> {
     getTimeoutPromise: typeof getTimeoutPromise;
     /**
      * The first base58-encoded Ed25519 signature for legacy, v0 and v1 transactions, or the
      * hexadecimal transaction ID for v2 transactions.
      */
-    signature: Signature | TransactionId;
+    signature: TSignature;
 }
 
 /**
@@ -122,8 +124,18 @@ export async function waitForRecentTransactionConfirmation(
 }
 
 /** @deprecated */
-export async function waitForRecentTransactionConfirmationUntilTimeout(
-    config: WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig,
+export function waitForRecentTransactionConfirmationUntilTimeout<TSignature extends Signature | TransactionId>(
+    config: WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig<TSignature>,
+): Promise<void>;
+// Keep the legacy overload last so Parameters<typeof waitForRecentTransactionConfirmationUntilTimeout>
+// continues to describe a signature-only strategy.
+/** @deprecated */
+export function waitForRecentTransactionConfirmationUntilTimeout(
+    config: WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig<Signature>,
+): Promise<void>;
+/** @deprecated */
+export async function waitForRecentTransactionConfirmationUntilTimeout<TSignature extends Signature | TransactionId>(
+    config: WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig<TSignature>,
 ): Promise<void> {
     await raceStrategies(
         config.signature,
