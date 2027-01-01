@@ -2,6 +2,7 @@ import { Signature } from '@solana/keys';
 import {
     getSignatureFromTransaction,
     Transaction,
+    TransactionId,
     TransactionWithBlockhashLifetime,
     TransactionWithDurableNonceLifetime,
 } from '@solana/transactions';
@@ -25,13 +26,15 @@ interface WaitForRecentTransactionWithBlockhashLifetimeConfirmationConfig extend
     transaction: Readonly<Transaction & TransactionWithLastValidBlockHeight>;
 }
 
-interface WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig extends BaseTransactionConfirmationStrategyConfig {
+interface WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig<
+    TSignature extends Signature | TransactionId,
+> extends BaseTransactionConfirmationStrategyConfig<TSignature> {
     getTimeoutPromise: typeof getTimeoutPromise;
     /**
-     * A 64 byte Ed25519 signature, encoded as a base-58 string, that uniquely identifies a
-     * transaction by virtue of being the first or only signature in its list of signatures.
+     * The first base58-encoded Ed25519 signature for legacy, v0 and v1 transactions, or the
+     * hexadecimal transaction ID for v2 transactions.
      */
-    signature: Signature;
+    signature: TSignature;
 }
 
 /**
@@ -121,8 +124,18 @@ export async function waitForRecentTransactionConfirmation(
 }
 
 /** @deprecated */
-export async function waitForRecentTransactionConfirmationUntilTimeout(
-    config: WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig,
+export function waitForRecentTransactionConfirmationUntilTimeout<TSignature extends Signature | TransactionId>(
+    config: WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig<TSignature>,
+): Promise<void>;
+// Keep the legacy overload last so Parameters<typeof waitForRecentTransactionConfirmationUntilTimeout>
+// continues to describe a signature-only strategy.
+/** @deprecated */
+export function waitForRecentTransactionConfirmationUntilTimeout(
+    config: WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig<Signature>,
+): Promise<void>;
+/** @deprecated */
+export async function waitForRecentTransactionConfirmationUntilTimeout<TSignature extends Signature | TransactionId>(
+    config: WaitForRecentTransactionWithTimeBasedLifetimeConfirmationConfig<TSignature>,
 ): Promise<void> {
     await raceStrategies(
         config.signature,

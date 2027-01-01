@@ -1,24 +1,11 @@
 import { getSolanaErrorFromTransactionError } from '@solana/errors';
 import { AbortController } from '@solana/event-target-impl';
-import type { Signature } from '@solana/keys';
 import { safeRace } from '@solana/promises';
 import type { GetSignatureStatusesApi, Rpc } from '@solana/rpc';
 import type { RpcSubscriptions, SignatureNotificationsApi } from '@solana/rpc-subscriptions';
-import { type Commitment, commitmentComparator } from '@solana/rpc-types';
+import { commitmentComparator } from '@solana/rpc-types';
 
-type GetRecentSignatureConfirmationPromiseFn = (config: {
-    abortSignal: AbortSignal;
-    /**
-     * The level of commitment the transaction must have achieved in order for the promise to
-     * resolve.
-     */
-    commitment: Commitment;
-    /**
-     * A 64 byte Ed25519 signature, encoded as a base-58 string, that uniquely identifies a
-     * transaction by virtue of being the first or only signature in its list of signatures.
-     */
-    signature: Signature;
-}) => Promise<void>;
+import type { GetRecentSignatureConfirmationPromiseFn } from './confirmation-strategy-racer';
 
 type CreateRecentSignatureConfirmationPromiseFactoryConfig<TCluster> = {
     rpc: Rpc<GetSignatureStatusesApi> & { '~cluster'?: TCluster };
