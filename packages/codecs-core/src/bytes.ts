@@ -123,10 +123,14 @@ export function containsBytes(
     bytes: ReadonlyUint8Array | Uint8Array,
     offset: number,
 ): boolean {
-    const slice =
-        (offset === 0 || offset <= -data.byteLength) && data.length === bytes.length
-            ? data
-            : data.slice(offset, offset + bytes.length);
+    // Resolve the offset the same way slice does for its start, before computing
+    // the end. Otherwise an end of 0 or more is read as an absolute index and the
+    // slice comes back empty, e.g. [1, 2, 3, 4].slice(-1, 0). Like slice, truncate
+    // fractional offsets toward zero and treat NaN as 0 before resolving a negative start.
+    const truncatedOffset = Math.trunc(offset);
+    const integerOffset = Number.isNaN(truncatedOffset) ? 0 : truncatedOffset;
+    const start = integerOffset < 0 ? Math.max(data.length + integerOffset, 0) : integerOffset;
+    const slice = start === 0 && data.length === bytes.length ? data : data.slice(start, start + bytes.length);
     return bytesEqual(slice, bytes);
 }
 

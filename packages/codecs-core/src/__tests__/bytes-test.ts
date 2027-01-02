@@ -104,6 +104,58 @@ describe('containsBytes', () => {
         sliceSpy.mockRestore();
     });
 
+    it('returns true when the bytes match at a negative offset', () => {
+        const data = new Uint8Array([1, 2, 3, 4]);
+        expect(containsBytes(data, new Uint8Array([4]), -1)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([3, 4]), -2)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([2, 3]), -3)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([1, 2, 3]), -4)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([3]), -1)).toBe(false);
+        expect(containsBytes(data, new Uint8Array([2, 4]), -2)).toBe(false);
+    });
+
+    it('returns false when the bytes would extend past the end at a negative offset', () => {
+        const data = new Uint8Array([1, 2, 3, 4]);
+        expect(containsBytes(data, new Uint8Array([3, 4, 5]), -2)).toBe(false);
+        expect(containsBytes(data, new Uint8Array([4, 5]), -1)).toBe(false);
+    });
+
+    it.each([-4.9, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5, 4.5])(
+        'matches native slice behaviour for the fractional offset %s',
+        offset => {
+            const data = new Uint8Array([1, 2, 3, 4]);
+            const fromOffset = data.slice(offset);
+            for (let length = 0; length <= fromOffset.length; length++) {
+                expect(containsBytes(data, fromOffset.slice(0, length), offset)).toBe(true);
+            }
+            const tooLong = new Uint8Array([...fromOffset, 255]);
+            expect(containsBytes(data, tooLong, offset)).toBe(false);
+        },
+    );
+
+    it('truncates positive and negative fractional offsets before resolving the start', () => {
+        const data = new Uint8Array([1, 2, 3, 4]);
+        // -2.5 truncates to -2, which is index 2.
+        expect(containsBytes(data, new Uint8Array([3]), -2.5)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([3, 4]), -2.5)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([2]), -2.5)).toBe(false);
+        // 1.5 truncates to 1.
+        expect(containsBytes(data, new Uint8Array([2]), 1.5)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([2, 3]), 1.5)).toBe(true);
+        expect(containsBytes(data, new Uint8Array([3]), 1.5)).toBe(false);
+    });
+
+    it('treats a NaN or undefined offset as 0, like native slice', () => {
+        const data = new Uint8Array([1, 2, 3, 4]);
+        for (const offset of [NaN, undefined as unknown as number]) {
+            for (let length = 0; length <= data.length; length++) {
+                const expected = data.slice(offset).slice(0, length);
+                expect(containsBytes(data, expected, offset)).toBe(true);
+            }
+            expect(containsBytes(data, new Uint8Array([2]), offset)).toBe(false);
+        }
+    });
+
     it('slices the data when offset is a non-zero partial offset', () => {
         const data = new Uint8Array([1, 2, 3]);
         const sliceSpy = jest.spyOn(data, 'slice');
